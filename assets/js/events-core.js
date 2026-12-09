@@ -1,7 +1,7 @@
 /**
  * events-core.js
- * Event feed loading and scheduling rules shared by the homepage and
- * pulse-metrics.js. No DOM access, so it can run under Node for tests.
+ * Event feed loading and scheduling rules for the homepage.
+ * No DOM access, so it can run under Node for tests.
  */
 
 export const EVENT_TIME_ZONE = 'America/New_York';

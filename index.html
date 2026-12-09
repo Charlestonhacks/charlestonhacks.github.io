@@ -436,42 +436,8 @@
       } else {
         sections.forEach(function (s) { s.classList.add('visible'); });
       }
-
-      function animateCounters() {
-        document.querySelectorAll('.pulse-value[data-target]').forEach(function (el) {
-          const target = parseInt(el.dataset.target, 10);
-          if (!target || el.dataset.counted) return;
-          el.dataset.counted = 'true';
-          const duration = 1500;
-          const start = performance.now();
-          function tick(now) {
-            const progress = Math.min((now - start) / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            el.textContent = Math.round(eased * target).toLocaleString();
-            if (progress < 1) requestAnimationFrame(tick);
-          }
-          requestAnimationFrame(tick);
-        });
-      }
-
-      const pulseSection = document.getElementById('pulse-section');
-      if (pulseSection && 'IntersectionObserver' in window) {
-        const counterObserver = new IntersectionObserver(function (entries) {
-          if (entries[0].isIntersecting) {
-            animateCounters();
-            counterObserver.disconnect();
-          }
-        }, { threshold: 0.3 });
-        counterObserver.observe(pulseSection);
-      } else {
-        animateCounters();
-      }
     })();
   </script>
-
-
-  <!-- Live metrics for the "Network at a Glance" pulse section -->
-  <script type="module" src="/assets/js/pulse-metrics.js"></script>
 
   <script>
     (function () {

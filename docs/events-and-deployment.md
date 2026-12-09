@@ -4,7 +4,7 @@
 
 The site is static: run `python3 -m http.server 8000` from the checkout. The homepage loads `assets/css/events.css` first and the versioned `assets/css/homepage.css` afterward. Preserve that order: homepage overrides depend on it. CSS asset URLs resolve relative to the stylesheet, not the HTML. Use `/images/background.jpg` for the homepage background. Bump the stylesheet query version when changing its contents.
 
-`assets/js/events-core.js` owns feed loading, normalization, selection, and retries. `assets/js/homepage-events.js` renders the homepage. `pulse-metrics.js` shares the feed loader. Keep visual edits separate from event-rule changes.
+`assets/js/events-core.js` owns feed loading, normalization, selection, and retries. `assets/js/homepage-events.js` renders the homepage. Keep visual edits separate from event-rule changes.
 
 ## Sources and status
 
