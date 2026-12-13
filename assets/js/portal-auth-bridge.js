@@ -156,7 +156,14 @@ function validNonce(value) {
   return typeof value === "string" && /^[a-zA-Z0-9_-]{20,80}$/.test(value);
 }
 
+function clearMemberChat() {
+  document.getElementById("portal-chat-frame")?.contentWindow?.postMessage(
+    "ch:clear-member-chat", location.origin
+  );
+}
+
 signOutButton?.addEventListener("click", async () => {
+  clearMemberChat();
   if (!signOutButton) return;
   signOutButton.disabled = true;
   signOutButton.textContent = "Signing out…";
@@ -188,6 +195,7 @@ window.addEventListener("message", async (event) => {
   }
 
   if (message.type === "SIGN_OUT_REQUEST" && message.nonce === pendingNonce) {
+    clearMemberChat();
     await supabase.auth.signOut({ scope: "local" });
   }
 });
