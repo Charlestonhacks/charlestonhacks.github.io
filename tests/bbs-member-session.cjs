@@ -18,6 +18,7 @@ function fakeClient(_url, _key, options) {
     },
     async result(key, data) {
       state.calls.push(key);
+      if (state.failHistory && key.startsWith("history-")) return { status: 500, error: Error("busy") };
       if (key === "profile-failure") return { error: new Error("offline") };
       if (state.holds[key]) await new Promise(resolve => { state.pending[key] = resolve; });
       return { data };
@@ -71,7 +72,7 @@ function fakeClient(_url, _key, options) {
                   ? Array.from({ length: 151 }, (_, i) => ({ ...row, id: i + 1 }))
                   : [...state.extra, { ...row, id: 999, text: (this.kind || "history") + "-" + id }]);
         },
-        upsert() {},
+        upsert() { return { abortSignal: async () => ({}) }; },
         delete() { this.deleting = true; return this; },
         eq(key, value) { if (this.deleting) this.remove = value; return this; },
         order(key, { ascending }) { (this.orders ||= []).push([key, ascending]); return this; },
@@ -195,6 +196,74 @@ async function twoClients(context) {
   await count(b, 0);
   console.log("PASS stalled verification fails closed and late profile cannot restore history");
   await Promise.all([a,b,c].map(p => p.close()));
+}
+
+async function overload(context) {
+  const p = await context.newPage();
+  await p.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await p.goto(origin + "/bbs.html");
+  await p.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  const advance = ms => p.clock.runFor(ms);
+  const calls = key => p.evaluate(key => fixture.calls.filter(k => k === key).length, key);
+  await p.evaluate(() => fixture.change("steady"));
+  await advance(2000);
+  assert.equal(await calls("history-steady"), 1);
+  await advance(15000);
+  assert.ok(await calls("profile-steady") >= 3);
+  assert.equal(await calls("history-steady"), 2);
+  console.log("PASS independent authorization during idle history");
+
+  await p.evaluate(() => {
+    fixture.holds["history-steady"] = true;
+    document.querySelector("#bbs-refresh").click();
+  });
+  await advance(100);
+  const snapshots = await calls("history-steady");
+  await advance(16000);
+  assert.equal(await calls("history-steady"), snapshots);
+  assert.ok(await calls("profile-steady") >= 5);
+  await p.evaluate(() => {
+    delete fixture.holds["history-steady"];
+    fixture.pending["history-steady"]();
+    fixture.failHistory = true;
+  });
+  await advance(100);
+  for (let i = 0; i < 3; i++) {
+    await p.evaluate(() => document.querySelector("#bbs-refresh").click());
+    await advance(1800);
+  }
+  assert.match(await p.textContent("#bbs-live"), /manually/);
+  const paused = await calls("history-steady");
+  await advance(40000);
+  assert.equal(await calls("history-steady"), paused);
+  await p.evaluate(() => {
+    fixture.failHistory = false;
+    document.querySelector("#bbs-refresh").click();
+  });
+  await advance(50);
+  assert.equal(await calls("history-steady"), paused + 1);
+  assert.match(await p.textContent("#bbs-live"), /Automatic/);
+  console.log("PASS no overlapping history, automatic pause and manual recovery");
+
+  for (const seconds of [true, false]) {
+    const before = await calls("profile-steady");
+    await p.evaluate(async seconds => {
+      const original = window.fetch;
+      const wait = seconds ? "25" : new Date(Date.now() + 26000).toUTCString();
+      window.fetch = async () => new Response("", { status: seconds ? 429 : 503,
+        headers: { "Retry-After": wait } });
+      try { await testFetch("/auth/v1/user"); } finally { window.fetch = original; }
+    }, seconds);
+    await advance(10000);
+    assert.equal(await p.locator("[data-message-id]").count(), 0);
+    await p.evaluate(() => dispatchEvent(new Event("online")));
+    await advance(13000);
+    assert.equal(await calls("profile-steady"), before);
+    await advance(4000);
+    assert.equal(await p.locator("[data-message-id]").count(), 1);
+  }
+  console.log("PASS Retry-After seconds and date, fail-closed cooldown and recovery");
+  await p.close();
 }
 
 async function test() {
@@ -457,6 +526,7 @@ async function test() {
     assert.deepEqual(errors, []);
     console.log("PASS embedded portal sign-out");
     await twoClients(context);
+    await overload(context);
   } finally { await browser.close(); }
 }
 

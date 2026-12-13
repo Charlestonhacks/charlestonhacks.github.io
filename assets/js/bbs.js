@@ -1,6 +1,6 @@
 // CharlestonHacks member BBS, authenticated posting, and Zork mode.
 import { startZork, sendZorkCommand, stopZork } from "./zorkLoader.js?v=private-keys-20261124";
-import { supabase } from "./supabaseClient.js";
+import { supabase, bbsRetryAt } from "./supabaseClient.js?v=member-adaptive-1c";
 import { createZorkMap } from "./zorkMap.js?v=20261123e";
 
 const HISTORY_PAGE_SIZE = 150;
@@ -8,8 +8,12 @@ const HISTORY_PAGE_SIZE = 150;
 const ACCESS_TARGET_MS = 15000;
 const MAX_MESSAGE_LENGTH = 500;
 const COUNTER_THRESHOLD = 400;
-const HEARTBEAT_MS = 10000;
-const PRESENCE_MS = 7000;
+const PRESENCE_MS = 20000; // Active view expires after 25 seconds.
+const checkDelay = () => 7000 + Math.random() * 1000;
+function retryDelay(failures) {
+  const jittered = Math.min(60000, 4000 * 2 ** Math.min(4, failures - 1) * (1 + Math.random() / 4));
+  return Math.max(jittered, bbsRetryAt() - Date.now());
+}
 const MESSAGE_FIELDS = "id, user_id, username, text, created_at";
 
 let initialized = false;
@@ -319,7 +323,30 @@ export async function initBBS() {
   }
 
   let initialFeedback = feedbackDiv.textContent;
+  // Only membership checks renew the foreground lease. A slow snapshot
+  // never postpones one, and no timer stacks another read of the same kind.
   let pollTimer;
+  let presenceTimer;
+  let authFailures = 0;
+  let historyFailures = 0;
+  let historyBusy = false;
+  let historyDue = 0;
+  let idle = 0;
+  let presenceFailures = 0;
+  let profileRequest;
+  let coldStart = true;
+  let manualAfter = 0;
+  const refresh = modal.querySelector("#bbs-refresh");
+  refresh.addEventListener("click", () => {
+    if (Date.now() < bbsRetryAt()) {
+      feedbackDiv.textContent = "Service busy. Retry after " + new Date(bbsRetryAt()).toLocaleTimeString();
+      return;
+    }
+    if (canPost() && !historyBusy && !checking && Date.now() >= manualAfter) {
+      manualAfter = Date.now() + 1500;
+      void verifyAccess(true);
+    }
+  });
   let leaseTimer;
   let checking = false;
   let retryOnline = false;
@@ -330,6 +357,13 @@ export async function initBBS() {
   function clearAccess() {
     // Invalidate callbacks before cancellation, including already queued events.
     accessEpoch++;
+    profileRequest?.abort();
+    clearTimeout(presenceTimer);
+    historyBusy = false;
+    idle = historyFailures = historyDue = presenceFailures = 0;
+    refresh.hidden = true;
+    refresh.disabled = false;
+    manualAfter = 0;
     clearTimeout(pollTimer);
     clearTimeout(leaseTimer);
     checking = retryOnline = false;
@@ -404,17 +438,13 @@ export async function initBBS() {
     }, 0);
   }
 
-  async function verifyAccess() {
+  async function verifyAccess(force = false) {
     if (checking || suspended) return;
+    if (Date.now() < bbsRetryAt()) return disconnect();
     checking = true;
     clearTimeout(pollTimer);
     const check = ++checkId;
     const started = Date.now();
-    if (canPost()) {
-      refreshStatus = "refreshing";
-      renderLiveStatus();
-    }
-
     const timeout = setTimeout(() => {
       if (check === checkId) {
         disconnect();
@@ -431,14 +461,25 @@ export async function initBBS() {
         showAccess(null);
         return;
       }
+      if (coldStart) {
+        coldStart = false;
+        const remaining = session.expires_at * 1000 - Date.now();
+        await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(1500, remaining / 5)));
+        if (check !== checkId) return;
+      }
       if (currentAuthUser && user.id !== currentAuthUser.id) return restartAccess();
       const { data: verified, error: authError } = await supabase.auth.getUser();
       if (check !== checkId) return;
       if (authError || verified?.user?.id !== user.id) throw new Error("Session changed");
-      const { data: profile, error: profileError } = await supabase.from("community")
-        .select("name, user_role, is_disabled, onboarding_completed, profile_completed").eq("user_id", user.id).maybeSingle();
+      profileRequest = new AbortController();
+      const profileQuery = supabase.from("community")
+        .select("name, user_role, is_disabled, onboarding_completed, profile_completed")
+        .eq("user_id", user.id);
+      const { data: profile, error: profileError } = await singleAttempt(profileQuery)
+        .abortSignal(profileRequest.signal).maybeSingle();
       if (check !== checkId) return;
       if (profileError || session.expires_at * 1000 <= Date.now()) throw new Error("Access unavailable");
+      authFailures = 0;
       // Match Innovation Engine's incomplete-profile boundary. A newly
       // created placeholder alone is insufficient for this client.
       if (!profile?.name?.trim() || profile.onboarding_completed !== true ||
@@ -460,31 +501,69 @@ export async function initBBS() {
       expiryTimer = setTimeout(restartAccess, expiresAt - Date.now());
       const epoch = accessEpoch;
       if (!unchanged) {
-        checking = true;
         showAccess(user, profile);
-        void loadOnlineUsers(onlineDiv);
-        void heartbeat(guestName);
+        refresh.hidden = false;
+        void updatePresence(epoch);
       }
       clearTimeout(leaseTimer);
       // Bound the lease from the START of the successful authorization check.
       leaseTimer = setTimeout(disconnect, Math.max(0, started + ACCESS_TARGET_MS - Date.now()));
-      refreshStatus = "refreshing";
-      renderLiveStatus();
-      try {
-        await refreshHistory(epoch);
-      } catch {
-        if (isCurrent(epoch)) disconnect();
-        return;
-      }
-      if (!isCurrent(epoch)) return;
       checking = false;
-      refreshStatus = "polling";
-      renderLiveStatus();
-      pollTimer = setTimeout(verifyAccess, Math.max(0, started + 8000 - Date.now()));
+      pollTimer = setTimeout(verifyAccess, Math.max(0, started + checkDelay() - Date.now()));
+      if (force || (historyFailures < 3 && started >= historyDue)) {
+        void reconcile(epoch, started);
+      }
     } catch {
       if (check === checkId) disconnect();
     } finally {
       clearTimeout(timeout);
+    }
+  }
+
+  async function reconcile(epoch, started) {
+    if (historyBusy || Date.now() < bbsRetryAt()) return;
+    historyBusy = refresh.disabled = true;
+    refreshStatus = "refreshing";
+    renderLiveStatus();
+    try {
+      const changed = await refreshHistory(epoch);
+      if (!isCurrent(epoch)) return;
+      historyFailures = 0;
+      idle = changed ? 0 : Math.min(2, idle + 1);
+      historyDue = started + 7000 * 2 ** idle;
+      refreshStatus = "polling";
+    } catch (error) {
+      if (!isCurrent(epoch)) return;
+      if ([401, 403].includes(error?.status) || error?.code === "42501") return disconnect();
+      historyFailures++;
+      historyDue = Date.now() + retryDelay(historyFailures);
+      refreshStatus = historyFailures >= 3 ? "manual" : "delayed";
+    } finally {
+      if (isCurrent(epoch)) {
+        historyBusy = refresh.disabled = false;
+        renderLiveStatus();
+      }
+    }
+  }
+
+  async function updatePresence(epoch) {
+    if (!isCurrent(epoch)) return;
+    if (Date.now() < bbsRetryAt()) return disconnect();
+    try {
+      await heartbeat(guestName);
+      if (!isCurrent(epoch)) return;
+      if (Date.now() < bbsRetryAt()) return disconnect();
+      await loadOnlineUsers(onlineDiv);
+      if (!isCurrent(epoch)) return;
+      presenceFailures = 0;
+    } catch {
+      if (!isCurrent(epoch)) return;
+      presenceFailures++;
+      onlineDiv.textContent = "unavailable";
+    }
+    if (isCurrent(epoch)) {
+      const wait = presenceFailures ? Math.max(PRESENCE_MS, retryDelay(presenceFailures)) : PRESENCE_MS;
+      presenceTimer = setTimeout(() => updatePresence(epoch), wait);
     }
   }
 
@@ -494,15 +573,24 @@ export async function initBBS() {
     refreshStatus = "disconnected";
     renderLiveStatus();
     retryOnline = true;
-    pollTimer = setTimeout(restartAccess, 8000);
+    // Never overflow the browser timer or shorten a server cooldown.
+    const wait = retryDelay(++authFailures);
+    if (authFailures < 4 && wait < 2147483647) {
+      pollTimer = setTimeout(restartAccess, wait);
+    } else {
+      liveDiv.textContent = "Disconnected · check again manually";
+    }
+    if (bbsRetryAt() > Date.now()) {
+      feedbackDiv.textContent = "Service busy. Retry after " + new Date(bbsRetryAt()).toLocaleTimeString();
+    }
   }
 
   window.addEventListener("offline", () => {
     if (canPost()) disconnect();
   });
   window.addEventListener("online", () => {
-    if (retryOnline) restartAccess();
-    else if (canPost()) void verifyAccess();
+    if (retryOnline && Date.now() >= bbsRetryAt()) restartAccess();
+    else if (canPost()) void verifyAccess(historyFailures === 0);
   });
 
   supabase.auth.onAuthStateChange((event, session) => {
@@ -534,8 +622,6 @@ export async function initBBS() {
     if (document.hidden) { suspended = true; clearAccess(); }
     else { suspended = false; restartAccess(); }
   });
-  window.setInterval(() => { if (canPost()) heartbeat(guestName); }, HEARTBEAT_MS);
-  window.setInterval(() => { if (canPost()) loadOnlineUsers(onlineDiv); }, PRESENCE_MS);
   restartAccess();
 
   screen.addEventListener("scroll", () => {
@@ -553,16 +639,16 @@ export async function initBBS() {
   });
 
   olderBtn.addEventListener("click", () => {
-    if (!canPost() || checking || currentMode !== "chat") return;
+    if (!canPost() || checking || historyBusy || Date.now() < bbsRetryAt() || currentMode !== "chat") return;
     if (windowSize < MAX_WINDOW) windowSize += HISTORY_PAGE_SIZE;
     else offset += HISTORY_PAGE_SIZE;
-    void verifyAccess();
+    void verifyAccess(true);
   });
   screen.addEventListener("click", event => {
-    if (!event.target.closest("[data-latest]") || checking || !canPost()) return;
+    if (!event.target.closest("[data-latest]") || checking || historyBusy || !canPost()) return;
     offset = 0;
     windowSize = HISTORY_PAGE_SIZE;
-    void verifyAccess();
+    void verifyAccess(true);
   });
 
   input.addEventListener("input", renderCounter);
@@ -632,6 +718,7 @@ export async function initBBS() {
       feedbackDiv.textContent = "Message could not be removed.";
       button.disabled = false;
     } else {
+      idle = historyDue = 0;
       revision++;
       removeChatMessage(screen, button.dataset.deleteMessage);
       feedbackDiv.textContent = "Message removed.";
@@ -732,8 +819,9 @@ export async function initBBS() {
       input.focus();
       return;
     }
+    idle = historyDue = 0;
     revision++;
-    if (offset) { offset = 0; void verifyAccess(); return; }
+    if (offset) { offset = 0; void verifyAccess(true); return; }
     addIncomingMessage(message, { forceScroll: true });
     input.focus({ preventScroll: true });
   });
@@ -1101,6 +1189,7 @@ const BBS_HTML = `
     <div id="bbs-feedback" role="status" aria-live="polite" style="min-height:1.3em; margin-top:8px; color:#ffd166; font:0.85rem monospace;"></div>
     <div class="bbs-status-row" style="font-family:monospace;">
       <span>Chat activity: <span id="bbs-online" aria-live="polite">Checking…</span></span>
+      <button type="button" id="bbs-refresh" hidden>Refresh messages</button>
       <span id="bbs-live" class="bbs-live" data-state="connecting">Refreshing…</span>
     </div>
   </div>`;
@@ -1379,7 +1468,9 @@ function renderLiveStatus() {
   if (!liveDiv) return;
   liveDiv.dataset.state = refreshStatus;
   liveDiv.textContent = refreshStatus === "disconnected" ? "Disconnected"
-    : refreshStatus === "polling" ? "Automatic refresh · 8s" : "Refreshing…";
+    : refreshStatus === "manual" ? "Automatic refresh paused · refresh manually"
+    : refreshStatus === "delayed" ? "Refresh delayed · history may be stale"
+    : refreshStatus === "polling" ? "Automatic refresh · adaptive" : "Refreshing…";
 }
 
 function updateDocumentTitle() {
@@ -1398,22 +1489,27 @@ function write(screen, text) {
 
 /* ---------- Data loading ---------- */
 
+// Newer PostgREST SDKs retry reads internally. Keep one retry owner.
+function singleAttempt(query) {
+  return typeof query.retry === "function" ? query.retry(false) : query;
+}
+
 async function refreshHistory(epoch) {
   const version = revision;
-  const { data, error } = await supabase.from("bbs_messages")
+  const { data, error, status } = await singleAttempt(supabase.from("bbs_messages")
     .select(MESSAGE_FIELDS).is("channel_id", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(offset, offset + windowSize) // inclusive, plus one for pagination
-    .abortSignal(reads.signal);
+    .range(offset, offset + windowSize)) // inclusive, plus one for pagination
+    .abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
   if (!isCurrent(epoch)) return;
-  if (error || !data) throw error || new Error("Missing history");
+  if (error || !data) throw { status, code: error?.code };
   // A returned write supersedes an in-flight snapshot.
-  if (revision !== version) return;
+  if (revision !== version) return true;
   const older = data.length > windowSize;
   const next = data.slice(0, windowSize).reverse();
-  if (messages.length && older === hasOlderHistory &&
-      JSON.stringify(next) === JSON.stringify(messages)) return;
+  if (hasSnapshot && older === hasOlderHistory &&
+      JSON.stringify(next) === JSON.stringify(messages)) return false;
   const added = hasSnapshot ? next.filter(row => !messageIds.has(String(row.id))).length : 0;
   hasSnapshot = true;
   const preserve = messages.length && (!isNearBottom(els.screen) || next.length > messages.length + 1);
@@ -1426,24 +1522,29 @@ async function refreshHistory(epoch) {
   } else {
     renderAllMessages({ keepBottomOffset: preserve });
   }
+  return true;
 }
 
 async function loadOnlineUsers(div) {
   if (!canPost()) return;
   const epoch = accessEpoch;
-  const { data, error } = await supabase.from("bbs_online_active").select("*").abortSignal(reads.signal);
+  const { data, error } = await singleAttempt(supabase.from("bbs_online_active").select("*"))
+    .abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
   if (!isCurrent(epoch)) return;
   if (error) {
     console.error("[BBS] Presence load error:", error);
-    div.textContent = "unavailable";
-    return;
+    throw error;
   }
   const names = data?.map((user) => user.username).filter(Boolean) || [];
   div.textContent = names.length ? `${names.length} active (${names.join(", ")})` : "0 active";
 }
 
 async function heartbeat(username) {
-  await supabase.from("bbs_online").upsert({ username, last_seen: new Date().toISOString(), zork_mode: currentMode === "zork" });
+  const request = supabase.from("bbs_online").upsert({
+    username, last_seen: new Date().toISOString(), zork_mode: currentMode === "zork"
+  });
+  const { error } = await request.abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
+  if (error) throw error;
 }
 
 function loadOrGenerateUsername() {
