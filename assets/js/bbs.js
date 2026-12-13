@@ -4,6 +4,8 @@ import { supabase } from "./supabaseClient.js";
 import { createZorkMap } from "./zorkMap.js?v=20261123e";
 
 const HISTORY_PAGE_SIZE = 150;
+// Foreground responsiveness target only. Timers can stall and cannot revoke a JWT.
+const ACCESS_TARGET_MS = 15000;
 const MAX_MESSAGE_LENGTH = 500;
 const COUNTER_THRESHOLD = 400;
 const HEARTBEAT_MS = 10000;
@@ -439,8 +441,8 @@ export async function initBBS() {
       if (profileError || session.expires_at * 1000 <= Date.now()) throw new Error("Access unavailable");
       // Match Innovation Engine's incomplete-profile boundary. A newly
       // created placeholder alone is insufficient for this client.
-      if (!profile?.name?.trim() || !profile.onboarding_completed ||
-          !profile.profile_completed || profile.is_disabled) {
+      if (!profile?.name?.trim() || profile.onboarding_completed !== true ||
+          profile.profile_completed !== true || profile.is_disabled) {
         clearAccess();
         showAccess(user, profile?.is_disabled ? profile : null);
         return;
@@ -465,7 +467,7 @@ export async function initBBS() {
       }
       clearTimeout(leaseTimer);
       // Bound the lease from the START of the successful authorization check.
-      leaseTimer = setTimeout(disconnect, Math.max(0, started + 15000 - Date.now()));
+      leaseTimer = setTimeout(disconnect, Math.max(0, started + ACCESS_TARGET_MS - Date.now()));
       refreshStatus = "refreshing";
       renderLiveStatus();
       try {
