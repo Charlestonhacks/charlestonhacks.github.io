@@ -1,4 +1,4 @@
-// CharlestonHacks public BBS, authenticated posting, and Zork mode.
+// CharlestonHacks member BBS, authenticated posting, and Zork mode.
 import { startZork, sendZorkCommand, stopZork } from "./zorkLoader.js?v=private-keys-20261124";
 import { supabase } from "./supabaseClient.js";
 import { createZorkMap } from "./zorkMap.js?v=20261123e";
@@ -14,6 +14,13 @@ let initialized = false;
 let currentMode = "chat";
 let currentAuthUser = null;
 let currentProfile = null;
+let accessEpoch = 0;
+let expiresAt = 0;
+let reads;
+
+function isCurrent(epoch) {
+  return epoch === accessEpoch && canPost();
+}
 
 // Chat state: every loaded message, sorted oldest → newest.
 let messages = [];
@@ -74,6 +81,7 @@ export async function initBBS() {
   els = { screen, input, sendButton, olderBtn, jumpBtn, liveDiv, counter, feedbackDiv, zorkNote };
   baseTitle = document.title;
 
+  let sending = false;
   const guestName = loadOrGenerateUsername();
   window.bbsUsername = guestName;
 
@@ -206,19 +214,27 @@ export async function initBBS() {
   });
 
   authDiv.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-recheck]")) {
+      restartAccess();
+      return;
+    }
     const signOutButton = event.target.closest("[data-bbs-sign-out]");
     if (signOutButton) {
-      signOutButton.disabled = true;
-      signOutButton.textContent = "Signing out…";
+      // Claim this transition before clearing the transcript. Only the current
+      // attempt may update the controls, even if an auth event arrives first.
+      const epoch = clearAccess();
+      authDiv.innerHTML = '<button type="button" data-bbs-sign-out disabled>Signing out…</button>';
       try {
         const { error } = await supabase.auth.signOut({ scope: "local" });
         if (error) throw error;
-        feedbackDiv.textContent = "Signed out.";
-      } catch (error) {
-        console.error("[BBS] Sign-out error:", error);
-        feedbackDiv.textContent = "Sign-out failed. Please try again.";
-        signOutButton.disabled = false;
-        signOutButton.textContent = "Sign out";
+        if (epoch === accessEpoch) showAccess(null);
+      } catch {
+        if (epoch !== accessEpoch) return;
+        // Do not automatically reopen a session the member tried to leave.
+        authDiv.innerHTML = `<span>Sign-out failed. You may still be signed in.</span>
+          <button type="button" data-bbs-sign-out>Retry sign-out</button>
+          <button type="button" data-recheck>Verify membership again</button>`;
+        authDiv.querySelector("[data-bbs-sign-out]").focus({ preventScroll: true });
       }
       return;
     }
@@ -296,50 +312,207 @@ export async function initBBS() {
     window.history.replaceState({}, document.title, url.toString());
   }
 
-  await refreshBbsIdentity(authDiv, form, input, sendButton, feedbackDiv);
-  supabase.auth.onAuthStateChange((_event, session) => {
-    // Defer Supabase queries until after its auth callback lock is released.
-    setTimeout(() => refreshBbsIdentity(authDiv, form, input, sendButton, feedbackDiv, session?.user || null), 0);
-  });
+  let initialFeedback = feedbackDiv.textContent;
+  let channel;
+  let expiryTimer;
+  let checkId = 0;
+  let suspended = document.hidden;
 
-  await loadMessages(screen, feedbackDiv);
-  supabase
-    .channel("bbs_messages_channel")
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "bbs_messages" }, ({ new: msg }) => {
-      addIncomingMessage(msg);
-    })
-    .on("postgres_changes", { event: "DELETE", schema: "public", table: "bbs_messages" }, ({ old: msg }) => {
-      removeChatMessage(screen, msg.id);
-    })
-    .subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        realtimeStatus = "live";
-        // Fill any gap left while the realtime connection was down.
-        if (wasDisconnected) catchUpMessages();
-        wasDisconnected = false;
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-        realtimeStatus = "reconnecting";
-        wasDisconnected = true;
-      }
-      renderLiveStatus();
-    });
-
-  // Presence: skip network work while the tab is hidden and refresh on return.
-  const pollPresence = (force = false) => {
-    if (document.hidden && !force) return;
-    heartbeat(guestName);
-    loadOnlineUsers(onlineDiv);
-  };
-  pollPresence(true);
-  window.setInterval(() => { if (!document.hidden) heartbeat(guestName); }, HEARTBEAT_MS);
-  window.setInterval(() => { if (!document.hidden) loadOnlineUsers(onlineDiv); }, PRESENCE_MS);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) return;
-    unreadCount = 0;
+  function clearAccess() {
+    // Invalidate callbacks before cancellation, including already queued events.
+    accessEpoch++;
+    reads?.abort();
+    reads = null;
+    checkId++;
+    clearTimeout(expiryTimer);
+    currentAuthUser = currentProfile = null;
+    expiresAt = 0;
+    messages = [];
+    messageIds.clear();
+    sending = loadingOlder = hasOlderHistory = wasDisconnected = false;
+    sendButton.textContent = "Send";
+    unseenCount = unreadCount = zorkChatPending = 0;
+    realtimeStatus = "connecting";
+    onlineDiv.textContent = liveDiv.textContent = feedbackDiv.textContent = "";
+    authDiv.replaceChildren();
+    olderBtn.hidden = true;
+    olderBtn.disabled = false;
+    olderBtn.textContent = "Load older messages";
+    // Zork has its own output log but shares the composer with chat.
+    input.value = "";
+    if (currentMode === "chat") {
+      screen.replaceChildren();
+      input.disabled = sendButton.disabled = true;
+      input.placeholder = "Members only · type zork to play";
+    }
+    renderJumpButton();
+    renderCounter();
+    renderZorkNote();
     updateDocumentTitle();
-    pollPresence(true);
-    if (realtimeStatus !== "live") catchUpMessages();
+    if (channel) {
+      void supabase.removeChannel(channel);
+      channel = null;
+    }
+    return accessEpoch;
+  }
+
+  function showAccess(user, profile, failed = false) {
+    if (!user && !failed && initialFeedback) feedbackDiv.textContent = initialFeedback;
+    initialFeedback = "";
+    const signOut = '<button type="button" data-bbs-sign-out>Sign out</button>';
+    const retry = '<button type="button" data-recheck>Check again</button>';
+    if (failed) {
+      authDiv.innerHTML = "Unable to verify membership. " + retry;
+    } else if (!user) {
+      authDiv.innerHTML = '<span>Sign in for member chat</span> <button type="button" data-provider="google">Google</button> <button type="button" data-provider="github">GitHub</button>';
+    } else if (!profile) {
+      authDiv.innerHTML = `<span>Open Innovation Engine with the same account to finish your community profile. Return here and check again.</span>
+        <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer" style="color:#caffca">Complete profile ↗</a> ${retry} ${signOut}`;
+    } else if (profile.is_disabled) {
+      authDiv.innerHTML = "This profile is disabled. Contact CharlestonHacks for help. " + signOut;
+    } else {
+      authDiv.innerHTML = "<span>Posting as <strong></strong></span> " + signOut;
+      authDiv.querySelector("strong").textContent = profile.name;
+    }
+    form.setAttribute("aria-label", canPost() ? "Send a member message" : "Zork commands only");
+    if (currentMode === "chat") {
+      // Nonmembers may start Zork. The submit handler never posts their input.
+      input.disabled = sendButton.disabled = false;
+      sendButton.textContent = canPost() ? "Send" : "Play Zork";
+      input.placeholder = canPost() ? "Type a message…" : "Type zork to play";
+      input.setAttribute("aria-label", canPost() ? "Member message" : "Type zork to play");
+    }
+  }
+
+  function restartAccess() {
+    clearAccess();
+    const epoch = accessEpoch;
+    // Never call the auth client inside its own state-change lock.
+    setTimeout(() => {
+      if (!suspended && epoch === accessEpoch) void verifyAccess();
+    }, 0);
+  }
+
+  async function verifyAccess() {
+    const check = ++checkId;
+    const timeout = setTimeout(() => {
+      if (check === checkId) {
+        clearAccess();
+        showAccess(null, null, true);
+      }
+    }, 10000);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (check !== checkId) return;
+      if (error) throw error;
+      const session = data?.session;
+      const user = session?.user;
+      if (!user || !(session.expires_at * 1000 > Date.now())) {
+        clearAccess();
+        showAccess(null);
+        return;
+      }
+      if (currentAuthUser && user.id !== currentAuthUser.id) return restartAccess();
+      const { data: verified, error: authError } = await supabase.auth.getUser();
+      if (check !== checkId) return;
+      if (authError || verified?.user?.id !== user.id) throw new Error("Session changed");
+      const { data: profile, error: profileError } = await supabase.from("community")
+        .select("name, user_role, is_disabled").eq("user_id", user.id).maybeSingle();
+      if (check !== checkId) return;
+      if (profileError || session.expires_at * 1000 <= Date.now()) throw new Error("Access unavailable");
+      if (!profile || profile.is_disabled) {
+        clearAccess();
+        showAccess(user, profile);
+        return;
+      }
+      const unchanged = canPost() && currentProfile.user_role === profile.user_role &&
+        currentProfile.name === profile.name;
+      if (!unchanged) {
+        clearAccess();
+        reads = new AbortController();
+      }
+      currentAuthUser = user;
+      currentProfile = profile;
+      expiresAt = session.expires_at * 1000;
+      clearTimeout(expiryTimer);
+      expiryTimer = setTimeout(restartAccess, expiresAt - Date.now());
+      if (unchanged) return;
+      showAccess(user, profile);
+      const epoch = accessEpoch;
+      renderLiveStatus();
+      void loadOnlineUsers(onlineDiv);
+      void heartbeat(guestName);
+      void loadMessages(screen, feedbackDiv).then(() => {
+        if (isCurrent(epoch)) subscribe(epoch);
+      }).catch(() => {
+        if (!isCurrent(epoch)) return;
+        clearAccess();
+        showAccess(null, null, true);
+      });
+    } catch {
+      if (check !== checkId) return;
+      clearAccess();
+      showAccess(null, null, true);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function subscribe(epoch) {
+    channel = supabase.channel("bbs_messages_channel_" + epoch)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "bbs_messages" }, ({ new: msg }) => {
+        if (isCurrent(epoch) && msg.channel_id === null) addIncomingMessage(msg);
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "bbs_messages" }, ({ old: msg }) => {
+        if (isCurrent(epoch)) removeChatMessage(screen, msg.id);
+      })
+      .subscribe((status) => {
+        if (!isCurrent(epoch)) return;
+        if (status === "SUBSCRIBED") {
+          realtimeStatus = "live";
+          if (wasDisconnected) catchUpMessages();
+          wasDisconnected = false;
+        } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+          realtimeStatus = "reconnecting";
+          wasDisconnected = true;
+        }
+        renderLiveStatus();
+      });
+  }
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || !session) {
+      clearAccess();
+      showAccess(null);
+    } else if (session.user?.id !== currentAuthUser?.id || !canPost() || !(session.expires_at * 1000 > Date.now())) {
+      restartAccess();
+    } else {
+      const epoch = accessEpoch;
+      setTimeout(() => { if (isCurrent(epoch)) void verifyAccess(); }, 0);
+    }
   });
+  window.addEventListener("message", event => {
+    if (event.source === window.parent && event.origin === location.origin &&
+        event.data === "ch:clear-member-chat") {
+      clearAccess();
+      showAccess(null);
+    }
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === "supabase.auth.token" || event.key === null) restartAccess();
+  });
+  window.addEventListener("pagehide", () => { suspended = true; clearAccess(); });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) { suspended = false; restartAccess(); }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { suspended = true; clearAccess(); }
+    else { suspended = false; restartAccess(); }
+  });
+  window.setInterval(() => { if (!suspended && currentAuthUser) void verifyAccess(); }, 60000);
+  window.setInterval(() => { if (canPost()) heartbeat(guestName); }, HEARTBEAT_MS);
+  window.setInterval(() => { if (canPost()) loadOnlineUsers(onlineDiv); }, PRESENCE_MS);
+  restartAccess();
 
   screen.addEventListener("scroll", () => {
     if (isNearBottom(screen)) {
@@ -412,9 +585,11 @@ export async function initBBS() {
   screen.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete-message]");
     if (!button || !isAdmin()) return;
-    if (!window.confirm("Remove this public message? This cannot be undone.")) return;
+    if (!window.confirm("Remove this member message? This cannot be undone.")) return;
     button.disabled = true;
+    const epoch = accessEpoch;
     const { error } = await supabase.from("bbs_messages").delete().eq("id", button.dataset.deleteMessage);
+    if (!isCurrent(epoch)) return;
     if (error) {
       console.error("[BBS] Delete error:", error);
       feedbackDiv.textContent = "Message could not be removed.";
@@ -425,11 +600,11 @@ export async function initBBS() {
     }
   });
 
-  let sending = false;
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (sending) return;
-    const text = input.value.trim();
+    const text = input.value.trim() || (currentMode === "chat" && !canPost() ? "zork" : "");
     if (!text) return;
     input.value = "";
     renderCounter();
@@ -456,6 +631,8 @@ export async function initBBS() {
     }
 
     if (["zork", "play zork", "/zork"].includes(text.toLowerCase())) {
+      // A running game may outlive a member session. Never mix its log with chat.
+      screen.replaceChildren();
       write(screen, "CHARLESTONHACKS BBS PRESENTS: ZORK I\nA classic Great Underground Empire adventure.\n\nHOW TO PLAY: type short commands like look, inventory (or i),\nn / s / e / w / up / down, open mailbox, take leaflet, read leaflet.\nPress ↑ / ↓ to reuse earlier commands. Tap Map (or type /map) to see exits — tap one to move.\nType save to save, restore to load, /exit to return to chat.\nYour save stays private to this browser; each new save replaces the last.\n");
       const session = ++zorkSession;
       currentMode = "zork";
@@ -497,11 +674,13 @@ export async function initBBS() {
     sending = true;
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
+    const epoch = accessEpoch;
     const { data: message, error } = await supabase.from("bbs_messages").insert({
       user_id: currentAuthUser.id,
       username: currentProfile.name,
       text
     }).select(MESSAGE_FIELDS).single();
+    if (!isCurrent(epoch)) return;
     sending = false;
     sendButton.disabled = !canPost();
     sendButton.textContent = "Send";
@@ -548,7 +727,7 @@ function renderZorkNote() {
   const note = els.zorkNote;
   if (!note) return;
   note.hidden = !(currentMode === "zork" && zorkChatPending > 0);
-  note.textContent = `💬 ${zorkChatPending} new chat message${zorkChatPending === 1 ? "" : "s"} — type /exit to read`;
+  note.textContent = note.hidden ? "" : `💬 ${zorkChatPending} new chat message${zorkChatPending === 1 ? "" : "s"} — type /exit to read`;
 }
 
 
@@ -671,57 +850,11 @@ function renderHere(panel, info) {
 }
 
 function canPost() {
-  return Boolean(currentAuthUser && currentProfile && !currentProfile.is_disabled);
+  return Boolean(currentAuthUser && currentProfile && !currentProfile.is_disabled && Date.now() < expiresAt);
 }
 
 function isAdmin() {
-  return currentProfile?.user_role === "Admin";
-}
-
-async function refreshBbsIdentity(authDiv, form, input, sendButton, feedbackDiv, userOverride) {
-  let user = userOverride;
-  if (user === undefined) {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) console.error("[BBS] Session lookup error:", error);
-    user = data?.session?.user || null;
-  }
-  const previousUserId = currentAuthUser?.id || null;
-  const previousRole = currentProfile?.user_role || null;
-  currentAuthUser = user;
-  currentProfile = null;
-  if (user) {
-    const { data: profile, error } = await supabase
-      .from("community")
-      .select("name, user_role, is_disabled")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (error) console.error("[BBS] Profile lookup error:", error);
-    currentProfile = profile || null;
-  }
-
-  const postAllowed = canPost();
-  // Set the final state once: briefly disabling a focused input closes a phone keyboard.
-  const lockInput = currentMode === "zork" ? false : !postAllowed;
-  if (input.disabled !== lockInput) input.disabled = lockInput;
-  if (sendButton.disabled !== lockInput) sendButton.disabled = lockInput;
-  input.placeholder = currentMode === "zork"
-    ? "Zork command…"
-    : (postAllowed ? "Type a message…" : "Sign in to post…");
-  if (postAllowed) {
-    authDiv.innerHTML = `<span>Posting as <strong></strong></span> <button type="button" data-bbs-sign-out aria-label="Sign out of Community Chat">Sign out</button>`;
-    authDiv.querySelector("strong").textContent = currentProfile.name;
-    feedbackDiv.textContent = isAdmin() ? "Admin tools enabled." : "";
-  } else {
-    authDiv.innerHTML = `<span>Sign in to post:</span> <button type="button" data-provider="google"><i class="fab fa-google" aria-hidden="true"></i> Google</button> <button type="button" data-provider="github"><i class="fab fa-github" aria-hidden="true"></i> GitHub</button>`;
-    if (user && !currentProfile) feedbackDiv.textContent = "An active CharlestonHacks member profile is required to post.";
-    else if (user && currentProfile?.is_disabled) feedbackDiv.textContent = "This account cannot post messages.";
-  }
-  form.setAttribute("aria-label", postAllowed ? "Send a public message" : "Sign in required to post a public message");
-
-  // Own-message highlighting and admin Remove buttons depend on who is signed in.
-  const identityChanged = previousUserId !== (currentAuthUser?.id || null) ||
-    previousRole !== (currentProfile?.user_role || null);
-  if (identityChanged) refreshMessageDecorations();
+  return canPost() && currentProfile?.user_role === "Admin";
 }
 
 const BBS_STYLES = `
@@ -902,7 +1035,7 @@ const BBS_HTML = `
   <style>${BBS_STYLES}</style>
   <div id="bbs-wrapper" style="background:black; border:3px solid #0f0; padding:20px; width:min(90vw, 600px); max-height:90vh; border-radius:12px; box-shadow:0 0 20px #0f0; position:relative; margin:auto; display:flex; flex-direction:column;">
     <button id="bbs-close" aria-label="Close chat" style="position:absolute; top:8px; right:10px; background:black; color:#0f0; border:1px solid #0f0; font-family:monospace; cursor:pointer; padding:4px 8px; font-size:1rem; line-height:1;">✕</button>
-    <h2 style="color:#0f0; text-align:center; margin-bottom:12px; font-family:monospace; font-size:clamp(1.2rem, 3vw, 1.5rem);">CharlestonHacks BBS</h2>
+    <h2 style="color:#0f0; text-align:center; margin-bottom:12px; font-family:monospace; font-size:clamp(1.2rem, 3vw, 1.5rem);">CharlestonHacks · Member chat</h2>
     <div id="bbs-auth" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; color:#9cff9c; font:0.9rem monospace;" aria-live="polite"></div>
     <div id="bbs-zork-tools" class="bbs-zork-tools" hidden>
       <button id="bbs-map-toggle" type="button" aria-expanded="false" aria-controls="bbs-map">🗺 Map</button>
@@ -916,11 +1049,11 @@ const BBS_HTML = `
       <div id="bbs-map" class="bbs-map" role="region" aria-label="Zork map" tabindex="0"></div>
       <div id="bbs-compass" class="bbs-compass" role="img"></div>
     </div>
-    <div id="bbs-screen" role="log" aria-label="Public chat messages" aria-live="polite" aria-relevant="additions" tabindex="0" style="background:#000; color:#0f0; height:min(300px, 40vh); overflow-y:auto; padding:10px; border:2px solid #0f0; margin-bottom:10px; font-family:monospace; font-size:clamp(0.85rem, 2vw, 1rem); line-height:1.45;"><button id="bbs-older" class="bbs-older" type="button" hidden>Load older messages</button></div>
+    <div id="bbs-screen" role="log" aria-label="Member chat messages" aria-live="polite" aria-relevant="additions" tabindex="0" style="background:#000; color:#0f0; height:min(300px, 40vh); overflow-y:auto; padding:10px; border:2px solid #0f0; margin-bottom:10px; font-family:monospace; font-size:clamp(0.85rem, 2vw, 1rem); line-height:1.45;"><button id="bbs-older" class="bbs-older" type="button" hidden>Load older messages</button></div>
     <button id="bbs-jump" class="bbs-jump" type="button" hidden></button>
     <div id="bbs-zork-note" class="bbs-zork-note" role="status" hidden></div>
     <form id="bbs-form" style="display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:stretch; width:100%; min-width:0; gap:10px;">
-      <input id="bbs-input" type="text" maxlength="${MAX_MESSAGE_LENGTH}" autocomplete="off" enterkeyhint="send" aria-label="Type a public message" aria-describedby="bbs-count" placeholder="Sign in to post…" style="width:100%; min-width:0; background:black; color:#0f0; border:2px solid #0f0; padding:8px; font-family:monospace; font-size:16px; line-height:1.4;" />
+      <input id="bbs-input" type="text" maxlength="${MAX_MESSAGE_LENGTH}" autocomplete="off" enterkeyhint="send" aria-label="Type a member message" aria-describedby="bbs-count" placeholder="Members only · type zork to play" style="width:100%; min-width:0; background:black; color:#0f0; border:2px solid #0f0; padding:8px; font-family:monospace; font-size:16px; line-height:1.4;" />
       <button id="bbs-send" type="submit" style="padding:8px 16px; background:#0f0; color:black; border:none; font-family:monospace; font-weight:bold; cursor:pointer; white-space:nowrap;">Send</button>
     </form>
     <div id="bbs-count" class="bbs-count" aria-live="polite" hidden></div>
@@ -934,17 +1067,13 @@ const BBS_HTML = `
 function setBbsInputMode(input, sendButton, isZork) {
   input.placeholder = isZork
     ? "Zork command…"
-    : (canPost() ? "Type a message…" : "Sign in to post…");
-  input.setAttribute("aria-label", isZork ? "Enter a Zork command" : "Type a public message");
+    : (canPost() ? "Type a message…" : "Members only · type zork to play");
+  sendButton.textContent = isZork || canPost() ? "Send" : "Play Zork";
+  input.setAttribute("aria-label", isZork ? "Enter a Zork command" :
+    (canPost() ? "Member message" : "Type zork to play"));
   input.maxLength = isZork ? 78 : MAX_MESSAGE_LENGTH;
-  if (isZork) {
-    input.disabled = false;
-    sendButton.disabled = false;
-  } else {
-    input.disabled = !canPost();
-    sendButton.disabled = !canPost();
-    if (els.olderBtn) els.olderBtn.hidden = !hasOlderHistory;
-  }
+  input.disabled = sendButton.disabled = false;
+  if (!isZork && els.olderBtn) els.olderBtn.hidden = !hasOlderHistory;
   renderCounter();
   input.focus();
 }
@@ -1064,16 +1193,6 @@ function decorateRow(row, msg) {
   }
 }
 
-function refreshMessageDecorations() {
-  const { screen } = els;
-  if (!screen) return;
-  const byId = new Map(messages.map((m) => [String(m.id), m]));
-  screen.querySelectorAll("[data-message-id]").forEach((row) => {
-    const msg = byId.get(row.dataset.messageId);
-    if (msg) decorateRow(row, msg);
-  });
-}
-
 function lastChatDayKey(screen) {
   const rows = screen.querySelectorAll(".bbs-day");
   return rows.length ? rows[rows.length - 1].dataset.day : null;
@@ -1116,7 +1235,7 @@ function renderAllMessages({ keepBottomOffset = false } = {}) {
     frag.appendChild(buildMessageRow(msg));
   }
   screen.replaceChildren(frag);
-  if (!messages.length) write(screen, "Welcome! Say hi to start the conversation, or type zork to play.");
+  if (canPost() && !messages.length) write(screen, "Welcome! Say hi to start the conversation, or type zork to play.");
   if (keepBottomOffset) screen.scrollTop = screen.scrollHeight - bottomOffset;
   else scrollToBottom(screen);
 }
@@ -1187,7 +1306,7 @@ function renderJumpButton() {
   const { jumpBtn } = els;
   if (!jumpBtn) return;
   jumpBtn.hidden = unseenCount === 0;
-  jumpBtn.textContent = `↓ ${unseenCount} new message${unseenCount === 1 ? "" : "s"}`;
+  jumpBtn.textContent = jumpBtn.hidden ? "" : `↓ ${unseenCount} new message${unseenCount === 1 ? "" : "s"}`;
 }
 
 function renderCounter() {
@@ -1225,36 +1344,42 @@ function write(screen, text) {
 /* ---------- Data loading ---------- */
 
 async function loadMessages(screen, feedbackDiv) {
+  if (!canPost()) return;
+  const epoch = accessEpoch;
   // Newest page only; older history loads on request instead of all at once.
   const { data, error } = await supabase.from("bbs_messages")
-    .select(MESSAGE_FIELDS)
+    .select(MESSAGE_FIELDS).is("channel_id", null)
     .order("created_at", { ascending: false })
-    .limit(HISTORY_PAGE_SIZE);
+    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
+  if (!isCurrent(epoch)) return;
   messages = [];
   messageIds = new Set();
   if (error) {
     console.error("[BBS] History load error:", error);
     hasOlderHistory = false;
-    screen.replaceChildren();
+    if (currentMode === "chat") screen.replaceChildren();
     feedbackDiv.textContent = "Chat history could not be loaded.";
     return;
   }
   (data || []).forEach(insertSorted);
   hasOlderHistory = (data || []).length === HISTORY_PAGE_SIZE;
-  renderAllMessages();
+  if (currentMode === "chat") renderAllMessages();
 }
 
 async function loadOlderMessages(feedbackDiv) {
+  if (!canPost()) return;
+  const epoch = accessEpoch;
   if (loadingOlder || !messages.length || currentMode === "zork") return;
   const { olderBtn } = els;
   loadingOlder = true;
   olderBtn.disabled = true;
   olderBtn.textContent = "Loading…";
   const { data, error } = await supabase.from("bbs_messages")
-    .select(MESSAGE_FIELDS)
+    .select(MESSAGE_FIELDS).is("channel_id", null)
     .lt("created_at", messages[0].created_at)
     .order("created_at", { ascending: false })
-    .limit(HISTORY_PAGE_SIZE);
+    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
+  if (!isCurrent(epoch)) return;
   loadingOlder = false;
   olderBtn.disabled = false;
   olderBtn.textContent = "Load older messages";
@@ -1269,12 +1394,15 @@ async function loadOlderMessages(feedbackDiv) {
 }
 
 async function catchUpMessages() {
+  if (!canPost()) return;
+  const epoch = accessEpoch;
   const newest = messages[messages.length - 1];
-  let query = supabase.from("bbs_messages").select(MESSAGE_FIELDS)
+  let query = supabase.from("bbs_messages").select(MESSAGE_FIELDS).is("channel_id", null)
     .order("created_at", { ascending: true })
-    .limit(HISTORY_PAGE_SIZE);
+    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
   if (newest?.created_at) query = query.gte("created_at", newest.created_at);
   const { data, error } = await query;
+  if (!isCurrent(epoch)) return;
   if (error) {
     console.error("[BBS] Catch-up error:", error);
     return;
@@ -1283,7 +1411,10 @@ async function catchUpMessages() {
 }
 
 async function loadOnlineUsers(div) {
-  const { data, error } = await supabase.from("bbs_online_active").select("*");
+  if (!canPost()) return;
+  const epoch = accessEpoch;
+  const { data, error } = await supabase.from("bbs_online_active").select("*").abortSignal(reads.signal);
+  if (!isCurrent(epoch)) return;
   if (error) {
     console.error("[BBS] Presence load error:", error);
     div.textContent = "unavailable";

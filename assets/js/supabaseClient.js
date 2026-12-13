@@ -48,6 +48,9 @@ if (window.supabase) {
           }
         },
         global: {
+          // Protected BBS responses must never come from the HTTP cache.
+          fetch: (url, options) => fetch(url, location.pathname.endsWith("/bbs.html")
+            ? { ...options, cache: "no-store" } : options),
           headers: {
             'X-Client-Info': 'charlestonhacks-dashboard'
           }
