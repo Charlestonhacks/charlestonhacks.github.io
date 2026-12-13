@@ -27,7 +27,19 @@ function fakeClient(_url, _key, options) {
       getSession: async () => ({ data: { session: state.session } }),
       getUser: async () => ({ data: { user: state.session.user } }),
       onAuthStateChange(fn) { state.notify = fn; },
-      signOut() { state.change(null); return {}; }
+      async signOut({ scope }) {
+        if (scope !== "local") throw Error("Unexpected scope");
+        const failure = state.failSignOut;
+        state.failSignOut = null;
+        if (failure) {
+          await state.result("logout", null);
+          const error = Error("Synthetic sign-out failure");
+          if (failure === "reject") throw error;
+          return { error };
+        }
+        state.change(null);
+        return {};
+      }
     },
     from(table) {
       const id = state.session?.user.id;
@@ -216,18 +228,118 @@ async function test() {
     await visible("West of House");
     await send("/exit");
     assert.equal(await page.textContent("#bbs-send"), "Play Zork");
+    console.log("PASS page restoration, stale onboarding and signed-out Zork");
+
+    const logout = page.locator("[data-bbs-sign-out]");
+    async function failLogout(kind) {
+      await page.evaluate(kind => {
+        fixture.failSignOut = kind;
+        fixture.holds.logout = true;
+      }, kind);
+      await logout.click();
+      await page.waitForFunction(() => !!fixture.pending.logout);
+      assert.equal(await logout.count(), 1, "pending button must remain mounted");
+      assert.equal(await logout.isDisabled(), true);
+      assert.equal(await logout.textContent(), "Signing out…");
+      await absent("history-player");
+      await page.evaluate(() => {
+        fixture.pending.logout();
+        delete fixture.pending.logout;
+      });
+      await visible("Sign-out failed");
+      assert.equal(await logout.textContent(), "Retry sign-out");
+      assert.equal(await logout.isEnabled(), true);
+      await absent("history-player");
+    }
+
     await change("player");
     await visible("history-player");
-    await send("zork");
-    await visible("West of House");
-    await change(null);
+    await page.fill("#bbs-input", "private draft");
+    await failLogout("return");
+    assert.equal(await page.inputValue("#bbs-input"), "");
+    await logout.click();
+    await visible("Sign in for member chat");
+    assert.equal(await page.evaluate(() => fixture.session), null);
+    console.log("PASS returned sign-out error, visible retry and successful logout");
+
+    await change("player");
+    await visible("history-player");
+    await failLogout("reject");
+    await page.evaluate(() => { fixture.holds["profile-player"] = true; });
+    await page.click("[data-recheck]");
+    await page.waitForFunction(() => !!fixture.pending["profile-player"]);
     await absent("history-player");
-    await send("inventory");
-    await visible("empty-handed");
-    await send("/exit");
-    await visible("Exited ZORK mode");
-    await absent("history-player");
-    console.log("PASS page restoration and local Zork engine across logout");
+    await page.evaluate(() => {
+      fixture.pending["profile-player"]();
+      delete fixture.holds["profile-player"];
+    });
+    await visible("history-player");
+
+    // A late failure must not replace the new account's controls.
+    await page.evaluate(() => { fixture.failSignOut = "return"; });
+    await logout.click();
+    await page.waitForFunction(() => !!fixture.pending.logout);
+    await change("successor");
+    await visible("history-successor");
+    await page.evaluate(() => {
+      fixture.pending.logout();
+      delete fixture.pending.logout;
+    });
+    await absent("Sign-out failed");
+    await visible("history-successor");
+    assert.equal(await logout.textContent(), "Sign out");
+    console.log("PASS explicit revalidation and superseded sign-out");
+
+    // A real game turn after each transition exercises delayed engine output.
+    // Inspect textContent as well as the input so hidden DOM leaks fail too.
+    async function assertCleared() {
+      assert.doesNotMatch(await page.locator("#bbs-wrapper").textContent(),
+        /history-player|online-player|private draft|private event|stale event/);
+      assert.equal(await page.inputValue("#bbs-input"), "");
+      for (const id of ["bbs-zork-note", "bbs-jump", "bbs-count"]) {
+        assert.equal(await page.locator("#" + id).isHidden(), true, id);
+        assert.equal(await page.textContent("#" + id), "", id);
+      }
+      assert.doesNotMatch(await page.title(), /^\(\d+\)/);
+    }
+
+    for (const scenario of ["logout", "expiry", "switch", "retry"]) {
+      await page.evaluate(expiring => fixture.change("player", expiring ? 2 : 3600), scenario === "expiry");
+      await visible("history-player");
+      await send("zork");
+      await visible("West of House");
+      await page.evaluate(() => {
+        fixture.previous = fixture.streams.at(-1);
+        fixture.previous.INSERT({ new: { id: 210, channel_id: null, text: "private event" } });
+      });
+      await visible("1 new chat message");
+      await page.fill("#bbs-input", "private draft");
+      if (scenario === "logout") await logout.click();
+      if (scenario === "switch") await change("successor");
+      if (scenario === "retry") {
+        await failLogout("reject");
+        await assertCleared();
+        await send("/chs");
+        await visible("A signal resolves");
+        await logout.click();
+      }
+      if (scenario === "switch") await visible("online-successor");
+      else await visible("Sign in for member chat");
+      await page.evaluate(() => {
+        if (!fixture.previous.closed) throw Error("old stream retained");
+        fixture.previous.INSERT({ new: { id: 211, channel_id: null, text: "stale event" } });
+      });
+      await assertCleared();
+      await send("inventory");
+      await visible("empty-handed");
+      await assertCleared();
+      await send("/exit");
+      await visible("Exited ZORK mode");
+      if (scenario === "switch") await visible("history-successor");
+      else assert.equal(await page.locator("[data-message-id]").count(), 0);
+      await assertCleared();
+      console.log("PASS Zork session boundary:", scenario);
+    }
 
     await page.goto(origin + "/frame");
     const child = page.frames().find(f => f.url().endsWith("/bbs.html"));

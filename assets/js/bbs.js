@@ -220,19 +220,21 @@ export async function initBBS() {
     }
     const signOutButton = event.target.closest("[data-bbs-sign-out]");
     if (signOutButton) {
-      clearAccess();
-      signOutButton.disabled = true;
-      signOutButton.textContent = "Signing out…";
+      // Claim this transition before clearing the transcript. Only the current
+      // attempt may update the controls, even if an auth event arrives first.
+      const epoch = clearAccess();
+      authDiv.innerHTML = '<button type="button" data-bbs-sign-out disabled>Signing out…</button>';
       try {
         const { error } = await supabase.auth.signOut({ scope: "local" });
         if (error) throw error;
-        feedbackDiv.textContent = "Signed out.";
-      } catch (error) {
-        console.error("[BBS] Sign-out error:", error);
-        feedbackDiv.textContent = "Sign-out failed. Please try again.";
-        restartAccess();
-        signOutButton.disabled = false;
-        signOutButton.textContent = "Sign out";
+        if (epoch === accessEpoch) showAccess(null);
+      } catch {
+        if (epoch !== accessEpoch) return;
+        // Do not automatically reopen a session the member tried to leave.
+        authDiv.innerHTML = `<span>Sign-out failed. You may still be signed in.</span>
+          <button type="button" data-bbs-sign-out>Retry sign-out</button>
+          <button type="button" data-recheck>Verify membership again</button>`;
+        authDiv.querySelector("[data-bbs-sign-out]").focus({ preventScroll: true });
       }
       return;
     }
@@ -336,9 +338,10 @@ export async function initBBS() {
     olderBtn.hidden = true;
     olderBtn.disabled = false;
     olderBtn.textContent = "Load older messages";
+    // Zork has its own output log but shares the composer with chat.
+    input.value = "";
     if (currentMode === "chat") {
       screen.replaceChildren();
-      input.value = "";
       input.disabled = sendButton.disabled = true;
       input.placeholder = "Members only · type zork to play";
     }
@@ -350,6 +353,7 @@ export async function initBBS() {
       void supabase.removeChannel(channel);
       channel = null;
     }
+    return accessEpoch;
   }
 
   function showAccess(user, profile, failed = false) {
@@ -723,7 +727,7 @@ function renderZorkNote() {
   const note = els.zorkNote;
   if (!note) return;
   note.hidden = !(currentMode === "zork" && zorkChatPending > 0);
-  note.textContent = `💬 ${zorkChatPending} new chat message${zorkChatPending === 1 ? "" : "s"} — type /exit to read`;
+  note.textContent = note.hidden ? "" : `💬 ${zorkChatPending} new chat message${zorkChatPending === 1 ? "" : "s"} — type /exit to read`;
 }
 
 
@@ -1302,7 +1306,7 @@ function renderJumpButton() {
   const { jumpBtn } = els;
   if (!jumpBtn) return;
   jumpBtn.hidden = unseenCount === 0;
-  jumpBtn.textContent = `↓ ${unseenCount} new message${unseenCount === 1 ? "" : "s"}`;
+  jumpBtn.textContent = jumpBtn.hidden ? "" : `↓ ${unseenCount} new message${unseenCount === 1 ? "" : "s"}`;
 }
 
 function renderCounter() {
