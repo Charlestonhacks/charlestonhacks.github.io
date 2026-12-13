@@ -10,8 +10,9 @@ const origin = "https://bbs.test";
 function fakeClient(_url, _key, options) {
   window.testFetch = options.global.fetch;
   const state = window.fixture = {
-    streams: [], calls: [], holds: {}, pending: {}, profiles: {},
+    extra: [], calls: [], holds: {}, pending: {}, profiles: {},
     change(id, seconds = 3600) {
+      state.extra = [];
       state.session = id ? { user: { id }, expires_at: Date.now()/1000 + seconds } : null;
       state.notify(id ? "SIGNED_IN" : "SIGNED_OUT", state.session);
     },
@@ -53,41 +54,147 @@ function fakeClient(_url, _key, options) {
           return this;
         },
         then(resolve, reject) { this.response().then(resolve, reject); },
-        response() {
+        range(start, end) {
+          this.bounds = [start, end];
+          if (end > 150) this.kind = "older";
+          return this;
+        },
+        async response() {
+          if (table === "bbs_messages" && window.shared) {
+            const data = await shared(id, this.bounds, this.post, this.remove, this.orders);
+            return state.result("snapshot", data);
+          }
           return table === "bbs_online_active"
             ? state.result("presence-" + id, [{ username: "online-" + id }])
             : state.result((this.kind || "history") + "-" + id,
                 id === "paged" && !this.kind
-                  ? Array.from({ length: 150 }, (_, i) => ({ ...row, id: i + 1 }))
-                  : [{ ...row, id: 999, text: (this.kind || "history") + "-" + id }]);
+                  ? Array.from({ length: 151 }, (_, i) => ({ ...row, id: i + 1 }))
+                  : [...state.extra, { ...row, id: 999, text: (this.kind || "history") + "-" + id }]);
         },
-        upsert() {}, eq() { return this; }, order() { return this; },
-        lt() { this.kind = "older"; return this; },
-        gte() { this.kind = "catchup"; return this; },
+        upsert() {},
+        delete() { this.deleting = true; return this; },
+        eq(key, value) { if (this.deleting) this.remove = value; return this; },
+        order(key, { ascending }) { (this.orders ||= []).push([key, ascending]); return this; },
         is(column, value) {
           if (column !== "channel_id" || value !== null) throw Error("missing channel filter");
           return this;
         },
         maybeSingle() {
           return state.result("profile-" + id, state.profiles[id] === undefined
-            ? { name: id, is_disabled: id === "disabled", user_role: id === "admin" ? "Admin" : "Member" }
+            ? { name: id, onboarding_completed: true, profile_completed: true, is_disabled: id === "disabled", user_role: id === "admin" ? "Admin" : "Member" }
             : state.profiles[id]);
         },
         insert(value) { this.post = value; return this; },
-        single() { return state.result("send-" + id, { ...row, ...this.post, id: 99 }); },
+        single() { if (window.shared) return this.response(); return state.result("send-" + id, { ...row, ...this.post, id: 99 }); },
         limit() { return this; }
       };
     },
-    channel() {
-      const stream = {
-        on(type, filter, callback) { this[filter.event] = callback; return this; },
-        subscribe(fn) { this.status = fn; fn("SUBSCRIBED"); return this; }
-      };
-      state.streams.push(stream);
-      return stream;
-    },
-    removeChannel(stream) { stream.closed = true; }
+    channel() { throw Error("unexpected subscription"); }
   };
+}
+
+// Shared synthetic store behind separate pages. No stream or browser storage.
+async function twoClients(context) {
+  const stamp = "2026-01-01T00:00:00Z";
+  const row = id => ({ id, created_at: stamp, text: "row-" + id, username: "Member" });
+  let rows = Array.from({ length: 311 }, (_, i) => row(i + 1));
+  const denied = [];
+  const open = async id => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    page.on("dialog", d => d.accept());
+    await page.exposeFunction("shared", (actor, bounds, post, remove, order) => {
+      if (actor === "disabled") { denied.push(actor); return []; }
+      if (post) {
+        const message = { ...row(313), ...post };
+        rows.unshift(message);
+        return message;
+      }
+      if (remove) {
+        assert.equal(actor, "admin");
+        rows = rows.filter(r => r.id !== Number(remove));
+        return { id: remove };
+      }
+      assert.deepEqual(order, [["created_at", false], ["id", false]]);
+      const [start, end] = bounds;
+      assert.ok(end - start <= 450);
+      return rows.slice().sort((a,b) => b.id - a.id).slice(start, end + 1);
+    });
+    await page.goto(origin + "/bbs.html");
+    await page.getByText("Sign in for member chat").waitFor();
+    await page.evaluate(id => {
+      fixture.holds.snapshot = id === "reader";
+      fixture.change(id);
+    }, id);
+    return page;
+  };
+  const count = (p, n) => p.waitForFunction(n =>
+    document.querySelectorAll("[data-message-id]").length === n, n);
+  const tick = p => p.evaluate(() => window.dispatchEvent(new Event("online")));
+  const a = await open("reader");
+  await a.waitForFunction(() => fixture.pending.snapshot !== undefined);
+  rows.push(row(312)); // legacy writer between initial request and render
+  await a.evaluate(() => { fixture.holds.snapshot = false; fixture.pending.snapshot(); });
+  await count(a, 150);
+  await tick(a);
+  await a.locator('[data-message-id="312"]').waitFor();
+  for (const n of [300, 312]) {
+    await a.click("#bbs-older");
+    await count(a, n);
+  }
+  assert.deepEqual(await a.locator("[data-message-id]").evaluateAll(nodes =>
+    nodes.map(el => Number(el.dataset.messageId))), Array.from({length:312}, (_, i) => i + 1));
+  console.log("PASS initial race, legacy insert, tied timestamps and pagination");
+
+  const b = await open("admin");
+  const c = await open("disabled");
+  await c.getByText(/profile is disabled/).waitFor();
+  await count(b, 150);
+  await a.fill("#bbs-input", "shared-post");
+  await a.press("#bbs-input", "Enter");
+  await count(a, 313);
+  await b.getByText("shared-post").waitFor(); // automatic poll, no hint
+  assert.match(await b.textContent("#bbs-live"), /refresh/i);
+  await a.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await count(a, 0);
+  assert.equal(await a.textContent("#bbs-live"), "Disconnected");
+  await b.click('[data-delete-message="313"]');
+  await b.getByText("Message removed.").waitFor();
+  rows.push(...Array.from({length: 180}, (_, i) => row(i + 314)));
+  await tick(a);
+  await a.locator('[data-message-id="493"]').waitFor();
+  await a.click("#bbs-older");
+  await count(a, 300);
+  await tick(a);
+  await a.waitForFunction(() => document.querySelector("#bbs-live").dataset.state === "polling");
+  const ids = await a.locator("[data-message-id]").evaluateAll(nodes => nodes.map(n => n.dataset.messageId));
+  assert.equal(new Set(ids).size, 300);
+  assert.ok(!ids.includes("313") && ids.includes("314"));
+  rows = rows.filter(r => r.id !== 314);
+  await tick(a);
+  await a.locator('[data-message-id="314"]').waitFor({state:"detached"});
+  await count(c, 0);
+  assert.deepEqual(denied, []);
+  console.log("PASS automatic peer delivery, offline/resume, bulk catch-up, deletion, dedup and denied observer");
+
+  await a.evaluate(() => { fixture.profiles.reader = { is_disabled: true }; });
+  const start = Date.now();
+  await a.getByText(/profile is disabled/).waitFor({timeout:15000});
+  await count(a, 0);
+  console.log("PASS foreground revocation in", Date.now() - start, "ms");
+  await b.evaluate(() => {
+    fixture.holds["profile-admin"] = true;
+    window.dispatchEvent(new Event("online"));
+  });
+  await count(b, 0);
+  assert.equal(await b.textContent("#bbs-live"), "Disconnected");
+  await b.evaluate(() => {
+    fixture.pending["profile-admin"]();
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  await count(b, 0);
+  console.log("PASS stalled verification fails closed and late profile cannot restore history");
+  await Promise.all([a,b,c].map(p => p.close()));
 }
 
 async function test() {
@@ -142,6 +249,15 @@ async function test() {
     await visible("Complete profile");
     assert.equal(await page.locator("#bbs-auth a").getAttribute("href"), "https://deckerd451.github.io/innovation-engine/");
     assert.deepEqual(await page.evaluate(() => fixture.calls.filter(k => !k.startsWith("profile-"))), []);
+    await page.evaluate(() => {
+      fixture.profiles.new = { name: "pending", onboarding_completed: false, profile_completed: false };
+      fixture.change("pending-check");
+    });
+    await visible("history-pending-check");
+    await change("new");
+    await visible("Complete profile");
+    await absent("history-pending-check");
+    assert.equal(await page.evaluate(() => fixture.calls.includes("history-new")), false);
     await page.evaluate(() => { delete fixture.profiles.new; });
     await page.click("[data-recheck]");
     await visible("history-new");
@@ -156,16 +272,11 @@ async function test() {
     await absent("history-new");
     await absent("online-new");
     assert.equal(await page.inputValue("#bbs-input"), "");
-    await page.evaluate(() => {
-      if (!fixture.streams[0].closed) throw Error("channel still active");
-      fixture.streams[0].INSERT({ new: { id: 901, channel_id: null, text: "obsolete" } });
-    });
-    await absent("obsolete");
     await page.evaluate(() => fixture.change("short", 1));
     await visible("history-short");
     await visible("Sign in for member chat");
     await absent("history-short");
-    console.log("PASS logout, expired session, stale stream and draft clearing");
+    console.log("PASS logout, expired session, draft clearing");
 
     for (const type of ["profile", "history", "presence", "send"]) {
       const key = type + "-admin";
@@ -187,10 +298,7 @@ async function test() {
     await change("paged");
     await page.locator("#bbs-older").waitFor();
     await page.evaluate(() => {
-      fixture.holds["older-paged"] = fixture.holds["catchup-paged"] = true;
-      const channel = fixture.streams.at(-1);
-      channel.status("CLOSED");
-      channel.status("SUBSCRIBED");
+      fixture.holds["older-paged"] = true;
     });
     await page.click("#bbs-older");
     await page.waitForFunction(() => !!fixture.pending["older-paged"]);
@@ -198,7 +306,7 @@ async function test() {
     await visible("history-other");
     await page.evaluate(() => {
       fixture.pending["older-paged"]();
-      fixture.pending["catchup-paged"]();
+      window.dispatchEvent(new Event("online"));
     });
     await absent("older-paged");
     await absent("catchup-paged");
@@ -309,8 +417,8 @@ async function test() {
       await send("zork");
       await visible("West of House");
       await page.evaluate(() => {
-        fixture.previous = fixture.streams.at(-1);
-        fixture.previous.INSERT({ new: { id: 210, channel_id: null, text: "private event" } });
+        fixture.extra = [{ id: 210, created_at: "2026-02-01T00:00:00Z", text: "private event" }];
+        window.dispatchEvent(new Event("online"));
       });
       await visible("1 new chat message");
       await page.fill("#bbs-input", "private draft");
@@ -326,8 +434,7 @@ async function test() {
       if (scenario === "switch") await visible("online-successor");
       else await visible("Sign in for member chat");
       await page.evaluate(() => {
-        if (!fixture.previous.closed) throw Error("old stream retained");
-        fixture.previous.INSERT({ new: { id: 211, channel_id: null, text: "stale event" } });
+        fixture.extra = [];
       });
       await assertCleared();
       await send("inventory");
@@ -349,6 +456,7 @@ async function test() {
     await child.getByText("history-embedded").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
     console.log("PASS embedded portal sign-out");
+    await twoClients(context);
   } finally { await browser.close(); }
 }
 
