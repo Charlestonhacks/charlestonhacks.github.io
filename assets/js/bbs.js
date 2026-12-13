@@ -3,6 +3,8 @@ import { startZork, sendZorkCommand, stopZork } from "./zorkLoader.js?v=private-
 import { supabase, bbsRetryAt } from "./supabaseClient.js?v=member-adaptive-1c";
 import { createZorkMap } from "./zorkMap.js?v=20261123e";
 
+// Enable only in a separately reviewed, capacity-approved pilot build.
+const ADAPTIVE_HISTORY = false;
 const HISTORY_PAGE_SIZE = 150;
 // Foreground responsiveness target only. Timers can stall and cannot revoke a JWT.
 const ACCESS_TARGET_MS = 15000;
@@ -336,15 +338,17 @@ export async function initBBS() {
   let profileRequest;
   let coldStart = true;
   let manualAfter = 0;
+  let refreshRequested = false;
   const refresh = modal.querySelector("#bbs-refresh");
   refresh.addEventListener("click", () => {
     if (Date.now() < bbsRetryAt()) {
       feedbackDiv.textContent = "Service busy. Retry after " + new Date(bbsRetryAt()).toLocaleTimeString();
       return;
     }
-    if (canPost() && !historyBusy && !checking && Date.now() >= manualAfter) {
+    if (canPost() && !historyBusy && Date.now() >= manualAfter) {
       manualAfter = Date.now() + 1500;
-      void verifyAccess(true);
+      if (checking) refreshRequested = true;
+      else void verifyAccess(true);
     }
   });
   let leaseTimer;
@@ -364,6 +368,7 @@ export async function initBBS() {
     refresh.hidden = true;
     refresh.disabled = false;
     manualAfter = 0;
+    refreshRequested = false;
     clearTimeout(pollTimer);
     clearTimeout(leaseTimer);
     checking = retryOnline = false;
@@ -411,7 +416,7 @@ export async function initBBS() {
     } else if (!user) {
       authDiv.innerHTML = '<span>Sign in for member chat</span> <button type="button" data-provider="google">Google</button> <button type="button" data-provider="github">GitHub</button>';
     } else if (!profile) {
-      authDiv.innerHTML = `<span>Open Innovation Engine with the same account to finish your community profile. Return here and check again.</span>
+      authDiv.innerHTML = `<span>Welcome to CharlestonHacks! To join member chat, sign in to Innovation Engine with the same account and choose “Complete community profile”. Add your name and a skill, then return here and choose “Check again”. You can skip this and play Zork anytime.</span>
         <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer" style="color:#caffca">Complete profile ↗</a> ${retry} ${signOut}`;
     } else if (profile.is_disabled) {
       authDiv.innerHTML = "This profile is disabled. Contact CharlestonHacks for help. " + signOut;
@@ -510,7 +515,12 @@ export async function initBBS() {
       leaseTimer = setTimeout(disconnect, Math.max(0, started + ACCESS_TARGET_MS - Date.now()));
       checking = false;
       pollTimer = setTimeout(verifyAccess, Math.max(0, started + checkDelay() - Date.now()));
-      if (force || (historyFailures < 3 && started >= historyDue)) {
+      // One snapshot on entry or re-entry. A routine authorization check
+      // must never turn into a history poll in the default build.
+      const due = ADAPTIVE_HISTORY && historyFailures < 3 && started >= historyDue;
+      const requested = force || refreshRequested;
+      refreshRequested = false;
+      if (!unchanged || requested || due) {
         void reconcile(epoch, started);
       }
     } catch {
@@ -531,13 +541,13 @@ export async function initBBS() {
       historyFailures = 0;
       idle = changed ? 0 : Math.min(2, idle + 1);
       historyDue = started + 7000 * 2 ** idle;
-      refreshStatus = "polling";
+      refreshStatus = ADAPTIVE_HISTORY ? "polling" : "manual";
     } catch (error) {
       if (!isCurrent(epoch)) return;
       if ([401, 403].includes(error?.status) || error?.code === "42501") return disconnect();
       historyFailures++;
       historyDue = Date.now() + retryDelay(historyFailures);
-      refreshStatus = historyFailures >= 3 ? "manual" : "delayed";
+      refreshStatus = !ADAPTIVE_HISTORY || historyFailures >= 3 ? "paused" : "delayed";
     } finally {
       if (isCurrent(epoch)) {
         historyBusy = refresh.disabled = false;
@@ -590,7 +600,7 @@ export async function initBBS() {
   });
   window.addEventListener("online", () => {
     if (retryOnline && Date.now() >= bbsRetryAt()) restartAccess();
-    else if (canPost()) void verifyAccess(historyFailures === 0);
+    else if (canPost()) void verifyAccess(ADAPTIVE_HISTORY && historyFailures === 0);
   });
 
   supabase.auth.onAuthStateChange((event, session) => {
@@ -1468,7 +1478,8 @@ function renderLiveStatus() {
   if (!liveDiv) return;
   liveDiv.dataset.state = refreshStatus;
   liveDiv.textContent = refreshStatus === "disconnected" ? "Disconnected"
-    : refreshStatus === "manual" ? "Automatic refresh paused · refresh manually"
+    : refreshStatus === "manual" ? "Manual refresh · check for new messages and removals"
+    : refreshStatus === "paused" ? "Refresh failed · retry manually"
     : refreshStatus === "delayed" ? "Refresh delayed · history may be stale"
     : refreshStatus === "polling" ? "Automatic refresh · adaptive" : "Refreshing…";
 }

@@ -137,7 +137,7 @@ async function twoClients(context) {
   rows.push(row(312)); // legacy writer between initial request and render
   await a.evaluate(() => { fixture.holds.snapshot = false; fixture.pending.snapshot(); });
   await count(a, 150);
-  await tick(a);
+  await a.click("#bbs-refresh");
   await a.locator('[data-message-id="312"]').waitFor();
   for (const n of [300, 312]) {
     await a.click("#bbs-older");
@@ -154,7 +154,9 @@ async function twoClients(context) {
   await a.fill("#bbs-input", "shared-post");
   await a.press("#bbs-input", "Enter");
   await count(a, 313);
-  await b.getByText("shared-post").waitFor(); // automatic poll, no hint
+  assert.equal(await b.getByText("shared-post").count(), 0);
+  await b.click("#bbs-refresh");
+  await b.getByText("shared-post").waitFor();
   assert.match(await b.textContent("#bbs-live"), /refresh/i);
   await a.evaluate(() => window.dispatchEvent(new Event("offline")));
   await count(a, 0);
@@ -167,16 +169,17 @@ async function twoClients(context) {
   await a.click("#bbs-older");
   await count(a, 300);
   await tick(a);
-  await a.waitForFunction(() => document.querySelector("#bbs-live").dataset.state === "polling");
+  await a.waitForFunction(() => document.querySelector("#bbs-live").dataset.state === "manual");
   const ids = await a.locator("[data-message-id]").evaluateAll(nodes => nodes.map(n => n.dataset.messageId));
   assert.equal(new Set(ids).size, 300);
   assert.ok(!ids.includes("313") && ids.includes("314"));
   rows = rows.filter(r => r.id !== 314);
-  await tick(a);
+  await a.locator('[data-message-id="314"]').waitFor();
+  await a.click("#bbs-refresh");
   await a.locator('[data-message-id="314"]').waitFor({state:"detached"});
   await count(c, 0);
   assert.deepEqual(denied, []);
-  console.log("PASS automatic peer delivery, offline/resume, bulk catch-up, deletion, dedup and denied observer");
+  console.log("PASS manual peer delivery, offline/resume, bulk catch-up, deletion, dedup and denied observer");
 
   await a.evaluate(() => { fixture.profiles.reader = { is_disabled: true }; });
   const start = Date.now();
@@ -198,8 +201,14 @@ async function twoClients(context) {
   await Promise.all([a,b,c].map(p => p.close()));
 }
 
-async function overload(context) {
+async function overload(context, pilot) {
   const p = await context.newPage();
+  // Exercise the dormant pilot in memory only, without a user-facing toggle.
+  if (pilot) await p.route("**/assets/js/bbs.js*", route => {
+    const source = require("node:fs").readFileSync(path.join(root, "assets/js/bbs.js"), "utf8");
+    return route.fulfill({ contentType: "application/javascript",
+      body: source.replace("const ADAPTIVE_HISTORY = false;", "const ADAPTIVE_HISTORY = true;") });
+  });
   await p.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await p.goto(origin + "/bbs.html");
   await p.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
@@ -208,6 +217,33 @@ async function overload(context) {
   await p.evaluate(() => fixture.change("steady"));
   await advance(2000);
   assert.equal(await calls("history-steady"), 1);
+  if (!pilot) {
+    await advance(60000);
+    assert.ok(await calls("profile-steady") >= 8);
+    assert.ok(await calls("presence-steady") >= 3);
+    assert.equal(await calls("history-steady"), 1);
+    assert.match(await p.textContent("#bbs-live"), /Manual refresh/);
+    await p.evaluate(() => {
+      fixture.failHistory = true;
+      document.querySelector("#bbs-refresh").click();
+    });
+    await advance(30000);
+    assert.equal(await calls("history-steady"), 2);
+    assert.match(await p.textContent("#bbs-live"), /retry manually/);
+    await p.evaluate(() => {
+      fixture.failHistory = false;
+      document.querySelector("#bbs-refresh").click();
+    });
+    await advance(100);
+    assert.equal(await calls("history-steady"), 3);
+    await p.evaluate(() => { fixture.profiles.steady = { is_disabled: true }; });
+    await advance(15000);
+    assert.equal(await p.locator("[data-message-id]").count(), 0);
+    assert.equal(await calls("history-steady"), 3);
+    console.log("PASS manual default, no idle snapshots, retry, independent revocation");
+    await p.close();
+    return;
+  }
   await advance(15000);
   assert.ok(await calls("profile-steady") >= 3);
   assert.equal(await calls("history-steady"), 2);
@@ -487,7 +523,7 @@ async function test() {
       await visible("West of House");
       await page.evaluate(() => {
         fixture.extra = [{ id: 210, created_at: "2026-02-01T00:00:00Z", text: "private event" }];
-        window.dispatchEvent(new Event("online"));
+        document.querySelector("#bbs-refresh").click();
       });
       await visible("1 new chat message");
       await page.fill("#bbs-input", "private draft");
@@ -526,7 +562,8 @@ async function test() {
     assert.deepEqual(errors, []);
     console.log("PASS embedded portal sign-out");
     await twoClients(context);
-    await overload(context);
+    await overload(context, false);
+    await overload(context, true);
   } finally { await browser.close(); }
 }
 
