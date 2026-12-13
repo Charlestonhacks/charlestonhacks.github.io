@@ -13,7 +13,30 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // ======================================================================
 // 1. CREATE SUPABASE CLIENT (Singleton pattern to prevent multiple instances)
 // ======================================================================
-// Check if client already exists on window to prevent multiple GoTrueClient instances
+// Keep the server's cooldown even when the SDK discards response headers.
+// No URL, credentials or response data leave this module.
+let retryAt = 0;
+export function bbsRetryAt() { return retryAt; }
+
+function siteFetch(url, options) {
+  if (!location.pathname.endsWith("/bbs.html")) return fetch(url, options);
+  const endpoint = new URL(url, location.href).pathname;
+  const init = { ...options, cache: "no-store" };
+  if (endpoint.endsWith("/auth/v1/user")) {
+    const timeout = AbortSignal.timeout(4500);
+    init.signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  }
+  const pending = fetch(url, init);
+  return Promise.resolve(pending).then(response => {
+    if (response.status === 429 || response.status === 503) {
+      const value = response.headers.get("Retry-After")?.trim();
+      const until = /^\d+$/.test(value) ? Date.now() + Number(value) * 1000 : Date.parse(value);
+      retryAt = Math.max(retryAt, Number.isFinite(until) ? until : Date.now() + 4000);
+    }
+    return response;
+  });
+}
+
 let supabaseInstance;
 
 if (window.supabase) {
@@ -49,8 +72,7 @@ if (window.supabase) {
         },
         global: {
           // Protected BBS responses must never come from the HTTP cache.
-          fetch: (url, options) => fetch(url, location.pathname.endsWith("/bbs.html")
-            ? { ...options, cache: "no-store" } : options),
+          fetch: siteFetch,
           headers: {
             'X-Client-Info': 'charlestonhacks-dashboard'
           }

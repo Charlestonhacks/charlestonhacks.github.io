@@ -1,13 +1,21 @@
 // CharlestonHacks member BBS, authenticated posting, and Zork mode.
 import { startZork, sendZorkCommand, stopZork } from "./zorkLoader.js?v=private-keys-20261124";
-import { supabase } from "./supabaseClient.js";
+import { supabase, bbsRetryAt } from "./supabaseClient.js?v=member-adaptive-1c";
 import { createZorkMap } from "./zorkMap.js?v=20261123e";
 
+// Enable only in a separately reviewed, capacity-approved pilot build.
+const ADAPTIVE_HISTORY = false;
 const HISTORY_PAGE_SIZE = 150;
+// Foreground responsiveness target only. Timers can stall and cannot revoke a JWT.
+const ACCESS_TARGET_MS = 15000;
 const MAX_MESSAGE_LENGTH = 500;
 const COUNTER_THRESHOLD = 400;
-const HEARTBEAT_MS = 10000;
-const PRESENCE_MS = 7000;
+const PRESENCE_MS = 20000; // Active view expires after 25 seconds.
+const checkDelay = () => 7000 + Math.random() * 1000;
+function retryDelay(failures) {
+  const jittered = Math.min(60000, 4000 * 2 ** Math.min(4, failures - 1) * (1 + Math.random() / 4));
+  return Math.max(jittered, bbsRetryAt() - Date.now());
+}
 const MESSAGE_FIELDS = "id, user_id, username, text, created_at";
 
 let initialized = false;
@@ -26,11 +34,15 @@ function isCurrent(epoch) {
 let messages = [];
 let messageIds = new Set();
 let hasOlderHistory = false;
-let loadingOlder = false;
 let unseenCount = 0;   // arrived while scrolled up
 let unreadCount = 0;   // arrived while the tab was hidden
-let realtimeStatus = "connecting";
-let wasDisconnected = false;
+let refreshStatus = "connecting";
+// One ordered request replaces the visible window. Never merge stale pages.
+const MAX_WINDOW = 3 * HISTORY_PAGE_SIZE;
+let windowSize = HISTORY_PAGE_SIZE;
+let offset = 0;
+let revision = 0;
+let hasSnapshot = false;
 let baseTitle = "";
 let els = {};
 let zorkSession = 0;        // increments per game so late engine output is dropped after exit
@@ -313,7 +325,35 @@ export async function initBBS() {
   }
 
   let initialFeedback = feedbackDiv.textContent;
-  let channel;
+  // Only membership checks renew the foreground lease. A slow snapshot
+  // never postpones one, and no timer stacks another read of the same kind.
+  let pollTimer;
+  let presenceTimer;
+  let authFailures = 0;
+  let historyFailures = 0;
+  let historyBusy = false;
+  let historyDue = 0;
+  let idle = 0;
+  let presenceFailures = 0;
+  let profileRequest;
+  let coldStart = true;
+  let manualAfter = 0;
+  let refreshRequested = false;
+  const refresh = modal.querySelector("#bbs-refresh");
+  refresh.addEventListener("click", () => {
+    if (Date.now() < bbsRetryAt()) {
+      feedbackDiv.textContent = "Service busy. Retry after " + new Date(bbsRetryAt()).toLocaleTimeString();
+      return;
+    }
+    if (canPost() && !historyBusy && Date.now() >= manualAfter) {
+      manualAfter = Date.now() + 1500;
+      if (checking) refreshRequested = true;
+      else void verifyAccess(true);
+    }
+  });
+  let leaseTimer;
+  let checking = false;
+  let retryOnline = false;
   let expiryTimer;
   let checkId = 0;
   let suspended = document.hidden;
@@ -321,6 +361,19 @@ export async function initBBS() {
   function clearAccess() {
     // Invalidate callbacks before cancellation, including already queued events.
     accessEpoch++;
+    profileRequest?.abort();
+    clearTimeout(presenceTimer);
+    historyBusy = false;
+    idle = historyFailures = historyDue = presenceFailures = 0;
+    refresh.hidden = true;
+    refresh.disabled = false;
+    manualAfter = 0;
+    refreshRequested = false;
+    clearTimeout(pollTimer);
+    clearTimeout(leaseTimer);
+    checking = retryOnline = false;
+    windowSize = HISTORY_PAGE_SIZE;
+    offset = 0;
     reads?.abort();
     reads = null;
     checkId++;
@@ -328,11 +381,12 @@ export async function initBBS() {
     currentAuthUser = currentProfile = null;
     expiresAt = 0;
     messages = [];
+    hasSnapshot = false;
     messageIds.clear();
-    sending = loadingOlder = hasOlderHistory = wasDisconnected = false;
+    sending = hasOlderHistory = false;
     sendButton.textContent = "Send";
     unseenCount = unreadCount = zorkChatPending = 0;
-    realtimeStatus = "connecting";
+    refreshStatus = "connecting";
     onlineDiv.textContent = liveDiv.textContent = feedbackDiv.textContent = "";
     authDiv.replaceChildren();
     olderBtn.hidden = true;
@@ -349,10 +403,6 @@ export async function initBBS() {
     renderCounter();
     renderZorkNote();
     updateDocumentTitle();
-    if (channel) {
-      void supabase.removeChannel(channel);
-      channel = null;
-    }
     return accessEpoch;
   }
 
@@ -366,7 +416,7 @@ export async function initBBS() {
     } else if (!user) {
       authDiv.innerHTML = '<span>Sign in for member chat</span> <button type="button" data-provider="google">Google</button> <button type="button" data-provider="github">GitHub</button>';
     } else if (!profile) {
-      authDiv.innerHTML = `<span>Open Innovation Engine with the same account to finish your community profile. Return here and check again.</span>
+      authDiv.innerHTML = `<span>Welcome to CharlestonHacks! To join member chat, sign in to Innovation Engine with the same account and choose “Complete community profile”. Add your name and a skill, then return here and choose “Check again”. You can skip this and play Zork anytime.</span>
         <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer" style="color:#caffca">Complete profile ↗</a> ${retry} ${signOut}`;
     } else if (profile.is_disabled) {
       authDiv.innerHTML = "This profile is disabled. Contact CharlestonHacks for help. " + signOut;
@@ -393,14 +443,18 @@ export async function initBBS() {
     }, 0);
   }
 
-  async function verifyAccess() {
+  async function verifyAccess(force = false) {
+    if (checking || suspended) return;
+    if (Date.now() < bbsRetryAt()) return disconnect();
+    checking = true;
+    clearTimeout(pollTimer);
     const check = ++checkId;
+    const started = Date.now();
     const timeout = setTimeout(() => {
       if (check === checkId) {
-        clearAccess();
-        showAccess(null, null, true);
+        disconnect();
       }
-    }, 10000);
+    }, 6000);
     try {
       const { data, error } = await supabase.auth.getSession();
       if (check !== checkId) return;
@@ -412,17 +466,31 @@ export async function initBBS() {
         showAccess(null);
         return;
       }
+      if (coldStart) {
+        coldStart = false;
+        const remaining = session.expires_at * 1000 - Date.now();
+        await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(1500, remaining / 5)));
+        if (check !== checkId) return;
+      }
       if (currentAuthUser && user.id !== currentAuthUser.id) return restartAccess();
       const { data: verified, error: authError } = await supabase.auth.getUser();
       if (check !== checkId) return;
       if (authError || verified?.user?.id !== user.id) throw new Error("Session changed");
-      const { data: profile, error: profileError } = await supabase.from("community")
-        .select("name, user_role, is_disabled").eq("user_id", user.id).maybeSingle();
+      profileRequest = new AbortController();
+      const profileQuery = supabase.from("community")
+        .select("name, user_role, is_disabled, onboarding_completed, profile_completed")
+        .eq("user_id", user.id);
+      const { data: profile, error: profileError } = await singleAttempt(profileQuery)
+        .abortSignal(profileRequest.signal).maybeSingle();
       if (check !== checkId) return;
       if (profileError || session.expires_at * 1000 <= Date.now()) throw new Error("Access unavailable");
-      if (!profile || profile.is_disabled) {
+      authFailures = 0;
+      // Match Innovation Engine's incomplete-profile boundary. A newly
+      // created placeholder alone is insufficient for this client.
+      if (!profile?.name?.trim() || profile.onboarding_completed !== true ||
+          profile.profile_completed !== true || profile.is_disabled) {
         clearAccess();
-        showAccess(user, profile);
+        showAccess(user, profile?.is_disabled ? profile : null);
         return;
       }
       const unchanged = canPost() && currentProfile.user_role === profile.user_role &&
@@ -436,49 +504,104 @@ export async function initBBS() {
       expiresAt = session.expires_at * 1000;
       clearTimeout(expiryTimer);
       expiryTimer = setTimeout(restartAccess, expiresAt - Date.now());
-      if (unchanged) return;
-      showAccess(user, profile);
       const epoch = accessEpoch;
-      renderLiveStatus();
-      void loadOnlineUsers(onlineDiv);
-      void heartbeat(guestName);
-      void loadMessages(screen, feedbackDiv).then(() => {
-        if (isCurrent(epoch)) subscribe(epoch);
-      }).catch(() => {
-        if (!isCurrent(epoch)) return;
-        clearAccess();
-        showAccess(null, null, true);
-      });
+      if (!unchanged) {
+        showAccess(user, profile);
+        refresh.hidden = false;
+        void updatePresence(epoch);
+      }
+      clearTimeout(leaseTimer);
+      // Bound the lease from the START of the successful authorization check.
+      leaseTimer = setTimeout(disconnect, Math.max(0, started + ACCESS_TARGET_MS - Date.now()));
+      checking = false;
+      pollTimer = setTimeout(verifyAccess, Math.max(0, started + checkDelay() - Date.now()));
+      // One snapshot on entry or re-entry. A routine authorization check
+      // must never turn into a history poll in the default build.
+      const due = ADAPTIVE_HISTORY && historyFailures < 3 && started >= historyDue;
+      const requested = force || refreshRequested;
+      refreshRequested = false;
+      if (!unchanged || requested || due) {
+        void reconcile(epoch, started);
+      }
     } catch {
-      if (check !== checkId) return;
-      clearAccess();
-      showAccess(null, null, true);
+      if (check === checkId) disconnect();
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  function subscribe(epoch) {
-    channel = supabase.channel("bbs_messages_channel_" + epoch)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "bbs_messages" }, ({ new: msg }) => {
-        if (isCurrent(epoch) && msg.channel_id === null) addIncomingMessage(msg);
-      })
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "bbs_messages" }, ({ old: msg }) => {
-        if (isCurrent(epoch)) removeChatMessage(screen, msg.id);
-      })
-      .subscribe((status) => {
-        if (!isCurrent(epoch)) return;
-        if (status === "SUBSCRIBED") {
-          realtimeStatus = "live";
-          if (wasDisconnected) catchUpMessages();
-          wasDisconnected = false;
-        } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
-          realtimeStatus = "reconnecting";
-          wasDisconnected = true;
-        }
+  async function reconcile(epoch, started) {
+    if (historyBusy || Date.now() < bbsRetryAt()) return;
+    historyBusy = refresh.disabled = true;
+    refreshStatus = "refreshing";
+    renderLiveStatus();
+    try {
+      const changed = await refreshHistory(epoch);
+      if (!isCurrent(epoch)) return;
+      historyFailures = 0;
+      idle = changed ? 0 : Math.min(2, idle + 1);
+      historyDue = started + 7000 * 2 ** idle;
+      refreshStatus = ADAPTIVE_HISTORY ? "polling" : "manual";
+    } catch (error) {
+      if (!isCurrent(epoch)) return;
+      if ([401, 403].includes(error?.status) || error?.code === "42501") return disconnect();
+      historyFailures++;
+      historyDue = Date.now() + retryDelay(historyFailures);
+      refreshStatus = !ADAPTIVE_HISTORY || historyFailures >= 3 ? "paused" : "delayed";
+    } finally {
+      if (isCurrent(epoch)) {
+        historyBusy = refresh.disabled = false;
         renderLiveStatus();
-      });
+      }
+    }
   }
+
+  async function updatePresence(epoch) {
+    if (!isCurrent(epoch)) return;
+    if (Date.now() < bbsRetryAt()) return disconnect();
+    try {
+      await heartbeat(guestName);
+      if (!isCurrent(epoch)) return;
+      if (Date.now() < bbsRetryAt()) return disconnect();
+      await loadOnlineUsers(onlineDiv);
+      if (!isCurrent(epoch)) return;
+      presenceFailures = 0;
+    } catch {
+      if (!isCurrent(epoch)) return;
+      presenceFailures++;
+      onlineDiv.textContent = "unavailable";
+    }
+    if (isCurrent(epoch)) {
+      const wait = presenceFailures ? Math.max(PRESENCE_MS, retryDelay(presenceFailures)) : PRESENCE_MS;
+      presenceTimer = setTimeout(() => updatePresence(epoch), wait);
+    }
+  }
+
+  function disconnect() {
+    clearAccess();
+    showAccess(null, null, true);
+    refreshStatus = "disconnected";
+    renderLiveStatus();
+    retryOnline = true;
+    // Never overflow the browser timer or shorten a server cooldown.
+    const wait = retryDelay(++authFailures);
+    if (authFailures < 4 && wait < 2147483647) {
+      pollTimer = setTimeout(restartAccess, wait);
+    } else {
+      liveDiv.textContent = "Disconnected · check again manually";
+    }
+    if (bbsRetryAt() > Date.now()) {
+      feedbackDiv.textContent = "Service busy. Retry after " + new Date(bbsRetryAt()).toLocaleTimeString();
+    }
+  }
+
+  window.addEventListener("offline", () => {
+    if (canPost()) disconnect();
+  });
+  window.addEventListener("online", () => {
+    if (retryOnline && Date.now() >= bbsRetryAt()) restartAccess();
+    else if (canPost()) void verifyAccess(ADAPTIVE_HISTORY && historyFailures === 0);
+  });
 
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT" || !session) {
@@ -509,9 +632,6 @@ export async function initBBS() {
     if (document.hidden) { suspended = true; clearAccess(); }
     else { suspended = false; restartAccess(); }
   });
-  window.setInterval(() => { if (!suspended && currentAuthUser) void verifyAccess(); }, 60000);
-  window.setInterval(() => { if (canPost()) heartbeat(guestName); }, HEARTBEAT_MS);
-  window.setInterval(() => { if (canPost()) loadOnlineUsers(onlineDiv); }, PRESENCE_MS);
   restartAccess();
 
   screen.addEventListener("scroll", () => {
@@ -528,7 +648,18 @@ export async function initBBS() {
     if (!input.disabled) input.focus();
   });
 
-  olderBtn.addEventListener("click", () => loadOlderMessages(feedbackDiv));
+  olderBtn.addEventListener("click", () => {
+    if (!canPost() || checking || historyBusy || Date.now() < bbsRetryAt() || currentMode !== "chat") return;
+    if (windowSize < MAX_WINDOW) windowSize += HISTORY_PAGE_SIZE;
+    else offset += HISTORY_PAGE_SIZE;
+    void verifyAccess(true);
+  });
+  screen.addEventListener("click", event => {
+    if (!event.target.closest("[data-latest]") || checking || historyBusy || !canPost()) return;
+    offset = 0;
+    windowSize = HISTORY_PAGE_SIZE;
+    void verifyAccess(true);
+  });
 
   input.addEventListener("input", renderCounter);
 
@@ -588,13 +719,17 @@ export async function initBBS() {
     if (!window.confirm("Remove this member message? This cannot be undone.")) return;
     button.disabled = true;
     const epoch = accessEpoch;
-    const { error } = await supabase.from("bbs_messages").delete().eq("id", button.dataset.deleteMessage);
+    const { error } = await supabase.from("bbs_messages").delete()
+      .eq("id", button.dataset.deleteMessage).select("id").single();
     if (!isCurrent(epoch)) return;
     if (error) {
+      if (error.code === "42501" || error.code === "PGRST116") return restartAccess();
       console.error("[BBS] Delete error:", error);
       feedbackDiv.textContent = "Message could not be removed.";
       button.disabled = false;
     } else {
+      idle = historyDue = 0;
+      revision++;
       removeChatMessage(screen, button.dataset.deleteMessage);
       feedbackDiv.textContent = "Message removed.";
     }
@@ -685,6 +820,7 @@ export async function initBBS() {
     sendButton.disabled = !canPost();
     sendButton.textContent = "Send";
     if (error) {
+      if (error.code === "42501" || error.code === "PGRST301") return restartAccess();
       console.error("[BBS] Insert error:", error);
       // Give the draft back so nothing typed is lost.
       if (!input.value) input.value = text;
@@ -693,6 +829,9 @@ export async function initBBS() {
       input.focus();
       return;
     }
+    idle = historyDue = 0;
+    revision++;
+    if (offset) { offset = 0; void verifyAccess(true); return; }
     addIncomingMessage(message, { forceScroll: true });
     input.focus({ preventScroll: true });
   });
@@ -1023,8 +1162,8 @@ const BBS_STYLES = `
     margin-top: 12px; color: #0f0; font-size: 0.9rem;
   }
   .bbs-live::before { content: "●"; margin-right: 5px; }
-  .bbs-live[data-state="live"] { color: #0f0; }
-  .bbs-live[data-state="connecting"], .bbs-live[data-state="reconnecting"] { color: #ffd166; }
+  .bbs-live[data-state="polling"] { color: #0f0; }
+  .bbs-live[data-state="connecting"], .bbs-live[data-state="refreshing"], .bbs-live[data-state="disconnected"] { color: #ffd166; }
   @media (prefers-reduced-motion: no-preference) {
     .bbs-chat-message.is-new { animation: bbs-flash 1.2s ease-out; }
     @keyframes bbs-flash { from { background: rgba(0,255,0,0.18); } to { background: transparent; } }
@@ -1060,7 +1199,8 @@ const BBS_HTML = `
     <div id="bbs-feedback" role="status" aria-live="polite" style="min-height:1.3em; margin-top:8px; color:#ffd166; font:0.85rem monospace;"></div>
     <div class="bbs-status-row" style="font-family:monospace;">
       <span>Chat activity: <span id="bbs-online" aria-live="polite">Checking…</span></span>
-      <span id="bbs-live" class="bbs-live" data-state="connecting">Connecting…</span>
+      <button type="button" id="bbs-refresh" hidden>Refresh messages</button>
+      <span id="bbs-live" class="bbs-live" data-state="connecting">Refreshing…</span>
     </div>
   </div>`;
 
@@ -1210,9 +1350,16 @@ function insertSorted(msg) {
   const id = String(msg.id);
   if (messageIds.has(id)) return -1;
   messageIds.add(id);
-  const t = parseDate(msg.created_at)?.getTime() ?? Infinity;
+  // PostgREST returns UTC timestamps. Retain sub-millisecond precision.
+  const key = row => row.created_at.replace(/(\.\d+)?(Z|[+]00:00)$/, (_, fraction) =>
+    (fraction || ".").padEnd(7, "0"));
   let i = messages.length;
-  while (i > 0 && (parseDate(messages[i - 1].created_at)?.getTime() ?? Infinity) > t) i--;
+  while (i > 0) {
+    const previous = messages[i - 1];
+    if (key(previous) < key(msg) ||
+        (key(previous) === key(msg) && Number(previous.id) < Number(msg.id))) break;
+    i--;
+  }
   messages.splice(i, 0, msg);
   return i;
 }
@@ -1223,6 +1370,13 @@ function renderAllMessages({ keepBottomOffset = false } = {}) {
   const bottomOffset = screen.scrollHeight - screen.scrollTop;
   const frag = document.createDocumentFragment();
   frag.appendChild(olderBtn);
+  if (offset) {
+    const latest = document.createElement("button");
+    latest.type = "button";
+    latest.dataset.latest = "";
+    latest.textContent = "Viewing older history · Return to latest";
+    frag.appendChild(latest);
+  }
   olderBtn.hidden = !hasOlderHistory || currentMode === "zork";
   let lastDay = null;
   for (const msg of messages) {
@@ -1240,7 +1394,7 @@ function renderAllMessages({ keepBottomOffset = false } = {}) {
   else scrollToBottom(screen);
 }
 
-// Adds one message (realtime, own send, or catch-up) without disturbing Zork output.
+// Adds a returned insert without disturbing Zork output.
 function addIncomingMessage(msg, { forceScroll = false } = {}) {
   if (!msg || msg.id === undefined) return;
   const { screen } = els;
@@ -1322,9 +1476,12 @@ function renderCounter() {
 function renderLiveStatus() {
   const { liveDiv } = els;
   if (!liveDiv) return;
-  liveDiv.dataset.state = realtimeStatus;
-  liveDiv.textContent = realtimeStatus === "live" ? "Live"
-    : realtimeStatus === "reconnecting" ? "Reconnecting…" : "Connecting…";
+  liveDiv.dataset.state = refreshStatus;
+  liveDiv.textContent = refreshStatus === "disconnected" ? "Disconnected"
+    : refreshStatus === "manual" ? "Manual refresh · check for new messages and removals"
+    : refreshStatus === "paused" ? "Refresh failed · retry manually"
+    : refreshStatus === "delayed" ? "Refresh delayed · history may be stale"
+    : refreshStatus === "polling" ? "Automatic refresh · adaptive" : "Refreshing…";
 }
 
 function updateDocumentTitle() {
@@ -1343,89 +1500,62 @@ function write(screen, text) {
 
 /* ---------- Data loading ---------- */
 
-async function loadMessages(screen, feedbackDiv) {
-  if (!canPost()) return;
-  const epoch = accessEpoch;
-  // Newest page only; older history loads on request instead of all at once.
-  const { data, error } = await supabase.from("bbs_messages")
-    .select(MESSAGE_FIELDS).is("channel_id", null)
-    .order("created_at", { ascending: false })
-    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
-  if (!isCurrent(epoch)) return;
-  messages = [];
-  messageIds = new Set();
-  if (error) {
-    console.error("[BBS] History load error:", error);
-    hasOlderHistory = false;
-    if (currentMode === "chat") screen.replaceChildren();
-    feedbackDiv.textContent = "Chat history could not be loaded.";
-    return;
-  }
-  (data || []).forEach(insertSorted);
-  hasOlderHistory = (data || []).length === HISTORY_PAGE_SIZE;
-  if (currentMode === "chat") renderAllMessages();
+// Newer PostgREST SDKs retry reads internally. Keep one retry owner.
+function singleAttempt(query) {
+  return typeof query.retry === "function" ? query.retry(false) : query;
 }
 
-async function loadOlderMessages(feedbackDiv) {
-  if (!canPost()) return;
-  const epoch = accessEpoch;
-  if (loadingOlder || !messages.length || currentMode === "zork") return;
-  const { olderBtn } = els;
-  loadingOlder = true;
-  olderBtn.disabled = true;
-  olderBtn.textContent = "Loading…";
-  const { data, error } = await supabase.from("bbs_messages")
+async function refreshHistory(epoch) {
+  const version = revision;
+  const { data, error, status } = await singleAttempt(supabase.from("bbs_messages")
     .select(MESSAGE_FIELDS).is("channel_id", null)
-    .lt("created_at", messages[0].created_at)
     .order("created_at", { ascending: false })
-    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
+    .order("id", { ascending: false })
+    .range(offset, offset + windowSize)) // inclusive, plus one for pagination
+    .abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
   if (!isCurrent(epoch)) return;
-  loadingOlder = false;
-  olderBtn.disabled = false;
-  olderBtn.textContent = "Load older messages";
-  if (error) {
-    console.error("[BBS] Older history error:", error);
-    feedbackDiv.textContent = "Older messages could not be loaded.";
-    return;
+  if (error || !data) throw { status, code: error?.code };
+  // A returned write supersedes an in-flight snapshot.
+  if (revision !== version) return true;
+  const older = data.length > windowSize;
+  const next = data.slice(0, windowSize).reverse();
+  if (hasSnapshot && older === hasOlderHistory &&
+      JSON.stringify(next) === JSON.stringify(messages)) return false;
+  const added = hasSnapshot ? next.filter(row => !messageIds.has(String(row.id))).length : 0;
+  hasSnapshot = true;
+  const preserve = messages.length && (!isNearBottom(els.screen) || next.length > messages.length + 1);
+  messages = next;
+  messageIds = new Set(next.map(row => String(row.id)));
+  hasOlderHistory = older;
+  if (currentMode === "zork") {
+    zorkChatPending += added;
+    renderZorkNote();
+  } else {
+    renderAllMessages({ keepBottomOffset: preserve });
   }
-  (data || []).forEach(insertSorted);
-  hasOlderHistory = (data || []).length === HISTORY_PAGE_SIZE;
-  if (currentMode !== "zork") renderAllMessages({ keepBottomOffset: true });
-}
-
-async function catchUpMessages() {
-  if (!canPost()) return;
-  const epoch = accessEpoch;
-  const newest = messages[messages.length - 1];
-  let query = supabase.from("bbs_messages").select(MESSAGE_FIELDS).is("channel_id", null)
-    .order("created_at", { ascending: true })
-    .limit(HISTORY_PAGE_SIZE).abortSignal(reads.signal);
-  if (newest?.created_at) query = query.gte("created_at", newest.created_at);
-  const { data, error } = await query;
-  if (!isCurrent(epoch)) return;
-  if (error) {
-    console.error("[BBS] Catch-up error:", error);
-    return;
-  }
-  (data || []).forEach((msg) => addIncomingMessage(msg));
+  return true;
 }
 
 async function loadOnlineUsers(div) {
   if (!canPost()) return;
   const epoch = accessEpoch;
-  const { data, error } = await supabase.from("bbs_online_active").select("*").abortSignal(reads.signal);
+  const { data, error } = await singleAttempt(supabase.from("bbs_online_active").select("*"))
+    .abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
   if (!isCurrent(epoch)) return;
   if (error) {
     console.error("[BBS] Presence load error:", error);
-    div.textContent = "unavailable";
-    return;
+    throw error;
   }
   const names = data?.map((user) => user.username).filter(Boolean) || [];
   div.textContent = names.length ? `${names.length} active (${names.join(", ")})` : "0 active";
 }
 
 async function heartbeat(username) {
-  await supabase.from("bbs_online").upsert({ username, last_seen: new Date().toISOString(), zork_mode: currentMode === "zork" });
+  const request = supabase.from("bbs_online").upsert({
+    username, last_seen: new Date().toISOString(), zork_mode: currentMode === "zork"
+  });
+  const { error } = await request.abortSignal(AbortSignal.any([reads.signal, AbortSignal.timeout(5500)]));
+  if (error) throw error;
 }
 
 function loadOrGenerateUsername() {
