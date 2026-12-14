@@ -744,54 +744,41 @@
       transform: translateY(-2px);
       box-shadow: 0 12px 35px rgba(0,224,255,0.09);
     }
-    .buildspace-feature {
+    .clubhouse-feature {
       min-height: 254px;
       padding: 30px;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      background:
-        radial-gradient(circle at 88% 18%, rgba(0,224,255,0.13), transparent 34%),
-        linear-gradient(135deg, rgba(0,224,255,0.075), rgba(123,92,255,0.035) 58%, rgba(255,255,255,0.02));
+      background: linear-gradient(90deg, #090e1d 43%, transparent 80%),
+        url('/images/clubhouse-harbor.svg') right center / 60% auto no-repeat, #090e1d;
       border-color: rgba(0,224,255,0.3);
     }
-    .buildspace-feature::after {
-      content: '';
-      position: absolute;
-      width: 170px;
-      height: 170px;
-      right: -62px;
-      top: -72px;
-      border: 1px solid rgba(0,224,255,0.13);
-      border-radius: 50%;
-      box-shadow: 0 0 0 30px rgba(0,224,255,0.025), 0 0 0 64px rgba(0,224,255,0.018);
-      pointer-events: none;
+    .clubhouse-feature > * { max-width: 52%; }
+    .clubhouse-feature:focus-visible { outline: 3px solid #ffe081; outline-offset: 4px; }
+    @media (max-width: 840px) {
+      .hack-link.clubhouse-feature {
+        background: linear-gradient(#090e1d calc(100% - 38vw), transparent calc(100% - 24vw)),
+          url('/images/clubhouse-harbor.svg') right bottom / 100% auto no-repeat, #090e1d;
+        padding-bottom: 38vw;
+      }
+      .clubhouse-feature > * { max-width: 100%; }
     }
-    .buildspace-kicker {
-      font-family: var(--font-body);
-      color: var(--cyan);
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      margin-bottom: 10px;
-    }
-    .buildspace-feature h3 {
+    .clubhouse-feature h2 {
       color: #fff;
       font-size: clamp(1.75rem, 4vw, 2.7rem);
       letter-spacing: 0.06em;
       margin-bottom: 8px;
     }
-    .buildspace-lead {
+    .clubhouse-lead {
       color: #fff;
       font-family: var(--font-body);
       font-size: 1.05rem;
       font-weight: 700;
       margin-bottom: 9px;
     }
-    .buildspace-copy {
-      max-width: 600px;
-      color: var(--text-muted);
+    .clubhouse-copy {
+      color: #d1d7e8;
       font-family: var(--font-body);
       font-size: 0.86rem;
       line-height: 1.6;
@@ -1067,11 +1054,11 @@
       .pulse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .cta-grid { grid-template-columns: 1fr; }
       .hacks-grid { grid-template-columns: 1fr; grid-template-rows: auto; gap: 10px; }
-      .buildspace-feature { grid-row: auto; min-height: 0; padding: 24px 20px; }
-      .buildspace-feature h3 { font-size: clamp(1.4rem, 6vw, 2.2rem); }
-      .buildspace-lead { font-size: 0.96rem; }
-      .buildspace-copy { font-size: 0.82rem; }
-      .buildspace-feature .hack-cta { margin-top: 16px; }
+      .clubhouse-feature { grid-row: auto; min-height: 0; padding: 24px 20px; }
+      .clubhouse-feature h2 { font-size: clamp(1.4rem, 6vw, 2.2rem); }
+      .clubhouse-lead { font-size: 0.96rem; }
+      .clubhouse-copy { font-size: 0.82rem; }
+      .clubhouse-feature .hack-cta { margin-top: 16px; }
       .hack-support { padding: 15px 16px; }
       .depth-links { gap: 16px; }
       footer { padding: 24px 16px 40px; }

@@ -18,6 +18,10 @@ assets/webfonts/fa-brands-400.svg,vector,747927,,,used,,,assets/css/fontawesome-
 assets/webfonts/fa-regular-400.svg,vector,144714,,,used,,,assets/css/fontawesome-all.min.css,,,
 assets/webfonts/fa-solid-900.svg,vector,918991,,,used,,,assets/css/fontawesome-all.min.css,,,
 charlestonhackslogo.svg,vector,48030,,,used-on-unlinked-page,,,hackertheater/display.html; hackertheater/index.html,,,
+docs/review/clubhouse-desktop.webp,image,136244,1440,1738,documentation,,,tests/clubhouse.cjs,,,desktop browser preview
+docs/review/clubhouse-home-desktop.webp,image,32924,960,254,documentation,,,tests/clubhouse.cjs,,,home-desktop browser preview
+docs/review/clubhouse-home-mobile.webp,image,21348,358,348,documentation,,,tests/clubhouse.cjs,,,home-mobile browser preview
+docs/review/clubhouse-mobile.webp,image,102802,390,2579,documentation,,,tests/clubhouse.cjs,,,mobile browser preview
 favicon.ico,image,15086,48,48,used,,,Poster.html; admin/index.html; assets/js/notification-system.js; assets/js/video-chat-integration.js; bbs.html; cardmatchgame.html; dashboard.html; docs.html; experimental.html; hackertheater/index.html; hub.html; index.html; news.html; organization-admin.html; organization-profile.html; organizations.html; swag.html,,,
 h-favicon-01.png,image,29329,134,134,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
 icons/card.png,image,522485,840,1260,brand-or-interface,,,,,"Game card, character or logo art; not event media. Confirm no external or in-game use",
@@ -48,6 +52,7 @@ images/Big-team.jpg,image,1216279,6000,4000,unresolved,,,,Medium,"No capture dat
 images/Breakout spaces.jpeg,image,559005,4000,1868,unresolved,,,,Medium,"Empty rooms. Location metadata matches Harborwalk.jpg, but capture date (Aug 15, 2023) predates both events, so this is venue evidence, not event coverage",Possible event: Harbor Walk venue (HarborHack 2023/2024)
 images/CHARLESTONHACKS GREY SMALL LOGO ONLY left.png,image,44111,1685,264,alternate-version,,,,,Exact byte copy of the logo used on event pages,Version of images/CHARLESTONHACKS Grey off center-01-01.png
 images/CHARLESTONHACKS Grey off center-01-01.png,image,44111,1685,264,used,,,hacknights24.html; hackops.html; harborhack23.html; harborhack24.html; innovationengine.html; meetupmashup.html; summerhack.html,,,
+images/clubhouse-harbor.svg,vector,5934,840,440,used,,,assets/css/clubhouse.css; assets/css/homepage.css,,,Charleston Harbor illustration
 images/CTC rendering_Page_01.jpg,image,255855,1100,850,unresolved,,,,,Third-party architectural rendering of the Charleston Tech Center,
 images/Centered_Charlestonhacks_with_right_arrow-03.png,image,44127,1685,264,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
 images/Circular classroom.jpg,image,1721675,4000,1868,unresolved,,,,Medium,"Empty rooms. Location metadata matches Harborwalk.jpg, but capture date (Aug 15, 2023) predates both events, so this is venue evidence, not event coverage",Possible event: Harbor Walk venue (HarborHack 2023/2024)
@@ -153,7 +158,7 @@ images/cardflip.mp3,audio,13959,,,brand-or-interface,,,,,"Interface graphic, ico
 images/cardframe.png,image,576798,750,1050,brand-or-interface,,,,,"Game card, character or logo art; not event media. Confirm no external or in-game use",
 images/cardframe2.svg,vector,824987,,,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
 images/case.webp,image,104214,1500,1500,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
-images/charlestonhackslogo.svg,vector,48030,,,used,,,Poster.html; bbs.html; harborhack-2026/index.html; hub.html; index.html,,,
+images/charlestonhackslogo.svg,vector,48030,,,used,,,Poster.html; bbs.html; clubhouse.html; harborhack-2026/index.html; hub.html; index.html,,,
 images/chback.png,image,28822,834,308,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
 images/chrc.webp,image,340936,900,900,used,CharlestonHacks Running Club,,Poster.html,High,Poster.html card uses this image,
 images/chred.png,image,68925,1742,611,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",

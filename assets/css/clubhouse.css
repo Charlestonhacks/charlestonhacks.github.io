@@ -1,0 +1,108 @@
+:root {
+  color-scheme: dark;
+  --ink: #f7f8ff;
+  --muted: #bec6db;
+  --cyan: #57ebff;
+  --border: #2c344e;
+  --bg: #090e1d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+a, summary { font-weight: 650; color: inherit; text-decoration: none; cursor: pointer; }
+a:hover, summary:hover { text-decoration: underline; text-underline-offset: .25em; }
+:focus-visible { outline: 3px solid #ffe081; outline-offset: 5px; }
+svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.wrap { width: min(88%, 1136px); margin-inline: auto; }
+.skip { position: absolute; left: 1rem; top: -8rem; padding: .7rem; background: var(--bg); z-index: 1; }
+.skip:focus { top: 1rem; }
+header { background: #070b17; border-bottom: 1px solid var(--border); }
+nav, nav a, .actions, .actions a, .meta, article a, footer { display: flex; align-items: center; }
+nav { min-height: 76px; gap: 2rem; font-size: .92rem; }
+nav a, .actions a, article a, summary, footer a { min-height: 44px; }
+.brand { margin-right: auto; }
+.brand img { width: 152px; height: auto; }
+.chat { gap: .5rem; color: var(--cyan); padding: 0 1rem; border: 1px solid #30718b; border-radius: 9px; }
+.harbor {
+  background: linear-gradient(90deg, var(--bg) 0 42%, transparent 67%),
+    linear-gradient(0deg, var(--bg), transparent 16% 87%, var(--bg)),
+    url('/images/clubhouse-harbor.svg') right bottom / 64% auto no-repeat, #0b1025;
+  border-bottom: 1px solid var(--border);
+}
+.intro { padding-block: 3.6rem 4.1rem; }
+.label, .meta span { text-transform: uppercase; font: bold .78rem/1.4 ui-monospace, monospace; letter-spacing: .13em; }
+.label { color: var(--cyan); display: flex; align-items: center; gap: .65rem; }
+.label span { font-size: 1.3rem; }
+h1 { font-size: clamp(2rem, 3.8vw, 3.35rem); letter-spacing: -.045em; line-height: 1.09; margin: .9rem 0 1.25rem; }
+h1 span { display: block; color: var(--cyan); font-size: 1.55em; letter-spacing: -.06em; }
+.lead { max-width: min(465px, 44%); color: #d1d7e8; font-size: 1.14rem; }
+.actions { max-width: 48%; margin-top: 1.7rem; gap: 1.6rem; flex-wrap: wrap; font-size: .95rem; }
+.actions a, article a { gap: .6rem; }
+.primary { color: #071122; background: var(--cyan); padding: .8rem 1.2rem; border-radius: 9px; }
+.actions span, article a span { font-size: 1.25rem; }
+.rooms { padding-block: 2.6rem 3rem; }
+h2 { font-size: 1.7rem; letter-spacing: -.035em; line-height: 1.3; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.4rem; }
+article {
+  --accent: var(--cyan);
+  display: flex;
+  flex-direction: column;
+  background: #11182c;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  padding: 1.6rem 1.6rem 1rem;
+}
+#lobby { --accent: #86eed0; }
+#workshop { --accent: #c2a4ff; }
+#sandbox { --accent: #ffbc88; }
+.meta { justify-content: space-between; color: var(--accent); }
+.meta span { font-size: .72rem; letter-spacing: .075em; }
+.meta svg { width: 34px; height: 34px; }
+h3 { font-size: 1.38rem; letter-spacing: -.03em; margin: 1.1rem 0 .45rem; }
+article p, .outlook { padding-bottom: 2rem; }
+.outlook p, .rules p { color: var(--muted); }
+article p { flex: 1; margin-bottom: 1rem; }
+article a { color: var(--accent); width: fit-content; }
+code { color: #ffd3ac; font-size: 1em; }
+.rules { border-block: 1px solid var(--border); padding-block: 2rem; }
+.outlook { padding-bottom: 2rem; }
+.outlook p, .rules p { margin-top: .8rem; max-width: 76ch; }
+summary { padding-block: .65rem; color: var(--cyan); margin-top: .6rem; }
+footer { justify-content: space-between; padding-block: 1.5rem; color: var(--muted); font-size: .9rem; }
+footer a { display: inline-flex; align-items: center; }
+@media (max-width: 1100px) {
+  .grid { gap: .8rem; }
+  article { padding: 1.1rem; }
+  .harbor { background-size: auto, auto, 64% auto, auto; }
+  .intro { padding-block: 2.5rem; }
+  .lead { font-size: 1rem; }
+}
+@media (max-width: 840px) {
+  .grid { grid-template-columns: 1fr; gap: 1rem; }
+  article { padding: 1.5rem 1.5rem .9rem; }
+  h3 { margin-top: .65rem; }
+  article p { margin-bottom: .5rem; }
+  .harbor {
+    background: linear-gradient(var(--bg) calc(100% - 46vw), transparent calc(100% - 29vw)),
+      url('/images/clubhouse-harbor.svg') right bottom / 110% auto no-repeat;
+  }
+  .intro { padding-bottom: 42vw; }
+  .lead { max-width: 32rem; }
+  h1 { font-size: clamp(1.7rem, 8vw, 3.1rem); }
+  .actions { max-width: none; margin-top: 1.1rem; gap: .4rem 1rem; }
+  .rooms { padding-block: 2rem; }
+}
+@media (max-width: 560px) {
+  nav { flex-wrap: wrap; justify-content: space-between; min-height: 66px; gap: .25rem; font-size: .8rem; padding: .4rem 0; }
+  .brand img { width: 110px; }
+  .chat { padding: 0 .5rem; gap: .25rem; margin-left: .45rem; }
+  .actions { font-size: .875rem; }
+  .primary { padding: .65rem .85rem; }
+  footer { flex-wrap: wrap; }
+  h2 { font-size: 1.42rem; }
+}
+@media (max-width: 400px) {
+  nav { display: grid; grid-template-columns: auto auto; }
+  .brand { grid-column: 1 / -1; margin: auto; }
+  .chat { margin: 0; }
+}
