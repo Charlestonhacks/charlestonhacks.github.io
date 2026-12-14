@@ -15,7 +15,11 @@
 //   * no polling while hidden (background tab), offline, idle for 5 minutes,
 //     opted out or refused; the server lease (90 s) then lapses by itself,
 //     and idle/opt-out/sign-out also call leave;
-//   * failures back off (10 s, 20 s, 40 s, then 60 s) instead of hammering.
+//   * failures back off (10 s, 20 s, 40 s, then 60 s) instead of hammering;
+//   * a refusal (Clubhouse full, profile hidden or incomplete, too many tabs)
+//     stops polling; the game keeps going and the visitor stays invisible;
+//   * names come only for the room the server shows you in; every other
+//     room is a count (server-enforced; see innovation-engine 20261215).
 //
 // Everything that touches time or the network is injected, so the browser
 // wiring stays a thin adapter and tests run on a fake clock.
@@ -30,16 +34,27 @@ export function randomSessionId(cryptoObj = globalThis.crypto) {
   return cryptoObj.randomUUID();
 }
 
-// The server sends [[name, room], ...] with the caller first. Keep only
-// well-formed entries; names are plain text, for textContent only.
-export function cleanPeople(list) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  list.slice(0, 200).forEach((p, i) => {
-    if (!Array.isArray(p) || typeof p[0] !== 'string' || !p[0].trim() || !ROOMS.includes(p[1])) return;
-    out.push({ name: p[0].trim().slice(0, 80), room: p[1], you: i === 0 });
-  });
-  return out;
+// The server sends {room, people, counts}: `room` is where the caller is
+// shown, `people` the names of members shown in that same room (caller
+// first) and `counts` how many members are in each room. The server decides
+// which names a caller may receive; this only drops malformed data. Names
+// are plain text, for textContent only.
+export function cleanView(data) {
+  const room = data && ROOMS.includes(data.room) ? data.room : null;
+  const people = [];
+  if (room && Array.isArray(data.people)) {
+    data.people.slice(0, 50).forEach((n, i) => {
+      if (typeof n === 'string' && n.trim()) people.push({ name: n.trim().slice(0, 80), you: i === 0 });
+    });
+  }
+  const counts = {};
+  if (data && data.counts && typeof data.counts === 'object') {
+    for (const r of ROOMS) {
+      const n = data.counts[r];
+      if (Number.isInteger(n) && n > 0 && n <= 50) counts[r] = n;
+    }
+  }
+  return { room, people, counts };
 }
 
 export function createPresence({
@@ -62,9 +77,11 @@ export function createPresence({
     online: true,
     idle: false,
     lastActivity: now(),
-    status: 'off', // off | starting | visible | paused | idle | refused | error
+    status: 'off', // off | starting | visible | paused | idle | refused | error | unavailable
     reason: null,
+    shown: null, // the room the server shows this member in
     people: [],
+    counts: {},
     tag: null,
     session: null,
     failures: 0,
@@ -79,10 +96,10 @@ export function createPresence({
 
   const snapshot = () => ({
     status: s.status, reason: s.reason, room: s.room, optedIn: s.optedIn,
-    people: s.people.slice(), session: s.session,
+    shown: s.shown, people: s.people.slice(), counts: { ...s.counts }, session: s.session,
   });
   const emit = () => { try { onChange(snapshot()); } catch { /* UI errors never stop presence */ } };
-  const canRun = () => s.optedIn && s.userId && !s.hidden && s.online && !s.idle && s.status !== 'refused';
+  const canRun = () => s.optedIn && s.userId && !s.hidden && s.online && !s.idle && s.status !== 'refused' && s.status !== 'unavailable';
 
   function clearPoll() { if (timer !== null) { clearTimer(timer); timer = null; } }
   function schedule(ms) {
@@ -128,9 +145,13 @@ export function createPresence({
   function handle({ data, error } = {}) {
     if (error) {
       const code = error.code || '';
-      if (code === '42501' || code === 'PGRST301' || error.status === 401 || error.status === 403) {
+      if (code === 'PGRST202' || error.status === 404) {
+        // The presence functions aren't installed on this database: the
+        // feature stays off and out of sight.
+        s.status = 'unavailable'; s.reason = 'not_installed'; clearView();
+      } else if (code === '42501' || code === 'PGRST301' || error.status === 401 || error.status === 403) {
         // Not an active member (or the session ended): stop until something changes.
-        s.status = 'refused'; s.reason = 'not_member'; s.people = []; s.tag = null;
+        s.status = 'refused'; s.reason = 'not_member'; clearView();
       } else if (code === '22023') {
         // Session id refused (e.g. still owned by another account): take a fresh one.
         s.session = newSessionId(); s.tag = null; s.failures += 1; s.status = 'error'; s.reason = 'retry';
@@ -143,12 +164,12 @@ export function createPresence({
     s.failures = 0;
     if (!data || data.ok !== true) {
       const reason = data && STOP_REASONS.has(data.reason) ? data.reason : 'unavailable';
-      s.status = 'refused'; s.reason = reason; s.people = []; s.tag = null;
+      s.status = 'refused'; s.reason = reason; clearView();
       emit();
       return;
     }
     s.status = 'visible'; s.reason = null;
-    if (!data.unchanged) { s.people = cleanPeople(data.people); }
+    if (!data.unchanged) { const v = cleanView(data); s.shown = v.room; s.people = v.people; s.counts = v.counts; }
     s.tag = typeof data.tag === 'string' && /^[0-9a-f]{32}$/.test(data.tag) ? data.tag : null;
     emit();
   }
@@ -160,15 +181,16 @@ export function createPresence({
     return Promise.resolve(rpc('clubhouse_presence_leave', { p_session: session })).catch(() => {});
   }
 
+  function clearView() { s.shown = null; s.people = []; s.counts = {}; s.tag = null; }
   function stopLocal(status, reason = null) {
     generation += 1;
     clearPoll();
     again = false;
-    s.status = status; s.reason = reason; s.people = []; s.tag = null;
+    s.status = status; s.reason = reason; clearView();
   }
 
   function goIdle() {
-    if (!s.optedIn || s.idle || s.status === 'refused') return;
+    if (!s.optedIn || s.idle || s.status === 'refused' || s.status === 'unavailable') return;
     leave();
     s.idle = true;
     stopLocal('idle');
@@ -178,7 +200,7 @@ export function createPresence({
   const api = {
     // Consent for this account on this page. Off until called.
     optIn(room) {
-      if (!s.userId) return false;
+      if (!s.userId || s.status === 'unavailable') return false;
       if (room && ROOMS.includes(room)) s.room = room;
       s.optedIn = true; s.idle = false; s.failures = 0;
       s.lastActivity = now();

@@ -2,7 +2,7 @@
 // Presence controller on a fake clock with a fake server. No network.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPresence, cleanPeople, REFRESH_MS, IDLE_MS } from '../clubhouse/presence.js';
+import { createPresence, cleanView, REFRESH_MS, IDLE_MS } from '../clubhouse/presence.js';
 
 const SEC = 1000;
 const MIN = 60 * SEC;
@@ -33,12 +33,12 @@ function clock() {
 function server(c, { latency = 120, reply } = {}) {
   const calls = [];
   let n = 0;
-  const people = [['Ada Test', 'lounge'], ['Ben Test', 'roof']];
+  const view = { room: 'lounge', people: ['Ada Test', 'Ben Test'], counts: { lounge: 2, roof: 1 } };
   const defaultReply = (fn, args) => {
     if (fn === 'clubhouse_presence_leave') return { data: null, error: null };
     const tag = 'a'.repeat(32);
     return args.p_known === tag ? { data: { ok: true, visible: true, tag, unchanged: true }, error: null }
-      : { data: { ok: true, visible: true, tag, people }, error: null };
+      : { data: { ok: true, visible: true, tag, ...view }, error: null };
   };
   const rpc = (fn, args) => {
     calls.push({ fn, args: { ...args }, at: c.now() });
@@ -75,6 +75,9 @@ test('opt-in syncs at once, then every 10 seconds, sending no name or identity',
   await c.advance(1 * SEC);
   assert.equal(p.state().status, 'visible');
   assert.deepEqual(p.state().people.map((x) => x.name), ['Ada Test', 'Ben Test']);
+  assert.equal(p.state().shown, 'lounge');
+  assert.deepEqual(p.state().counts, { lounge: 2, roof: 1 });
+  assert.equal(p.state().people[0].you, true);
   await c.advance(60 * SEC);
   const s = srv.syncs();
   assert.equal(s.length, 7);
@@ -260,16 +263,51 @@ test('a refused session id is replaced, never retried as is', async () => {
   assert.notEqual(s[0].args.p_session, s[1].args.p_session);
 });
 
-test('server people are cleaned to plain, bounded entries', () => {
-  const out = cleanPeople([
-    ['  Ada  ', 'lounge'],
-    ['<img src=x onerror=alert(1)>', 'roof'],
-    ['', 'roof'], ['Bad Room', 'kitchen'], null, [42, 'roof'], { name: 'Object', room: 'roof' },
-    ['x'.repeat(200), 'porch', true],
-  ]);
-  assert.deepEqual(out.map((p) => p.name.length), [3, 28, 80]);
-  assert.equal(out[0].you, true, 'the caller is first');
-  assert.equal(out[1].name, '<img src=x onerror=alert(1)>', 'kept as text; the UI renders with textContent');
-  assert.equal(out[2].you, false, 'a third field cannot mark someone as you');
-  assert.deepEqual(cleanPeople('nope'), []);
+test('the server view is cleaned to plain, bounded data', () => {
+  const out = cleanView({
+    room: 'roof',
+    people: ['  Ada  ', '<img src=x onerror=alert(1)>', '', 42, null, 'x'.repeat(200), ['Nested', 'roof']],
+    counts: { roof: 3, lounge: 1, kitchen: 4, porch: -1, lobby: 1.5, cellar: '2', sandbox: 0, workshop: 999 },
+  });
+  assert.equal(out.room, 'roof');
+  assert.deepEqual(out.people.map((p) => p.name.length), [3, 28, 80]);
+  assert.equal(out.people[0].you, true, 'the caller is first');
+  assert.equal(out.people[1].name, '<img src=x onerror=alert(1)>', 'kept as text; the UI renders with textContent');
+  assert.equal(out.people[1].you, false);
+  assert.deepEqual(out.counts, { lounge: 1, roof: 3 });
+  assert.deepEqual(cleanView({ room: 'kitchen', people: ['Ada'] }), { room: null, people: [], counts: {} }, 'no names without a valid room');
+  assert.deepEqual(cleanView(null), { room: null, people: [], counts: {} });
+});
+
+test('a database without the presence functions turns the feature off quietly', async () => {
+  const { c, srv, p } = setup({ reply: () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }) });
+  p.setUser('user-a');
+  assert.equal(p.optIn('lobby'), true);
+  await c.advance(10 * MIN);
+  assert.equal(srv.syncs().length, 1);
+  assert.equal(p.state().status, 'unavailable');
+  assert.equal(p.optIn('lobby'), false, 'no further attempts');
+});
+
+test('a full Clubhouse leaves the visitor invisible and polling stops; trying again later works', async () => {
+  let full = true;
+  const { c, srv, p } = setup({ reply: (fn) => (fn === 'clubhouse_presence_leave' ? { data: null, error: null } : full ? { data: { ok: false, visible: false, reason: 'clubhouse_full' }, error: null } : { data: { ok: true, visible: true, tag: 'd'.repeat(32), room: 'lobby', people: ['Ada'], counts: { lobby: 1 } }, error: null }) });
+  p.setUser('user-a'); p.optIn('lobby');
+  await c.advance(3 * MIN);
+  assert.equal(srv.syncs().length, 1);
+  assert.equal(p.state().reason, 'clubhouse_full');
+  assert.equal(p.state().people.length, 0);
+  full = false;
+  p.optIn('lobby');
+  await c.advance(1 * SEC);
+  assert.equal(p.state().status, 'visible');
+});
+
+test('names and counts are cleared when presence stops', async () => {
+  const { c, p } = setup();
+  p.setUser('user-a'); p.optIn('lounge');
+  await c.advance(1 * SEC);
+  assert.ok(p.state().people.length);
+  const out = p.optOut(); await c.advance(1 * SEC); await out;
+  assert.deepEqual([p.state().people, p.state().counts, p.state().shown], [[], {}, null]);
 });

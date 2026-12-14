@@ -8,7 +8,7 @@ import { safeHttps, validNeed, identityFrom, nearifyLabel } from '../clubhouse/r
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, saved = null, now = Date.parse('2026-12-14T15:00:00Z') } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z') } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
@@ -16,6 +16,7 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, sav
     identity: () => identity,
     events: () => events || { status: 'unavailable', featured: null, others: [] },
     needs: () => needs || { status: 'unavailable', items: [] },
+    ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
   const game = createGame({ io: { print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
@@ -192,16 +193,25 @@ test('real-data helpers reject unsafe or incomplete records', () => {
   assert.equal(nearifyLabel(false, Date.parse('2026-12-20T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), null);
 });
 
-test('Clubhouse code reads no BBS data, writes nothing and adds no tracking', () => {
+test('Clubhouse code reads no BBS data, writes only opt-in presence and adds no tracking', () => {
   const dir = new URL('../clubhouse/', import.meta.url);
   const files = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f));
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', '.rpc(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'signInWithOAuth', 'nearify_identity_map']) {
+    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'signInWithOAuth', 'nearify_identity_map', 'realtime', '.channel(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
+    // The only database call that writes is the presence pair, from one file, through an allowlist.
+    if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
+  const ui = readFileSync(new URL('presence-ui.js', dir), 'utf8');
+  assert.equal((ui.match(/\.rpc\(/g) || []).length, 1);
+  assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE\]\);/);
+  assert.match(ui, /const SYNC = 'clubhouse_presence_sync';/);
+  assert.match(ui, /const LEAVE = 'clubhouse_presence_leave';/);
+  assert.match(ui, /if \(!ALLOWED\.has\(fn\)\) throw/);
+  assert.ok(!/innerHTML/.test(ui), 'presence renders text only');
   const html = readFileSync(new URL('index.html', dir), 'utf8');
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
   assert.match(html, /Content-Security-Policy/);
@@ -274,4 +284,31 @@ test('the BBS is reached through the lounge', () => {
   h.run('bbs');
   assert.equal(h.game.state.room, 'lounge');
   assert.match(h.text(), /\(\(CharlestonHacks BBS\|bbs\)\)/);
+});
+
+test('with presence off or unavailable, the game still says nobody real is shown', () => {
+  const h = harness({ identity: { state: 'member', name: 'Ada' }, presence: { available: false } });
+  begin(h);
+  h.run('who'); h.run('real');
+  assert.match(h.text(), /doesn't show who else is visiting/);
+});
+
+test('WHO names real members only from the presence snapshot, and only for your room', () => {
+  const presence = { available: true, status: 'visible', shown: 'lounge', people: [{ name: 'Ada', you: true }, { name: 'Ben <b>', you: false }], counts: { lounge: 2, roof: 3 } };
+  const h = harness({ identity: { state: 'member', name: 'Ada' }, presence });
+  begin(h);
+  h.run('who');
+  const s = h.take();
+  assert.match(s, /Characters around the building \(all fictional\)/);
+  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben <b>\./);
+  assert.match(s, /Other rooms \(head counts only\): The Roof: 3\./);
+  h.run('real');
+  assert.match(h.take(), /Presence: you're visible\. Opt-in for members: names only to members in the same room/);
+});
+
+test('members who are not visible are told how presence works, without names', () => {
+  const h = harness({ identity: { state: 'member', name: 'Ada' }, presence: { available: true, status: 'off', people: [], counts: {} } });
+  begin(h);
+  h.run('who');
+  assert.match(h.take(), /only those who chose to be visible appear, and only to each other/);
 });

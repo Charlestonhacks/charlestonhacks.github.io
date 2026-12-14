@@ -617,6 +617,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (O[id].treasure) { out(`${N(p)}: "That belongs in the trophy case."`); return undefined; }
     out(`${N(p)}: "Thanks? I think you should keep that."`); return undefined;
   }
+  // Opt-in presence of real members (presence-ui.js). Absent in tests and when unavailable.
+  function presence() { return typeof real.presence === 'function' ? (real.presence() || { available: false }) : { available: false }; }
+  function othersElsewhere(p) {
+    return Object.entries(p.counts || {}).map(([r, n]) => [r, n - (r === p.shown ? 1 : 0)]).filter(([r, n]) => n > 0 && r !== p.shown && ROOMS[r] && (r !== 'cellar' || S.flags.trap));
+  }
   function host() {
     const id = real.identity();
     const ev = real.events();
@@ -625,7 +630,15 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (ev.status === 'loading') out('"The calendar is still loading."');
     else if (ev.featured) rich([`"Next real CharlestonHacks event: ${ev.featured.title}, ${ev.featured.when}." `, ...(ev.featured.link ? [{ text: ev.featured.linkLabel + ' ↗', href: ev.featured.link }] : [])]);
     else out('"No CharlestonHacks event is on the calendar right now. The board has the rest." [[READ BOARD|read board]]');
-    out('"I can\'t see who else is visiting. The Clubhouse doesn\'t share presence yet, so everyone wandering around in here is a character." [[WHO|who]] · [[WHAT\'S REAL|real]]', 'amb');
+    const pr = presence();
+    if (pr.available && pr.status === 'visible') {
+      const n = Object.values(pr.counts || {}).reduce((a, b) => a + b, 0) - 1;
+      out(`"${n > 0 ? `${n} other ${n === 1 ? 'member is' : 'members are'} visible in the Clubhouse right now.` : 'You\'re the only member visible right now.'} Everyone marked ${CHARACTER_MARK} is a character." [[WHO|who]] · [[WHAT'S REAL|real]]`, 'amb');
+    } else if (pr.available) {
+      out(`"Members who choose to be visible show up in the panel. Press Appear to members here if you'd like to be seen. Everyone marked ${CHARACTER_MARK} is a character." [[WHO|who]] · [[WHAT'S REAL|real]]`, 'amb');
+    } else {
+      out('"I can\'t see who else is visiting. The Clubhouse doesn\'t share presence yet, so everyone wandering around in here is a character." [[WHO|who]] · [[WHAT\'S REAL|real]]', 'amb');
+    }
     award('host'); return undefined;
   }
   function grue(topic) {
@@ -832,8 +845,17 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     return false;
   }
   function who() {
-    out(`Characters around the building (all fictional):\n${CHARACTERS.map((p) => `  ${N(p).padEnd(7)} ${rOf(p) === 'away' ? 'out' : ROOMS[rOf(p)].name}`).join('\n')}\n  Pixel◇  ${ROOMS[S.cat].name}\nReal people: the Clubhouse doesn't show who else is visiting yet. Real conversation happens on the ${door('bbs', 'BBS')}.`);
+    out(`Characters around the building (all fictional):\n${CHARACTERS.map((p) => `  ${N(p).padEnd(7)} ${rOf(p) === 'away' ? 'out' : ROOMS[rOf(p)].name}`).join('\n')}\n  Pixel◇  ${ROOMS[S.cat].name}\n${whoReal()}`);
     return false;
+  }
+  function whoReal() {
+    const pr = presence();
+    if (!pr.available) return `Real people: the Clubhouse doesn't show who else is visiting yet. Real conversation happens on the ${door('bbs', 'BBS')}.`;
+    if (pr.status !== 'visible') return `Real members: only those who chose to be visible appear, and only to each other. Press Appear to members here in the panel to join them. Real conversation happens on the ${door('bbs', 'BBS')}.`;
+    const here = pr.people.filter((x) => !x.you).map((x) => x.name);
+    const away = othersElsewhere(pr).map(([r, n]) => `${ROOMS[r].name}: ${n}`);
+    const nm = ROOMS[pr.shown] ? ROOMS[pr.shown].name : 'Clubhouse';
+    return `Real members in ${/^The /.test(nm) ? nm : 'the ' + nm} (visible by choice): ${here.length ? here.join(', ') : 'nobody else yet'}.${away.length ? `\nOther rooms (head counts only): ${away.join(', ')}.` : ''}\nReal conversation happens on the ${door('bbs', 'BBS')}.`;
   }
   function realStatus() {
     const id = real.identity(); const ev = real.events(); const nd = real.needs();
@@ -843,13 +865,14 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
   · Your sign-in: ${({ member: 'signed in as ' + id.name, checking: 'checking…', 'no-profile': 'signed in, no active member profile', disabled: 'signed in, member features unavailable', unknown: 'couldn\'t be checked right now' })[id.state] || 'visiting, not signed in'} (read-only)
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
   · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)
-  · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.
+  · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
+  · Presence: ${presence().status === 'visible' ? 'you\'re visible' : 'you\'re not visible'}. Opt-in for members: names only to members in the same room, head counts elsewhere, nothing kept afterwards.` : ''}
 Fictional:
   · Every character marked ${CHARACTER_MARK}, the yarn wall, the benches, drinks, treasures and puzzles
   · The game cabinet's adventures and puzzles
   · Your score, guestbook lines, answers, mural paint and idea cards. These save only in this browser.
 Not here yet:
-  · Seeing or talking to other real visitors inside the Clubhouse
+  · ${presence().available ? 'Talking to other real visitors inside the Clubhouse (that happens on the BBS)' : 'Seeing or talking to other real visitors inside the Clubhouse'}
   · Nearify introductions and relationship context. These stay in Nearify.`);
     return false;
   }

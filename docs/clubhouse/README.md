@@ -61,7 +61,7 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 3. **`published_community_needs` deployment.** It is defined in innovation-engine migrations, but live deployment wasn't verified from this environment. If the view is absent, the pegboard fails closed.
 4. **Nearify introductions.** These need a Nearify-side, consent-based interface and the independently verified identity linking described in #542, P0 "identity-dependent access".
 5. **Idea to project.** Innovation Engine has no prefilled project-draft link. The idea text goes through the clipboard. A draft intent would be a reviewed Innovation Engine change.
-6. **Shared presence or multiplayer** needs its own reviewed plan. Nothing in this change adds shared state or schemas.
+6. **Shared presence.** Opt-in, room-scoped presence is drafted in #581 (browser: `clubhouse/presence.js`, `presence-ui.js`) and innovation-engine #549 (database). It stays off until that migration is approved and applied: with the functions absent, the control removes itself after one try and the game says nobody real is shown, as before.
 
 ## Tests
 
@@ -99,7 +99,7 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.
 
-**Known limits:** sign-in doesn't return to the Clubhouse automatically; there's no shared presence; Nearify is links only; ideas reach Innovation Engine through the clipboard.
+**Known limits:** sign-in doesn't return to the Clubhouse automatically; presence (once enabled) shows names only within your room and has no chat; Nearify is links only; ideas reach Innovation Engine through the clipboard.
 
 ## Rollback
 
