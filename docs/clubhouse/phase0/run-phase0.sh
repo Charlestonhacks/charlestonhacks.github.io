@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Database checks for Clubhouse presence on a throwaway local PostgreSQL cluster
 # (same approach as innovation-engine scripts/tests/run-db-tests.sh). Never touches Supabase.
-#   docs/clubhouse/phase0/run-phase0.sh             # registry design (recommended)
-#   SUITE=broadcast docs/clubhouse/phase0/run-phase0.sh   # the alternative, for comparison
+#   The registry design moved to innovation-engine (#549) with its own tests.
+#   docs/clubhouse/phase0/run-phase0.sh   # the broadcast alternative, kept for comparison
 # Needs initdb/pg_ctl/psql (PostgreSQL 15+) on PATH, run as a non-root user.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SUITE="${SUITE:-registry}"
+SUITE="${SUITE:-broadcast}"
 case "$SUITE" in
-  registry)  MIGRATION=20261215_clubhouse_presence_registry.sql; ROLLBACK=20261215_clubhouse_presence_registry_rollback.sql; TESTS=registry-db.sql ;;
   broadcast) MIGRATION=alt-broadcast_clubhouse_presence.sql; ROLLBACK=alt-broadcast_clubhouse_presence_rollback.sql; TESTS=alt-broadcast-db.sql ;;
   *) echo "unknown SUITE"; exit 2 ;;
 esac

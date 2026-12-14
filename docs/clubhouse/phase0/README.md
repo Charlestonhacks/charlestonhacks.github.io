@@ -2,6 +2,8 @@
 
 **Status:** draft for review, 14 December 2026. Nothing was changed in production. Production was inspected only with read-only catalog and log queries: definitions, grants, policies, publications and log counts, no member data. The earlier Realtime source analysis is in [realtime-findings.md](realtime-findings.md).
 
+> **Update, 14 Dec 2026.** The owner approved this architecture together with the cleanup job. The migration, rollback and tests now live in Innovation Engine's reviewed migration path: [innovation-engine#549](https://github.com/deckerd451/innovation-engine/pull/549), with its runbook in `docs/CLUBHOUSE_PRESENCE.md` there. That version merges the heartbeat and the list into one `clubhouse_presence_sync` request. The draft registry SQL and the local integration script that used to sit in this folder have been removed so there is one source of truth. The browser controller is `clubhouse/presence.js`, which is not wired into the UI yet. The measured load and egress figures below replace the earlier estimates.
+
 **Recommendation: a minimal server-controlled presence registry, with polling.** It is one unlogged table in the `private` schema and three functions, with no Realtime. It meets every requirement, it is simpler than the database-generated Realtime design, and it is the only option that removes a disabled member within seconds and keeps no history.
 
 ## Requirements and how each design meets them
@@ -17,7 +19,7 @@
 | **Prompt removal when disabled** | **On the next poll (under 10 seconds), both ways:** they vanish for others and lose sight of others. | Stops appearing immediately, but **keeps receiving until the next token refresh (up to about one hour)**. Their last announcement stays visible to others for up to 5 minutes. |
 | No impersonation | No client grants on the table, identity only from `auth.uid()`, session ids bound to their owner. | Browsers can't send on the private topic, and identity only from `auth.uid()`. |
 | No private Nearify data | Touches only `community` and its own table. | Same. |
-| No paid infrastructure | Data API calls (not metered on the free plan), unlogged writes, **zero Realtime messages**. | Realtime messages, billed with fan-out (see below). |
+| No paid infrastructure | Data API requests aren't counted, but **their responses count toward the free plan's 5 GB monthly egress** (measured below), plus unlogged writes and **zero Realtime messages**. | Realtime messages, billed with fan-out (see below). |
 | No disruption | Snapshot test: existing policies, grants, functions and Realtime authorization are byte-for-byte unchanged. | Adds a policy to the shared system table `realtime.messages`, which future Realtime upgrades also manage. |
 
 ## Latency
@@ -49,53 +51,40 @@ The exact monthly Realtime message count is only on the dashboard's usage page.
 | 50 | 24,000 | 0 | 114,750 |
 | Worst case under the draft's per-member cap (50 members, 240 announcements/h each) | — | 0 | about 612,000/hour, so the 2 million monthly quota would last roughly three hours |
 
-The registry's polling cost:
-- **Database time:** about 0.3 ms per heartbeat and 1 ms per full list of 200 people.
-- **Bandwidth:** unchanged polls return a tag-only reply, so steady state is a few hundred bytes per poll.
-- **Load:** invisible explorers make no presence requests at all.
+The registry's polling cost was **measured on a local Supabase stack** (innovation-engine#549 CI, one combined request every 10 s, about 3% of syncs changing room):
+
+| Visible visitors | Requests/hour | DB time per sync | Egress/hour (uncompressed bodies + headers) |
+| --- | --- | --- | --- |
+| 10 | 3,600 | 0.68 ms | 1.9 MB |
+| 25 | 9,000 | 0.71 ms | 6.2 MB |
+| 50 | 18,000 | 0.82 ms | 29 MB |
+| 100 | 36,000 | 1.06 ms | 120 MB |
+
+Database load is negligible. **Egress is the real limit:** 10 visible members for 4 hours a day is about 0.23 GB a month, and 50 is about 3.5 GB of the organization's shared 5 GB. The owner decision on this is recorded in innovation-engine#549.
 
 ## Complexity
 
 - **Registry:** one table and three functions. The client needs three RPC calls on timers and no Realtime code. It is fully testable in plain PostgreSQL, and it relies on no Realtime internals (private topics, replay, the messages publication, token-refresh behavior).
 - **Announcements:** two functions plus a policy on a Realtime-managed table. The client needs a private channel, replay configuration, deduplication and token-refresh handling. It can only be fully verified against a live Realtime server.
 
-## One residual, and how to close it
+## Expired rows
 
-If the last visible visitor's tab crashes and nobody else visits, their single expired row stays until the next heartbeat by anyone. That row holds no name, only the member's id, a room and a time. It is unreadable to members, excluded from logs and backups because the table is unlogged, and never listed. To remove even that, enable the free **pg_cron** extension (available in the project, not installed) with a one-line job that purges expired rows every minute. That would be a second small reviewed migration, and it's your call.
+Approved: a pg_cron job (`20261215b`) removes expired rows every minute. Measured on the stack, it cleared them in 52 s with no client traffic. Every sync also removes them, so a stopped job never shows stale people.
 
 ## What was validated
 
 | Evidence | Result |
 | --- | --- |
-| `run-phase0.sh` (registry), local PostgreSQL with the verbatim production Realtime functions | **37 checks pass.** Covers: opt-in, visitor, profileless and disabled denial; invisible members seeing nothing; verified and live names; virtual rooms only; no stored names or history columns; table unreachable and unwritable by members; session hijack refused; multiple tabs; tab and Clubhouse caps; revocation both directions; sign-out; lease expiry and purge; unlogged table; tag-only unchanged polls; 200-tab performance; existing objects byte-for-byte unchanged; clean rollback. |
-| `SUITE=broadcast run-phase0.sh` (alternative) | Passes its own suite. Retention and revocation limits as described above. |
+| Phase 0 registry draft (now superseded by the innovation-engine#549 suites), local PostgreSQL with the verbatim production Realtime functions | **37 checks passed.** Covers: opt-in, visitor, profileless and disabled denial; invisible members seeing nothing; verified and live names; virtual rooms only; no stored names or history columns; table unreachable and unwritable by members; session hijack refused; multiple tabs; tab and Clubhouse caps; revocation both directions; sign-out; lease expiry and purge; unlogged table; tag-only unchanged polls; 200-tab performance; existing objects byte-for-byte unchanged; clean rollback. |
+| `run-phase0.sh` (broadcast alternative) | Passes its own suite. Retention and revocation limits as described above. |
 | Realtime server source (`supabase/realtime` at `f331635`) | Presence payloads and keys are never authorized (the original design is rejected). Private topics are isolated. Replay. Token-refresh re-authorization. Database broadcast delivery. |
 
-## The seven integration checks, automated
+## Integration checks run in GitHub Actions, not on a Mac
 
-`integration/registry-integration.mjs` runs all seven against a **local** Supabase stack, using real sign-ins (GoTrue), real HTTP through PostgREST, and real timings. It refuses to run against anything that isn't localhost. It covers:
-
-1. Authorization over HTTP: visitor, profileless, disabled, invisible, and the Data API unable to reach the table.
-2. No impersonation: session hijack, extra identity parameters, a token forged to claim another member's identity.
-3. Multiple tabs.
-4. Revocation, timed in both directions.
-5. Sign-out: from the Clubhouse, and from another tab.
-6. A dropped connection, reconnecting, lease expiry, and the unlogged table.
-7. Resource use: 25 visible tabs at production cadence for 2 minutes, reporting call rate, payload, p95 latency and database time. It also confirms zero Realtime messages and an unchanged catalog.
-
-The full run takes about 4 minutes; with `FULL_WAIT=1`, the real 90-second leases add about 3 more.
-
-```bash
-# Once: install Docker Desktop and the Supabase CLI (brew install supabase/tap/supabase)
-mkdir -p /tmp/clubhouse-local && cd /tmp/clubhouse-local && supabase init && supabase start
-cd <repo>/docs/clubhouse/phase0/integration && npm install && npm test
-supabase stop    # from /tmp/clubhouse-local when finished
-```
-
-The client's 5-minute idle timer is checked in Phase 1, with fake timers in the client tests. The server side of idling (leave, lease expiry) is covered here.
+GitHub-hosted runners have Docker, so the workflow `clubhouse-presence-integration.yml` in Innovation Engine starts a throwaway local Supabase stack there. The stack is Supabase CLI 3.6.0 with Postgres 17, Auth, PostgREST, Realtime and pg_cron; the job has no secrets and no project connection. It runs every check through real HTTP. **No local installation is needed.** Neither repository has a Codex environment configuration, so CI is the place this runs. On head `5210384`, 41 of 41 checks passed.
 
 ## Decisions for the owner
 
-1. **Approve the registry design** (recommended).
-2. **pg_cron purge:** yes or no.
-3. **Run the integration script** once on a Mac with Docker. That is the only step left before the migration goes into innovation-engine's reviewed migration path for a database owner to apply.
+These are tracked in innovation-engine#549:
+1. The egress budget: keep the 200-tab cap, lower it, or scope names to the caller's room.
+2. Approval of the migration for manual application.

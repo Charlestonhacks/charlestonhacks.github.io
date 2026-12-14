@@ -1,8 +1,0 @@
-{
-  "name": "clubhouse-presence-integration",
-  "private": true,
-  "type": "module",
-  "description": "Integration checks for the Clubhouse presence registry against a LOCAL Supabase stack only.",
-  "scripts": { "test": "node registry-integration.mjs" },
-  "dependencies": { "@supabase/supabase-js": "2.49.4", "pg": "8.13.1" }
-}
