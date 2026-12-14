@@ -1,0 +1,158 @@
+/**
+ * clubhouse/presence-ui.js
+ * Connects the presence controller (presence.js) to the page: the opt-in
+ * switch and "who's here" list in the side panel, head counts on the
+ * building map, and the browser events that pause or end presence.
+ *
+ * Off by default and per account: nothing is sent until a signed-in member
+ * presses the button, on this page, in this tab. Names come only from the
+ * server, only for the room you're shown in, and are rendered as text.
+ * The only database calls are the two presence functions below.
+ */
+
+import { createPresence, ROOMS } from './presence.js';
+
+// Release switch for the browser side. Set to false (one line, one deploy) to
+// remove presence from the page entirely; gameplay is unaffected. The
+// database switch (private.clubhouse_presence_switch) pauses it instantly
+// without a deploy.
+export const PRESENCE_ENABLED = true;
+
+const SYNC = 'clubhouse_presence_sync';
+const LEAVE = 'clubhouse_presence_leave';
+const ALLOWED = new Set([SYNC, LEAVE]);
+
+export function createPresenceUI({
+  getRoom, // () => the game's current room id
+  roomName, // (id) => display name
+  identity, // () => { state, name } from real.js
+  onChange = () => {},
+  loadClient = () => import('/assets/js/supabaseClient.js'),
+  doc = document,
+  win = window,
+}) {
+  let client = null;
+  const getClient = async () => {
+    if (!client) client = (await loadClient()).supabase;
+    return client;
+  };
+  // supabase-js returns { data, error } and never throws for HTTP errors.
+  const rpc = async (fn, args) => {
+    if (!ALLOWED.has(fn)) throw new Error('not a presence call');
+    const sb = await getClient();
+    return sb.rpc(fn, args);
+  };
+
+  const presence = createPresence({ rpc, onChange: () => { render(); onChange(); } });
+  const $ = (id) => doc.getElementById(id);
+
+  async function watchAuth() {
+    try {
+      const sb = await getClient();
+      const { data } = await sb.auth.getSession();
+      presence.setUser(data && data.session && data.session.user ? data.session.user.id : null);
+      sb.auth.onAuthStateChange((_event, session) => {
+        // Defer: Supabase holds its auth lock during this callback, and leaving
+        // presence makes a request (same pattern as real.js and the BBS).
+        setTimeout(() => { presence.setUser(session && session.user ? session.user.id : null); render(); }, 0);
+      });
+    } catch (_) { /* no sign-in: presence stays off */ }
+  }
+
+  function wireBrowser() {
+    let last = 0;
+    const active = () => { const t = Date.now(); if (t - last > 5000) { last = t; presence.activity(); } };
+    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((e) => doc.addEventListener(e, active, { passive: true }));
+    doc.addEventListener('visibilitychange', () => presence.setHidden(doc.hidden));
+    win.addEventListener('online', () => presence.setOnline(true));
+    win.addEventListener('offline', () => presence.setOnline(false));
+    win.addEventListener('pagehide', () => presence.pageHide());
+    win.addEventListener('pageshow', (e) => { if (e.persisted) presence.setHidden(false); });
+    presence.setHidden(doc.hidden);
+    if (win.navigator && win.navigator.onLine === false) presence.setOnline(false);
+    $('presenceBtn').addEventListener('click', () => {
+      const s = presence.state();
+      if (s.optedIn && ['visible', 'starting', 'paused', 'error'].includes(s.status)) presence.optOut();
+      else presence.optIn(getRoom());
+      render();
+    });
+  }
+
+  // What the panel says, for each state. Plain text only.
+  function describe() {
+    const s = presence.state();
+    const id = identity();
+    if (!PRESENCE_ENABLED || id.state !== 'member' || s.status === 'unavailable') return null;
+    const here = roomName(s.shown || getRoom());
+    const base = { button: 'Appear to members here', list: [], note: '' };
+    switch (s.status) {
+      case 'off':
+        return { ...base, text: 'Other members can\'t see you.', note: 'Shows your profile name to members in the same room, and a head count in other rooms. Turns off when you leave, after 5 minutes away, or if you switch accounts.' };
+      case 'starting':
+        return { ...base, text: 'Joining…', button: 'Hide me' };
+      case 'visible': {
+        const others = s.people.filter((p) => !p.you).map((p) => p.name);
+        const elsewhere = s.shown && s.shown !== getRoom();
+        return {
+          ...base,
+          button: 'Hide me',
+          text: elsewhere ? `Visible as ${id.name}, shown in the ${here} (your most recent tab).` : `Visible as ${id.name} in the ${here}.`,
+          list: others,
+          note: others.length ? '' : 'No other members in this room right now.',
+        };
+      }
+      case 'paused':
+        return { ...base, button: 'Hide me', text: 'Paused while this tab is in the background or offline. Members stop seeing you within 90 seconds.' };
+      case 'idle':
+        return { ...base, text: 'Hidden after 5 minutes away. Press any key or tap to reappear.', button: 'Appear to members here' };
+      case 'error':
+        return { ...base, button: 'Hide me', text: 'Reconnecting…' };
+      case 'refused':
+        return {
+          ...base,
+          button: s.reason === 'clubhouse_full' ? 'Try again' : 'Appear to members here',
+          text: ({
+            clubhouse_full: 'The Clubhouse has reached its limit of 50 visible members. Keep playing: you\'re not visible.',
+            too_many_tabs: 'You\'re already visible in 5 tabs. Close one and try again.',
+            profile_hidden: 'Your profile is hidden from the member directory, so you can\'t appear here.',
+            profile_incomplete: 'Finish your member profile to appear here.',
+            not_member: 'Presence is for active members who are signed in.',
+            paused: 'Presence is paused right now. Keep playing: you\'re not visible.',
+          })[s.reason] || 'Presence isn\'t available right now. Keep playing.',
+        };
+      default:
+        return null;
+    }
+  }
+
+  function render() {
+    const box = $('presence');
+    if (!box) return;
+    const d = describe();
+    box.hidden = !d;
+    if (!d) return;
+    $('presenceText').textContent = d.text;
+    const btn = $('presenceBtn');
+    btn.textContent = d.button;
+    btn.setAttribute('aria-pressed', String(['visible', 'starting', 'paused', 'error'].includes(presence.state().status)));
+    const list = $('presenceHere');
+    list.replaceChildren(...d.list.map((name) => { const li = doc.createElement('li'); li.textContent = name; return li; }));
+    list.hidden = !d.list.length;
+    $('presenceNote').textContent = d.note;
+    $('presenceNote').hidden = !d.note;
+  }
+
+  return {
+    start() { if (!PRESENCE_ENABLED) return; wireBrowser(); watchAuth(); render(); },
+    // Call after every game command: room changes are sent at once.
+    setRoom(room) { if (ROOMS.includes(room)) presence.setRoom(room); },
+    render,
+    // For the game text (WHO, HOST, REAL) and the map. Members only.
+    snapshot() {
+      const s = presence.state();
+      if (!PRESENCE_ENABLED || identity().state !== 'member' || s.status === 'unavailable') return { available: false };
+      return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
+    },
+    beforeSignOut: () => presence.beforeSignOut(),
+  };
+}

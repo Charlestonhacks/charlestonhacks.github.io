@@ -91,6 +91,10 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
 #case .got { color: var(--hi); }
 #yarn { font-size: 18px; }
 #yarn .bar { color: #ff6b6b; }
+.presence { margin-top: 6px; }
+.presence .here { list-style: none; margin: 4px 0 0; padding: 0; font-size: 18px; color: var(--real); text-shadow: 0 0 6px #3f9a; }
+.presence .here li::before { content: "● "; font-size: .7em; vertical-align: middle; }
+.real-n { color: var(--real); text-shadow: 0 0 6px #3f9a; }
 
 @media (max-width: 860px) {
   #app { grid-template-columns: 1fr; padding: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }

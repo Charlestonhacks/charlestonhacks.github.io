@@ -5,6 +5,7 @@
 
 import { createGame, DOORS, STORAGE_KEY, CHARACTER_MARK } from './engine.js';
 import { createReal, safeHttps } from './real.js';
+import { createPresenceUI } from './presence-ui.js';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -101,22 +102,30 @@ function renderSide() {
     if (ev.featured.link) evBox.appendChild(linkNode({ text: ev.featured.linkLabel + ' ↗', href: ev.featured.link }));
   } else evBox.textContent = ev.status === 'unavailable' ? 'Calendar unreachable right now.' : 'No CharlestonHacks event scheduled.';
 
+  presenceUI.setRoom(s.room);
+  const pres = presenceUI.snapshot();
+  const live = pres.available && pres.status === 'visible';
+  $('#realLegend').hidden = !live;
   const map = $('#map'); map.replaceChildren();
   s.rooms.forEach((r) => {
+    // Real members who chose to be visible: a head count per room (names only in the panel, for your own room).
+    const others = live && r.known ? (pres.counts[r.id] || 0) - (r.id === pres.shown ? 1 : 0) : 0;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'rm' + (r.id === s.room ? ' here' : '') + (r.id === 'sandbox' ? ' wide' : '');
     b.disabled = !r.known; b.dataset.c = 'go to ' + (r.id === 'cellar' ? 'archive' : r.id);
-    b.setAttribute('aria-label', (r.known ? r.name : 'Unknown room') + (r.id === s.room ? ', you are here' : '') + (r.chars.length ? ', characters: ' + r.chars.map((c) => c.name).join(', ') : ''));
+    b.setAttribute('aria-label', (r.known ? r.name : 'Unknown room') + (r.id === s.room ? ', you are here' : '') + (others > 0 ? `, ${others} other ${others === 1 ? 'member' : 'members'} (real)` : '') + (r.chars.length ? ', characters: ' + r.chars.map((c) => c.name).join(', ') : ''));
     const n = document.createElement('span'); n.textContent = r.known ? r.name : '???'; b.appendChild(n);
     const line = document.createElement('span'); line.className = 'occ';
     if (r.id === s.room) { const me = document.createElement('i'); me.className = 'me'; me.textContent = '@'; line.appendChild(me); }
     r.chars.forEach((c) => { const i = document.createElement('i'); i.className = 'c-' + c.id; i.textContent = c.name[0]; i.title = c.name + ' (character)'; line.appendChild(i); });
     if (s.cat === r.id) { const i = document.createElement('i'); i.textContent = 'c'; i.title = 'Pixel the cat'; line.appendChild(i); }
+    if (others > 0) { const i = document.createElement('i'); i.className = 'real-n'; i.textContent = '+' + others; i.title = `${others} other ${others === 1 ? 'member' : 'members'} here (real)`; line.appendChild(i); }
     b.appendChild(line); map.appendChild(b);
   });
 
   $('#case').replaceChildren(...s.trophies.map((t) => { const d = document.createElement('div'); d.textContent = t.state === 'case' ? '■ ' + t.name : t.state === 'carrying' ? '□ ' + t.name + ' (carrying)' : '□ ?'; if (t.state === 'case') d.className = 'got'; return d; }));
   const yarn = $('#yarn');
   yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
+  presenceUI.render();
   $('#snd').textContent = AU.on ? 'on' : 'off';
   $('#snd').setAttribute('aria-pressed', String(AU.on));
   chips(s);
@@ -202,7 +211,13 @@ const real = createReal({ onChange: (what) => {
     note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
   }
 } });
-const game = createGame({ io: { print, sound, effect }, store, real });
+const presenceUI = createPresenceUI({
+  getRoom: () => game.state.room,
+  roomName: (id) => (game.snapshot().rooms.find((r) => r.id === id) || {}).name || id,
+  identity: () => real.identity(),
+  onChange: () => renderSide(),
+});
+const game = createGame({ io: { print, sound, effect }, store, real: { ...real, presence: () => presenceUI.snapshot() } });
 
 function run(text) { sound('key'); game.run(text); renderSide(); }
 const history = []; let hi = 0;
@@ -236,4 +251,5 @@ setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 3
 game.boot();
 renderSide();
 real.start();
+presenceUI.start();
 if (finePointer) cmd.focus();

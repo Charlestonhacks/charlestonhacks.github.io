@@ -10,7 +10,7 @@
   <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261214c">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261215a">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -37,6 +37,12 @@
         <h2>Real right now</h2>
         <p id="who" class="line">Checking sign-in…</p>
         <p><button id="signin" type="button" class="link" data-c="sign in" hidden>How to sign in</button></p>
+        <div id="presence" class="presence" hidden>
+          <p id="presenceText" class="line"></p>
+          <ul id="presenceHere" class="here" aria-label="Members in this room (real)" hidden></ul>
+          <p id="presenceNote" class="legend" hidden></p>
+          <p><button id="presenceBtn" type="button" class="link" aria-pressed="false">Appear to members here</button></p>
+        </div>
         <div id="nextEvent" class="line">Loading the calendar…</div>
         <p class="lounge"><a id="bbsLink" href="/bbs.html" target="_blank" rel="noopener noreferrer">Lounge terminal: open the BBS ↗<span class="sr"> (opens in a new tab)</span></a></p>
         <nav class="doors" aria-label="Real CharlestonHacks destinations">
@@ -48,7 +54,7 @@
       <section class="box">
         <h2>The building</h2>
         <div id="map"></div>
-        <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)</p>
+        <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)<span id="realLegend" hidden> · <span class="real-n" aria-hidden="true">+2</span> real members</span></p>
       </section>
       <section class="box"><h2>Trophy case</h2><div id="case"></div></section>
       <section class="box"><h2>Yarn <span class="dim">(fictional)</span></h2><div id="yarn"></div></section>
@@ -59,6 +65,6 @@
       </section>
     </aside>
   </div>
-  <script type="module" src="/clubhouse/app.js?v=20261214c"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261215a"></script>
 </body>
 </html>
