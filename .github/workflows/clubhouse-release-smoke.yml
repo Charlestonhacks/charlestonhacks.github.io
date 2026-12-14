@@ -1,0 +1,37 @@
+name: Clubhouse release smoke test
+
+# Manual, read-only checks against production at each release stage:
+# signed out, the site's public key only, no member data, no writes.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: auto, pre (before anything), migrated (after the database migrations), released (after deploying the site)
+        required: true
+        default: auto
+        type: choice
+        options: [auto, pre, migrated, released]
+  # Until this file is on main, a push to the release branch runs it in auto mode.
+  push:
+    branches: [docs/clubhouse-presence-plan]
+    paths: ['tests/clubhouse_release_smoke.mjs', '.github/workflows/clubhouse-release-smoke.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Clubhouse release smoke (${{ inputs.stage || 'auto' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read-only production checks
+        env:
+          STAGE: ${{ inputs.stage || 'auto' }}
+        run: node tests/clubhouse_release_smoke.mjs "$STAGE"

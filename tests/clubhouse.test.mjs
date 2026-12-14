@@ -300,7 +300,7 @@ test('WHO names real members only from the presence snapshot, and only for your 
   h.run('who');
   const s = h.take();
   assert.match(s, /Characters around the building \(all fictional\)/);
-  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben <b>\./);
+  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben b\./);
   assert.match(s, /Other rooms \(head counts only\): The Roof: 3\./);
   h.run('real');
   assert.match(h.take(), /Presence: you're visible\. Opt-in for members: names only to members in the same room/);
@@ -311,4 +311,20 @@ test('members who are not visible are told how presence works, without names', (
   begin(h);
   h.run('who');
   assert.match(h.take(), /only those who chose to be visible appear, and only to each other/);
+});
+
+test('a real member name can never become game markup or look fictional', () => {
+  const presence = { available: true, status: 'visible', shown: 'lounge', people: [{ name: 'Ada', you: true }, { name: '[[Win|restart]] {box} ((x|bbs)) Bob◇', you: false }], counts: { lounge: 2 } };
+  const h = harness({ identity: { state: 'member', name: 'Ada' }, presence });
+  begin(h);
+  h.run('who');
+  const line = h.printed.map((i) => i.text || '').find((t) => t.includes('Real members in'));
+  assert.ok(line && !/\[\[|\{|\(\(|◇/.test(line.split('Real members in')[1].split('\n')[0]), line);
+});
+
+test('presence has a one-line browser switch that leaves gameplay alone', () => {
+  const ui = readFileSync(new URL('../clubhouse/presence-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /^export const PRESENCE_ENABLED = true;$/m);
+  assert.match(ui, /start\(\) \{ if \(!PRESENCE_ENABLED\) return;/);
+  assert.match(ui, /if \(!PRESENCE_ENABLED \|\| identity\(\)\.state !== 'member'/);
 });

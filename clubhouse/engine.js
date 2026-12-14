@@ -852,7 +852,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     const pr = presence();
     if (!pr.available) return `Real people: the Clubhouse doesn't show who else is visiting yet. Real conversation happens on the ${door('bbs', 'BBS')}.`;
     if (pr.status !== 'visible') return `Real members: only those who chose to be visible appear, and only to each other. Press Appear to members here in the panel to join them. Real conversation happens on the ${door('bbs', 'BBS')}.`;
-    const here = pr.people.filter((x) => !x.you).map((x) => x.name);
+    const here = pr.people.filter((x) => !x.you).map((x) => String(x.name).replace(/[[\]{}()<>\u25c7]/g, '')).filter(Boolean);
     const away = othersElsewhere(pr).map(([r, n]) => `${ROOMS[r].name}: ${n}`);
     const nm = ROOMS[pr.shown] ? ROOMS[pr.shown].name : 'Clubhouse';
     return `Real members in ${/^The /.test(nm) ? nm : 'the ' + nm} (visible by choice): ${here.length ? here.join(', ') : 'nobody else yet'}.${away.length ? `\nOther rooms (head counts only): ${away.join(', ')}.` : ''}\nReal conversation happens on the ${door('bbs', 'BBS')}.`;

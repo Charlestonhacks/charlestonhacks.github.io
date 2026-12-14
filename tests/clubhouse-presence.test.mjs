@@ -2,7 +2,7 @@
 // Presence controller on a fake clock with a fake server. No network.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPresence, cleanView, REFRESH_MS, IDLE_MS } from '../clubhouse/presence.js';
+import { createPresence, cleanView, cleanName, REFRESH_MS, IDLE_MS } from '../clubhouse/presence.js';
 
 const SEC = 1000;
 const MIN = 60 * SEC;
@@ -232,6 +232,7 @@ test('refusals stop polling: not a member, profile hidden or incomplete, too man
     [{ data: { ok: false, visible: false, reason: 'profile_incomplete' }, error: null }, 'profile_incomplete'],
     [{ data: { ok: false, visible: false, reason: 'too_many_tabs' }, error: null }, 'too_many_tabs'],
     [{ data: { ok: false, visible: false, reason: 'clubhouse_full' }, error: null }, 'clubhouse_full'],
+    [{ data: { ok: false, visible: false, reason: 'paused' }, error: null }, 'paused'],
   ]) {
     const { c, srv, p } = setup({ reply: () => reply });
     p.setUser('user-a'); p.optIn('lobby');
@@ -270,9 +271,8 @@ test('the server view is cleaned to plain, bounded data', () => {
     counts: { roof: 3, lounge: 1, kitchen: 4, porch: -1, lobby: 1.5, cellar: '2', sandbox: 0, workshop: 999 },
   });
   assert.equal(out.room, 'roof');
-  assert.deepEqual(out.people.map((p) => p.name.length), [3, 28, 80]);
+  assert.deepEqual(out.people.map((p) => p.name), ['Ada', 'img src=x onerror=alert1', 'x'.repeat(60)]);
   assert.equal(out.people[0].you, true, 'the caller is first');
-  assert.equal(out.people[1].name, '<img src=x onerror=alert(1)>', 'kept as text; the UI renders with textContent');
   assert.equal(out.people[1].you, false);
   assert.deepEqual(out.counts, { lounge: 1, roof: 3 });
   assert.deepEqual(cleanView({ room: 'kitchen', people: ['Ada'] }), { room: null, people: [], counts: {} }, 'no names without a valid room');
@@ -310,4 +310,11 @@ test('names and counts are cleared when presence stops', async () => {
   assert.ok(p.state().people.length);
   const out = p.optOut(); await c.advance(1 * SEC); await out;
   assert.deepEqual([p.state().people, p.state().counts, p.state().shown], [[], {}, null]);
+});
+
+test('names lose game markup, brackets, control and direction characters and the fictional mark', () => {
+  assert.equal(cleanName('[[Win|restart]] {box} ((x|bbs)) Bob◇'), 'Win|restart box x|bbs Bob');
+  assert.equal(cleanName('‮evil​ name\u0007'), 'evil name');
+  assert.equal(cleanName('  Ada   Lovelace '), 'Ada Lovelace');
+  assert.equal(cleanName(42), '');
 });

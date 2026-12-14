@@ -28,7 +28,14 @@ export const ROOMS = Object.freeze(['porch', 'lobby', 'lounge', 'workshop', 'san
 export const REFRESH_MS = 10_000;
 export const IDLE_MS = 5 * 60_000;
 const BACKOFF_MS = [10_000, 20_000, 40_000, 60_000];
-const STOP_REASONS = new Set(['too_many_tabs', 'clubhouse_full', 'profile_hidden', 'profile_incomplete']);
+const STOP_REASONS = new Set(['too_many_tabs', 'clubhouse_full', 'profile_hidden', 'profile_incomplete', 'paused']);
+// Characters that mean something in the game's text markup ([[..]], {..}, ((..))),
+// HTML-like brackets, and the mark the game uses for fictional characters: a
+// real member's name must never become a button, a link or look fictional.
+const NAME_STRIP = /[[\]{}()<>\u25c7\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
+export function cleanName(n) {
+  return typeof n === 'string' ? n.replace(NAME_STRIP, '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+}
 
 export function randomSessionId(cryptoObj = globalThis.crypto) {
   return cryptoObj.randomUUID();
@@ -44,7 +51,8 @@ export function cleanView(data) {
   const people = [];
   if (room && Array.isArray(data.people)) {
     data.people.slice(0, 50).forEach((n, i) => {
-      if (typeof n === 'string' && n.trim()) people.push({ name: n.trim().slice(0, 80), you: i === 0 });
+      const name = cleanName(n);
+      if (name) people.push({ name, you: i === 0 });
     });
   }
   const counts = {};

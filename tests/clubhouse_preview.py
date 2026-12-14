@@ -49,6 +49,7 @@ export function createClient() {
       const P = F.presence;
       if (!P) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
       if (fn === 'clubhouse_presence_leave') return Promise.resolve({ data: null, error: null });
+      if (P.paused) return Promise.resolve({ data: { ok: false, visible: false, reason: 'paused' }, error: null });
       if (P.full) return Promise.resolve({ data: { ok: false, visible: false, reason: 'clubhouse_full' }, error: null });
       const room = args.p_room;
       const counts = {};
@@ -250,7 +251,7 @@ def main():
         check(len(calls) == 1 and calls[0]['fn'] == 'clubhouse_presence_sync' and sorted(calls[0]['args']) == ['p_known', 'p_room', 'p_session'] and calls[0]['args']['p_room'] == 'porch',
               f'opting in sends one sync with no name or identity: {calls[:1]}')
         here = page.eval_on_selector_all('#presenceHere li', 'ls => ls.map(l => l.textContent)')
-        check(here == ['Bea <img src=x onerror="window.__xss=1">'] and page.locator('#presence img').count() == 0 and not page.evaluate('window.__xss'), f'names in your room render as text: {here}')
+        check(here == ['Bea img src=x onerror="window.__xss=1"'] and page.locator('#presence img').count() == 0 and not page.evaluate('window.__xss'), f'names in your room render as plain text: {here}')
         check('Visible as Ada Test in the Front Porch' in page.inner_text('#presenceText'), 'status names you and your room')
         roof = page.locator('#map button.rm', has_text='Roof')
         check('+2' in roof.inner_text() and '2 other members (real)' in roof.get_attribute('aria-label'), 'other rooms show head counts on the map, labelled real')
@@ -286,6 +287,11 @@ def main():
         type_cmds(page, ['look', 'w'])
         page.wait_for_timeout(10500)
         check(len(page.evaluate('window.__rpc')) == n2 and 'Lounge' in page.inner_text('#stRoom'), 'and the game carries on, invisibly, without polling')
+        page.evaluate('window.__fake.presence.full = false; window.__fake.presence.paused = true')
+        page.click('#presenceBtn'); page.wait_for_timeout(300)
+        check('paused right now' in page.inner_text('#presenceText') and page.locator('#map .real-n').count() == 0, 'an operator pause shows a plain notice and no counts')
+        type_cmds(page, ['look'])
+        check('Lounge' in page.inner_text('#stRoom'), 'and gameplay is unaffected by the pause')
         check(not outside and not errors, f'presence: no outside requests or errors: {outside[:2]} {errors[:2]}')
         ctx.close()
 
@@ -300,6 +306,29 @@ def main():
         if shots:
             page.screenshot(path=str(shots / 'clubhouse-presence-mobile.png'))
         check(not errors, f'no console errors on iPhone with presence: {errors[:2]}')
+        ctx.close()
+
+        # Account switch and sign-out in another tab: consent ends, nothing more is sent
+        ctx, page, errors, _ = page_for(b, pres)
+        type_cmds(page, ['sam', '1 2'])
+        page.click('#presenceBtn'); page.wait_for_timeout(400)
+        page.evaluate("window.__fake.tables.community = { name: 'Ben Test', is_disabled: false }; window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })")
+        page.wait_for_timeout(800)
+        calls = page.evaluate('window.__rpc')
+        check(calls[-1]['fn'] == 'clubhouse_presence_leave' and page.inner_text('#presenceBtn') == 'Appear to members here' and page.eval_on_selector_all('#presenceHere li', 'l => l.length') == 0,
+              'switching accounts leaves, clears the list and needs a fresh opt-in')
+        n3 = len(calls)
+        page.wait_for_timeout(10500)
+        check(len(page.evaluate('window.__rpc')) == n3, 'the next account sends nothing until it opts in')
+        page.click('#presenceBtn'); page.wait_for_timeout(400)
+        calls = page.evaluate('window.__rpc')
+        first_session = [c for c in calls if c['fn'] == 'clubhouse_presence_sync'][0]['args']['p_session']
+        check(calls[-1]['fn'] == 'clubhouse_presence_sync' and calls[-1]['args']['p_session'] != first_session, 'the next account gets a new session id')
+        page.evaluate('window.__authFire(null)'); page.wait_for_timeout(800)
+        n4 = len(page.evaluate('window.__rpc'))
+        page.wait_for_timeout(10500)
+        check(len(page.evaluate('window.__rpc')) == n4 and not page.locator('#presence').is_visible(), 'signing out elsewhere stops presence and hides the control')
+        check(not errors, f'no console errors across account changes: {errors[:2]}')
         ctx.close()
 
         # Presence functions not installed yet: the control removes itself

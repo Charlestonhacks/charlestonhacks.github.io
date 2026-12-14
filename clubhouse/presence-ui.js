@@ -12,6 +12,12 @@
 
 import { createPresence, ROOMS } from './presence.js';
 
+// Release switch for the browser side. Set to false (one line, one deploy) to
+// remove presence from the page entirely; gameplay is unaffected. The
+// database switch (private.clubhouse_presence_switch) pauses it instantly
+// without a deploy.
+export const PRESENCE_ENABLED = true;
+
 const SYNC = 'clubhouse_presence_sync';
 const LEAVE = 'clubhouse_presence_leave';
 const ALLOWED = new Set([SYNC, LEAVE]);
@@ -46,8 +52,9 @@ export function createPresenceUI({
       const { data } = await sb.auth.getSession();
       presence.setUser(data && data.session && data.session.user ? data.session.user.id : null);
       sb.auth.onAuthStateChange((_event, session) => {
-        presence.setUser(session && session.user ? session.user.id : null);
-        render();
+        // Defer: Supabase holds its auth lock during this callback, and leaving
+        // presence makes a request (same pattern as real.js and the BBS).
+        setTimeout(() => { presence.setUser(session && session.user ? session.user.id : null); render(); }, 0);
       });
     } catch (_) { /* no sign-in: presence stays off */ }
   }
@@ -75,7 +82,7 @@ export function createPresenceUI({
   function describe() {
     const s = presence.state();
     const id = identity();
-    if (id.state !== 'member' || s.status === 'unavailable') return null;
+    if (!PRESENCE_ENABLED || id.state !== 'member' || s.status === 'unavailable') return null;
     const here = roomName(s.shown || getRoom());
     const base = { button: 'Appear to members here', list: [], note: '' };
     switch (s.status) {
@@ -109,7 +116,8 @@ export function createPresenceUI({
             too_many_tabs: 'You\'re already visible in 5 tabs. Close one and try again.',
             profile_hidden: 'Your profile is hidden from the member directory, so you can\'t appear here.',
             profile_incomplete: 'Finish your member profile to appear here.',
-            not_member: 'Presence is for active members.',
+            not_member: 'Presence is for active members who are signed in.',
+            paused: 'Presence is paused right now. Keep playing: you\'re not visible.',
           })[s.reason] || 'Presence isn\'t available right now. Keep playing.',
         };
       default:
@@ -135,14 +143,14 @@ export function createPresenceUI({
   }
 
   return {
-    start() { wireBrowser(); watchAuth(); render(); },
+    start() { if (!PRESENCE_ENABLED) return; wireBrowser(); watchAuth(); render(); },
     // Call after every game command: room changes are sent at once.
     setRoom(room) { if (ROOMS.includes(room)) presence.setRoom(room); },
     render,
     // For the game text (WHO, HOST, REAL) and the map. Members only.
     snapshot() {
       const s = presence.state();
-      if (identity().state !== 'member' || s.status === 'unavailable') return { available: false };
+      if (!PRESENCE_ENABLED || identity().state !== 'member' || s.status === 'unavailable') return { available: false };
       return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
     },
     beforeSignOut: () => presence.beforeSignOut(),
