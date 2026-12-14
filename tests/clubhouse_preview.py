@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Browser checks for /clubhouse/ against synthetic fixtures. Not part of CI.
+
+Serve the repo root first:   python3 -m http.server 3000
+Then run:                    python3 tests/clubhouse_preview.py [--axe path/to/axe.min.js] [--shots DIR]
+
+Every outside request is intercepted. Supabase is replaced by an in-page fake, so no
+production data is read or written. Requires the Python Playwright package with Chromium.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://localhost:3000'
+NOW = '2026-12-14T15:00:00Z'
+EVENTS = {'events': [
+    {'title': 'CharlestonHacks Presents: Show & Tell', 'link': 'https://www.meetup.com/charlestonhacks/events/111/', 'startDate': '2026-12-17T23:00:00Z', 'location': 'Synthetic Venue'},
+    {'title': 'Community Coffee', 'link': 'https://www.meetup.com/techyeet/events/222/', 'startDate': '2026-12-16T14:00:00Z'},
+]}
+NEED = {'id': 'n1', 'need_title': 'Synthetic need', 'need_summary': 'A test record.', 'organization_name': 'Test Org',
+        'capabilities': ['design', 'web'], 'action_label': 'Help out', 'action_url': 'https://example.org/need',
+        'published_at': NOW, 'expires_at': '2027-01-01T00:00:00Z'}
+
+FAKE_SUPABASE = r"""
+export function createClient() {
+  const F = window.__fake;
+  window.__tables = [];
+  const listeners = [];
+  window.__authFire = (session) => { F.session = session; listeners.forEach((cb) => cb(session ? 'SIGNED_IN' : 'SIGNED_OUT', session)); };
+  const result = (table, single) => Promise.resolve(F.fail ? { data: null, error: new Error('down') } : { data: single ? (F.tables[table] ?? null) : (F.tables[table] ?? []), error: null });
+  return {
+    auth: {
+      getSession: async () => ({ data: { session: F.session }, error: null }),
+      onAuthStateChange: (cb) => { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
+    },
+    from(table) {
+      window.__tables.push(table);
+      const q = { select: () => q, eq: () => q, gt: () => q, order: () => q, limit: () => result(table, false), maybeSingle: () => result(table, true) };
+      return q;
+    },
+    channel() { throw new Error('realtime not expected in the Clubhouse'); },
+  };
+}
+"""
+
+FAILS = []
+
+
+def check(cond, msg):
+    print(('PASS ' if cond else 'FAIL ') + msg)
+    if not cond:
+        FAILS.append(msg)
+
+
+def page_for(browser, fake, events=EVENTS, mobile=False, storage=None, axe=False):
+    ctx = browser.new_context(bypass_csp=axe, **({'viewport': {'width': 390, 'height': 844}, 'device_scale_factor': 3, 'is_mobile': True, 'has_touch': True,
+                                  'user_agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'}
+                               if mobile else {'viewport': {'width': 1280, 'height': 860}}))
+    outside = []
+
+    def route(r):
+        url = r.request.url
+        if url.startswith(BASE):
+            if events is None and url.endswith('/assets/data/events.json'):
+                return r.fulfill(status=404, body='')
+            return r.continue_()
+        if url.startswith('https://esm.sh/@supabase/supabase-js'):
+            return r.fulfill(status=200, content_type='application/javascript', body=FAKE_SUPABASE)
+        if 'charlestonhacks-events' in url:
+            return r.fulfill(status=200, content_type='application/json', body=json.dumps(events)) if events else r.fulfill(status=503, body='')
+        outside.append(url)
+        return r.abort()
+
+    ctx.route('**/*', route)
+    ctx.add_init_script('window.__fake = ' + json.dumps(fake) + ';' + (f'localStorage.setItem("ch:clubhouse:v1", {json.dumps(json.dumps(storage))});' if storage else ''))
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(BASE + '/clubhouse/')
+    page.wait_for_timeout(600)
+    return ctx, page, errors, outside
+
+
+def type_cmds(page, cmds):
+    for c in cmds:
+        page.fill('#cmd', c)
+        page.press('#cmd', 'Enter')
+        page.wait_for_timeout(40)
+
+
+def out_text(page):
+    return page.inner_text('#out')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--axe')
+    ap.add_argument('--shots')
+    args = ap.parse_args()
+    shots = Path(args.shots) if args.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    visitor = {'session': None, 'tables': {'published_community_needs': [NEED]}}
+    member = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000001'}},
+              'tables': {'community': {'name': 'Ada Test', 'is_disabled': False}, 'published_community_needs': [NEED]}}
+    disabled = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000002'}}, 'tables': {'community': {'name': 'Off', 'is_disabled': True}}}
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+
+        # Visitor on desktop
+        # bypass_csp only so axe can be injected; the reload pass below runs under the real CSP.
+        ctx, page, errors, outside = page_for(b, visitor, axe=bool(args.axe))
+        html = page.content()
+        check('noindex' in html, 'noindex directive present')
+        check(page.inner_text('#who') == 'Visiting · not signed in', 'visitor identity shown')
+        type_cmds(page, ['sam', '1 4', 'n', 'read board'])
+        t = out_text(page)
+        check('Show & Tell' in t and 'RSVP on Meetup' in t, 'real calendar fixture appears on the board')
+        check(page.locator('#out a.door[href="https://www.meetup.com/charlestonhacks/events/111/"]').count() == 1, 'event link is a real anchor')
+        type_cmds(page, ['e', 'needs'])
+        check('Synthetic need' in out_text(page), 'published need appears on the pegboard')
+        type_cmds(page, ['who', 'bbs'])
+        check(page.locator('#out a.door[href="/bbs.html"][target=_blank]').count() >= 1, 'BBS door opens the existing page in a new tab')
+        tables = page.evaluate('window.__tables')
+        check(set(tables) <= {'published_community_needs'}, f'visitor reads only public needs: {sorted(set(tables))}')
+        check(not outside, f'no other outside requests: {outside[:3]}')
+        check(not errors, f'no console errors: {errors[:2]}')
+        if shots:
+            page.screenshot(path=str(shots / 'clubhouse-desktop.png'))
+        if args.axe:
+            page.add_script_tag(path=args.axe)
+            res = page.evaluate("axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa']})")
+            v = [(x['id'], len(x['nodes'])) for x in res['violations']]
+            check(not v, f'axe WCAG A/AA desktop: {v}')
+        state = page.evaluate('localStorage.getItem("ch:clubhouse:v1")')
+        ctx.close()
+
+        # Persistence across visits
+        ctx, page, errors, _ = page_for(b, visitor, storage=json.loads(state))
+        check('Welcome back, sam' in out_text(page), 'adventure state persists across visits (CSP enforced)')
+        check(not errors, f'no CSP or console errors under the real policy: {errors[:2]}')
+        check('Workshop' in page.inner_text('#stRoom'), 'saved room restored')
+        ctx.close()
+
+        # Member, then sign-out mid-session
+        ctx, page, errors, _ = page_for(b, member)
+        check(page.inner_text('#who') == 'Signed in as Ada Test', 'member identity read from the existing session')
+        type_cmds(page, ['yes', 'skip', 'real'])
+        check('signed in as Ada Test' in out_text(page), 'REAL reports the live sign-in')
+        tables = page.evaluate('window.__tables')
+        check(set(tables) <= {'community', 'published_community_needs'}, f'member reads only own profile and public needs: {sorted(set(tables))}')
+        page.evaluate('window.__authFire(null)')
+        page.wait_for_timeout(150)
+        check(page.inner_text('#who') == 'Visiting · not signed in', 'sign-out elsewhere clears the member state')
+        check('Ada Test' not in page.inner_text('#side'), 'no member name left in the panel after sign-out')
+        ctx.close()
+
+        # Disabled account
+        ctx, page, errors, _ = page_for(b, disabled)
+        check('member features unavailable' in page.inner_text('#who'), 'disabled account is not treated as a member')
+        ctx.close()
+
+        # Calendar and Supabase down
+        ctx, page, errors, _ = page_for(b, {'session': None, 'tables': {}, 'fail': True}, events=None)
+        type_cmds(page, ['sam', 'skip', 'n', 'read board'])
+        t = out_text(page)
+        check("couldn't be reached" in t and 'Show & Tell' not in t, 'board stays blank instead of inventing events')
+        type_cmds(page, ['e', 'needs'])
+        check('The tube is quiet' in out_text(page), 'needs fail closed')
+        check(not [e for e in errors if 'Clubhouse' in e or 'clubhouse' in e], f'no Clubhouse errors when services are down: {errors[:2]}')
+        ctx.close()
+
+        # iPhone-sized viewport
+        ctx, page, errors, _ = page_for(b, visitor, mobile=True, axe=bool(args.axe))
+        type_cmds(page, ['sam', 'skip'])
+        sw = page.evaluate('document.documentElement.scrollWidth')
+        check(sw <= 390, f'no horizontal overflow at 390px ({sw})')
+        fs = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#cmd')).fontSize)")
+        check(fs >= 16, f'input font >= 16px so iOS does not zoom ({fs})')
+        small = page.evaluate("[...document.querySelectorAll('#chips button')].filter(b => b.getBoundingClientRect().height < 40).length")
+        check(small == 0, 'suggestion buttons are at least 40px tall')
+        page.tap('#panelBtn')
+        page.wait_for_timeout(300)
+        check(page.locator('#side').is_visible(), 'panel opens as a sheet on mobile')
+        if shots:
+            page.screenshot(path=str(shots / 'clubhouse-mobile-panel.png'))
+        page.tap('#side button[data-c="real"]')
+        page.wait_for_timeout(300)
+        check("WHAT'S REAL HERE" in out_text(page) and not page.locator('#side').is_visible(), 'panel command runs and the sheet closes')
+        if shots:
+            page.screenshot(path=str(shots / 'clubhouse-mobile.png'))
+        if args.axe:
+            page.add_script_tag(path=args.axe)
+            res = page.evaluate("axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa']})")
+            v = [(x['id'], len(x['nodes'])) for x in res['violations']]
+            check(not v, f'axe WCAG A/AA mobile: {v}')
+        ctx.close()
+        b.close()
+
+    print(f'\n{len(FAILS)} failure(s)')
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == '__main__':
+    main()

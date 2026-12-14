@@ -1,0 +1,212 @@
+// Run from the repo root: node --test tests/clubhouse.test.mjs
+// Synthetic fixtures only. No network, no production data.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
+import { safeHttps, validNeed, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
+
+function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, saved = null, now = Date.parse('2026-12-14T15:00:00Z') } = {}) {
+  const printed = [];
+  let stored = saved;
+  const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
+  const snap = {
+    identity: () => identity,
+    events: () => events || { status: 'unavailable', featured: null, others: [] },
+    needs: () => needs || { status: 'unavailable', items: [] },
+  };
+  let t = now;
+  const game = createGame({ io: { print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
+  const text = () => printed.map((i) => i.text || (i.parts ? i.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') : '') || '').join('\n');
+  const take = () => { const s = text(); printed.length = 0; return s; };
+  return { game, printed, text, take, run: (c) => game.run(c), stored: () => stored, advance: (ms) => { t += ms; }, setIdentity: (i) => { identity = i; } };
+}
+
+function begin(h, name = 'sam') { h.game.boot(); h.run(name); h.run('1 2'); h.take(); }
+
+test('onboarding asks for a name and labels the fiction', () => {
+  const h = harness();
+  h.game.boot();
+  assert.match(h.text(), /What should the characters call you/);
+  h.run('Sam <script>');
+  h.run('3 4');
+  const s = h.text();
+  assert.match(s, /Nice to meet you, Sam script/);
+  assert.match(s, /Everyone you'll meet in here is a character/);
+  assert.equal(h.game.state.name, 'Sam script');
+  assert.deepEqual(h.game.state.tags, ['ai', 'web']);
+});
+
+test('a signed-in member can use their first name, and only by choice', () => {
+  const h = harness({ identity: { state: 'member', name: 'Ada Lovelace' } });
+  h.game.boot();
+  assert.match(h.text(), /signed in as Ada Lovelace/);
+  h.run('yes');
+  assert.equal(h.game.state.name, 'Ada');
+  const v = harness({ identity: { state: 'visitor', name: '' } });
+  v.game.boot(); v.run('yes');
+  assert.equal(v.game.state.name, 'yes');
+});
+
+test('every character name shown to the player carries the fictional marker', () => {
+  const h = harness();
+  begin(h);
+  const cmds = ['n', 'talk to ama', 'ask ama about nearify', 'who', 'w', 'talk to june', 'order sweet tea', 'give tea to june', 'yarn', 'x card', 'n', 'talk to rosa', 'talk to bit', 'se', 'x benches', 'join tide line', 'talk to maya', 'w', 'talk to host', 'hint', 'help'];
+  cmds.forEach((c) => h.run(c));
+  for (let i = 0; i < 30; i++) h.run('wait');
+  const s = h.text();
+  for (const p of CHARACTERS) {
+    const bare = new RegExp(`\\b${p.name}\\b(?!${CHARACTER_MARK})`, 'g');
+    const offenders = (s.match(new RegExp(`[^\\n]*\\b${p.name}\\b(?!${CHARACTER_MARK})[^\\n]*`, 'g')) || [])
+      .filter((line) => !/^> /.test(line) && !/(follow|talk to|ask) /i.test(line.replace(/\[\[.*?\|.*?\]\]/g, '')));
+    assert.deepEqual(offenders, [], `${p.name} appeared without ${CHARACTER_MARK}`);
+    void bare;
+  }
+});
+
+test('the full adventure: five treasures in the case', () => {
+  const now = Date.parse('2026-12-14T15:00:00Z');
+  const h = harness({ now });
+  begin(h);
+  const script = [
+    'look under mat', 'take lanyard', 'n', 'put lanyard in case',
+    'e', 'take work light', 'take screwdriver',
+    'w', 'w', 'order sweet tea', 'move rug', 'open trap door', 'turn on light', 'd', 'take modem', 'give tea to grue', 'u',
+    'e', 'put modem in case', 'n', 'u', 'unscrew pineapple', 'd', 's', 'put pineapple in case',
+  ];
+  script.forEach((c) => h.run(c));
+  h.advance(200000);
+  ['e', 'take bridge', 'w', 'put bridge in case'].forEach((c) => h.run(c));
+  // Rosa hands over the coil once she sees three pixels; the script waits for her if needed.
+  h.run('n');
+  for (let i = 0; i < 60 && h.game.state.npc.rosa.room !== 'sandbox'; i++) h.run('wait');
+  ['paint mural teal', 'paint mural pink', 'paint mural blue', 's', 'put coil in case'].forEach((c) => h.run(c));
+  const s = h.text();
+  assert.match(s, /The trophy case is full/);
+  TREASURES.forEach((t) => assert.equal(h.game.state.loc[t], 'case', t));
+  assert.ok(h.game.snapshot().score > 0 && h.game.snapshot().score <= MAX_POINTS);
+});
+
+test('the bulletin board shows only real feed data, and nothing when the feed is down', () => {
+  const down = harness({ events: { status: 'unavailable', featured: null, others: [] } });
+  begin(down); down.run('n'); down.take(); down.run('read board');
+  const d = down.text();
+  assert.match(d, /couldn't be reached/);
+  assert.doesNotMatch(d, /Hack Night|Solder|Demo Night/);
+  assert.ok(down.printed.every((i) => i.kind !== 'rich'));
+
+  const event = { title: 'Show & Tell', when: 'Thu, Dec 17 · 6:00 PM', location: 'Charleston', isCharlestonHacks: true, badge: 'in 3 days', link: 'https://www.meetup.com/charlestonhacks/events/1/', linkLabel: 'RSVP on Meetup', nearifyUrl: 'https://nearify.org/e/x', nearifyLabel: 'Check in on Nearify' };
+  const up = harness({ events: { status: 'ok', featured: event, others: [] } });
+  begin(up); up.run('n'); up.take(); up.run('events');
+  const rich = up.printed.filter((i) => i.kind === 'rich');
+  assert.equal(rich.length, 1);
+  assert.deepEqual(rich[0].parts.filter((p) => typeof p !== 'string').map((p) => p.href), [event.link, event.nearifyUrl]);
+  assert.match(up.text(), /Show & Tell/);
+});
+
+test('the pegboard shows published needs as external content with their own links', () => {
+  const items = [{ title: 'Need A', summary: 'Help wanted', organization: 'Org', capabilities: ['design'], actionLabel: 'Volunteer', actionUrl: 'https://example.org/a' }];
+  const h = harness({ needs: { status: 'ok', items } });
+  begin(h); h.run('n'); h.run('e'); h.take(); h.run('needs');
+  const rich = h.printed.filter((i) => i.kind === 'rich');
+  assert.equal(rich.length, 1);
+  assert.equal(rich[0].parts.at(-1).href, 'https://example.org/a');
+  const empty = harness({ needs: { status: 'ok', items: [] } });
+  begin(empty); empty.run('n'); empty.run('e'); empty.take(); empty.run('needs');
+  assert.match(empty.text(), /No needs are published right now/);
+});
+
+test('doors only point at the fixed destinations', () => {
+  const h = harness();
+  begin(h);
+  ['bbs', 'zork', 'engine', 'nearify', 'sign in', 'doors', 'real'].forEach((c) => h.run(c));
+  const ids = [...h.text().matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map((m) => m[2]);
+  assert.ok(ids.length >= 6);
+  ids.forEach((id) => assert.ok(DOORS[id], id));
+  assert.equal(DOORS.bbs.href, '/bbs.html');
+  assert.equal(DOORS.hub.href, '/hub.html');
+});
+
+test('ideas leave the Clubhouse only through an explicit action', () => {
+  const h = harness();
+  begin(h);
+  h.run('propose a tide alarm for my street');
+  const action = h.printed.filter((i) => i.kind === 'rich').flatMap((i) => i.parts).find((p) => p.action === 'idea');
+  assert.equal(action.value, 'a tide alarm for my street');
+  assert.equal(action.href, DOORS.ieProjects.href);
+  assert.deepEqual(h.game.state.ideas, ['a tide alarm for my street']);
+});
+
+test('player input cannot inject markup, buttons or links', () => {
+  const h = harness();
+  begin(h);
+  h.run('n'); h.run('sign [[x|restart]] ((evil|bbs)) {mat} <img>');
+  assert.equal(h.game.state.guest.at(-1), 'x|restart evil|bbs mat img');
+});
+
+test('who and real never claim real people are present', () => {
+  const h = harness({ identity: { state: 'member', name: 'Ada' } });
+  begin(h);
+  h.run('who'); h.run('real');
+  const s = h.text();
+  assert.match(s, /Characters around the building \(all fictional\)/);
+  assert.match(s, /doesn't show who else is visiting/);
+  assert.match(s, /signed in as Ada/);
+  assert.match(s, /Nearify introductions and relationship context/);
+});
+
+test('adventure state persists between visits and restart clears it', () => {
+  const a = harness();
+  begin(a); a.run('n'); a.run('w'); a.run('order latte');
+  const saved = a.stored();
+  assert.equal(saved.room, 'lounge');
+  const b = harness({ saved });
+  b.game.boot();
+  assert.match(b.text(), /Welcome back, sam/);
+  assert.equal(b.game.state.loc.drink0, 'me');
+  b.run('restart'); b.run('yes');
+  assert.equal(b.stored().name, null);
+  assert.equal(b.game.state.room, 'porch');
+});
+
+test('real-data helpers reject unsafe or incomplete records', () => {
+  assert.equal(safeHttps('javascript:alert(1)'), null);
+  assert.equal(safeHttps('http://example.org'), null);
+  assert.equal(safeHttps('https://u:p@example.org'), null);
+  assert.equal(safeHttps('https://example.org/x'), 'https://example.org/x');
+  const row = { need_title: 'T', need_summary: 'S', capabilities: ['a', 'b', 'c', 'd', 3], action_url: 'https://x.org', organization_name: 'O' };
+  assert.deepEqual(validNeed(row).capabilities, ['a', 'b', 'c']);
+  assert.equal(validNeed({ ...row, action_url: 'http://x.org' }), null);
+  assert.equal(validNeed({ ...row, need_title: '' }), null);
+  assert.deepEqual(identityFrom(null, null), { state: 'visitor', name: '' });
+  assert.equal(identityFrom({ id: 'u' }, null).state, 'no-profile');
+  assert.equal(identityFrom({ id: 'u' }, { name: 'X', is_disabled: true }).state, 'disabled');
+  assert.deepEqual(identityFrom({ id: 'u' }, { name: ' Ada ', is_disabled: false }), { state: 'member', name: 'Ada' });
+  assert.equal(nearifyLabel(true, 0, 0), 'Check in on Nearify');
+  assert.equal(nearifyLabel(false, Date.parse('2026-12-14T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), 'Remember who you meet (Nearify)');
+  assert.equal(nearifyLabel(false, Date.parse('2026-12-20T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), null);
+});
+
+test('Clubhouse code reads no BBS data, writes nothing and adds no tracking', () => {
+  const dir = new URL('../clubhouse/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f));
+  assert.ok(files.length >= 5);
+  for (const f of files) {
+    const src = readFileSync(new URL(f, dir), 'utf8');
+    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', '.rpc(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'signInWithOAuth', 'nearify_identity_map']) {
+      assert.ok(!src.includes(banned), `${f} contains ${banned}`);
+    }
+  }
+  const html = readFileSync(new URL('index.html', dir), 'utf8');
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(html, /Content-Security-Policy/);
+  assert.doesNotMatch(html, /frame-src [^;]*https/);
+});
+
+test('the homepage, navigation and sitemap do not mention the Clubhouse', () => {
+  for (const f of ['../index.html', '../sitemap.xml', '../robots.txt']) {
+    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /clubhouse/i, f);
+  }
+});

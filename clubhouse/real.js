@@ -1,0 +1,131 @@
+/**
+ * clubhouse/real.js
+ * Read-only adapters for real CharlestonHacks data. Each one exposes a
+ * synchronous snapshot for the game engine and calls onChange when it updates.
+ *
+ * Reuses:
+ *  - events-core.js: the homepage's calendar feed and selection rules
+ *  - supabaseClient.js: the site's shared Supabase client and existing sign-in session
+ *  - published_community_needs: Innovation Engine's explicitly published public feed
+ *
+ * Never reads BBS messages or presence, private profiles, relationships or contacts.
+ * Never writes anything.
+ */
+
+import {
+  loadEventFeed,
+  selectHomepageEvents,
+  formatEventWhen,
+  eventLinkLabel,
+  isOngoing,
+  formatCountdown,
+} from '/assets/js/events-core.js?v=20261118a';
+import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js';
+
+export { safeHttps };
+
+/** Shapes a normalized events-core event for the bulletin board. */
+export function boardEvent(event, now) {
+  const ongoing = isOngoing(event, now);
+  const link = event.link || '';
+  return {
+    title: event.title,
+    when: formatEventWhen(event),
+    location: event.location,
+    isCharlestonHacks: event.isCharlestonHacks,
+    badge: ongoing ? 'happening now' : formatCountdown(event.startMs - now),
+    link,
+    linkLabel: link ? (link.includes('meetup.com') && !ongoing ? 'RSVP on Meetup' : eventLinkLabel(link)) : '',
+    nearifyUrl: event.nearifyUrl || '',
+    nearifyLabel: event.nearifyUrl ? nearifyLabel(event.isCharlestonHacks, event.startMs, now) : null,
+  };
+}
+
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js') } = {}) {
+  let events = { status: 'loading', featured: null, others: [] };
+  let identity = { state: 'checking', name: '' };
+  let needs = { status: 'loading', items: [] };
+  let client = null;
+  let identityRun = 0;
+
+  async function refreshEvents() {
+    const feed = await loadEventFeed();
+    const t = now();
+    const { featured, others } = selectHomepageEvents(feed.events, t);
+    events = {
+      status: feed.status,
+      featured: featured ? boardEvent(featured, t) : null,
+      others: others.slice(0, 6).map((e) => boardEvent(e, t)),
+    };
+    onChange('events');
+  }
+
+  async function getClient() {
+    if (client) return client;
+    const mod = await loadClient();
+    client = mod.supabase;
+    return client;
+  }
+
+  async function refreshIdentity(userOverride) {
+    const run = ++identityRun;
+    try {
+      const sb = await getClient();
+      let user = userOverride;
+      if (user === undefined) {
+        const { data, error } = await sb.auth.getSession();
+        if (error) throw error;
+        user = (data && data.session && data.session.user) || null;
+      }
+      let profile = null;
+      if (user) {
+        const { data, error } = await sb.from('community').select('name, is_disabled').eq('user_id', user.id).maybeSingle();
+        if (error) throw error;
+        profile = data || null;
+      }
+      if (run !== identityRun) return; // a newer session change won
+      identity = identityFrom(user, profile);
+    } catch (_) {
+      if (run !== identityRun) return;
+      identity = { state: 'unknown', name: '' };
+    }
+    onChange('identity');
+  }
+
+  async function refreshNeeds() {
+    try {
+      const sb = await getClient();
+      const { data, error } = await sb.from('published_community_needs')
+        .select('id,need_title,need_summary,organization_name,capabilities,action_label,action_url,published_at,expires_at')
+        .gt('expires_at', new Date(now()).toISOString())
+        .order('published_at', { ascending: false })
+        .limit(12);
+      if (error) throw error;
+      needs = { status: 'ok', items: (Array.isArray(data) ? data : []).map(validNeed).filter(Boolean) };
+    } catch (_) {
+      needs = { status: 'unavailable', items: [] };
+    }
+    onChange('needs');
+  }
+
+  async function start() {
+    refreshEvents();
+    await refreshIdentity();
+    refreshNeeds();
+    try {
+      const sb = await getClient();
+      sb.auth.onAuthStateChange((_event, session) => {
+        // Defer queries until Supabase releases its auth callback lock (same pattern as the BBS).
+        setTimeout(() => refreshIdentity((session && session.user) || null), 0);
+      });
+    } catch (_) {}
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIdentity(); });
+  }
+
+  return {
+    start,
+    events: () => events,
+    identity: () => identity,
+    needs: () => needs,
+  };
+}

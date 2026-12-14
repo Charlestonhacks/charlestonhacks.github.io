@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://esm.sh https://mqbsjlgnsirqsmfnreqd.supabase.co wss://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>The Clubhouse · CharlestonHacks (early access)</title>
+  <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261214a">
+</head>
+<body>
+  <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
+  <div id="app">
+    <main id="crt" aria-label="The Clubhouse text adventure">
+      <div id="status">
+        <span id="stRoom">The Clubhouse</span>
+        <span id="stScore"></span>
+        <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
+      </div>
+      <div id="out" role="log" aria-live="polite" aria-relevant="additions">
+        <noscript><p>The Clubhouse is a text adventure and needs JavaScript. Meanwhile: <a href="/bbs.html">the BBS</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
+      </div>
+      <div id="inrow">
+        <label for="cmd"><span aria-hidden="true">&gt;</span><span class="sr">Command</span></label>
+        <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="240" placeholder="type a command, like LOOK">
+      </div>
+      <div id="chips" aria-label="Suggested commands"></div>
+    </main>
+
+    <aside id="side" tabindex="-1" aria-label="Clubhouse panel">
+      <section class="box real">
+        <h2>Real right now</h2>
+        <p id="who" class="line">Checking sign-in…</p>
+        <p><button id="signin" type="button" class="link" data-c="sign in" hidden>How to sign in</button></p>
+        <div id="nextEvent" class="line">Loading the calendar…</div>
+        <nav class="doors" aria-label="Real CharlestonHacks destinations">
+          <a href="/bbs.html" target="_blank" rel="noopener noreferrer">BBS &amp; Zork ↗<span class="sr"> (opens in a new tab)</span></a>
+          <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer">Innovation Engine ↗<span class="sr"> (opens in a new tab)</span></a>
+          <a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a>
+        </nav>
+        <p><button type="button" class="link" data-c="real">What's real here?</button></p>
+      </section>
+      <section class="box">
+        <h2>The building</h2>
+        <div id="map"></div>
+        <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)</p>
+      </section>
+      <section class="box"><h2>Trophy case</h2><div id="case"></div></section>
+      <section class="box"><h2>Yarn <span class="dim">(fictional)</span></h2><div id="yarn"></div></section>
+      <section class="box">
+        <div class="row"><h2>Sound</h2><button id="snd" type="button" aria-pressed="false">off</button></div>
+        <p class="legend">Early access. Your adventure saves only in this browser.</p>
+      </section>
+    </aside>
+  </div>
+  <script type="module" src="/clubhouse/app.js?v=20261214a"></script>
+</body>
+</html>
