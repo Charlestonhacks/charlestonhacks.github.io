@@ -2,7 +2,7 @@
 
 **Status:** proposal, 14 December 2026. No code, database, policy or setting changes are authorized by this document.
 
-> **Phase 0 update (14 December 2026):** the Architecture section below has been **superseded**. Supabase Presence cannot carry trustworthy names, because the Realtime server never checks presence payloads or keys. The revised server-authored design, its draft migration and its tests are in [`phase0/README.md`](phase0/README.md). Decisions applied: real names for consenting active members; a 5-minute idle timeout; opt-in and off by default; members may explore invisibly; virtual rooms only; free plan only.
+> **Phase 0 update (14 December 2026):** the Architecture section below has been **superseded**. Client presence is rejected because the Realtime server never checks presence payloads or keys. The recommended design is a server-controlled, expiring presence registry with polling; see [`phase0/README.md`](phase0/README.md), which also compares it with database-generated Realtime announcements. Decisions applied: real names for consenting active members; a 5-minute idle timeout; opt-in and off by default; members may explore invisibly; virtual rooms only; free plan only.
 
 **Goal:** let signed-in members who choose to be visible see each other inside the Clubhouse, so walking into the Lounge can mean bumping into someone real.
 

@@ -1,119 +1,101 @@
-# Clubhouse presence · Phase 0 findings (14 December 2026)
+# Clubhouse presence · Phase 0 findings and architecture choice
 
-**Headline:** secure named presence is **not** achievable with the architecture first proposed in this PR (Supabase Presence plus a join policy). The cause is that the Realtime server never checks presence payloads or keys. A **server-authored** design on the same infrastructure does achieve it, and it passes every check that can be run without a live Realtime server. A few behaviors still need a live local Realtime stack before Phase 1.
+**Status:** draft for review, 14 December 2026. Nothing was changed in production. Production was inspected only with read-only catalog and log queries: definitions, grants, policies, publications and log counts, no member data. The earlier Realtime source analysis is in [realtime-findings.md](realtime-findings.md).
 
-Nothing was changed in production. Production was only inspected with read-only catalog queries (function definitions, policies, grants, extensions, publications; no data rows). No project settings were touched.
+**Recommendation: a minimal server-controlled presence registry, with polling.** It is one unlogged table in the `private` schema and three functions, with no Realtime. It meets every requirement, it is simpler than the database-generated Realtime design, and it is the only option that removes a disabled member within seconds and keeps no history.
 
-## How this was validated
+## Requirements and how each design meets them
 
-| Layer | What | Where |
+| Requirement | **Registry + polling (recommended)** | Database-generated Realtime announcements |
 | --- | --- | --- |
-| Realtime server source | Authorization, private topics, replay, token refresh, database broadcast delivery | `supabase/realtime` at `f331635` (14 Dec 2026) |
-| Production catalog (read-only) | Helper functions, `realtime.messages` policies and grants, `realtime.authorize/send/topic` definitions, publications, extensions | Project `mqbsjlgnsirqsmfnreqd` |
-| Local database tests | Draft migration against the **verbatim production** `realtime.authorize`, `realtime.send` and `realtime.topic`, on a throwaway PostgreSQL 16 cluster, with the same approach as innovation-engine `run-db-tests.sh` | `run-phase0.sh`: 36 checks, all passing |
+| Verified names | Read live from `public.community` on every list. Never stored, never sent by a browser. | Written by the database into each announcement. |
+| Opt-in, off by default | No row means invisible. | No announcement means invisible. |
+| 5-minute idle timeout | The client calls `leave` after 5 minutes idle. A crashed tab drops out within its **90-second** lease. | The client sends `leave`. A crashed tab stays listed until its **5-minute** expiry. |
+| Virtual room only | A CHECK constraint allows only seven room ids. | Function allowlist. |
+| **No historical tracking** | **Current state only.** Rows are deleted on leave and purged once expired. The table is UNLOGGED, so it never reaches the WAL, replication or point-in-time recovery. | **Up to 72 hours of name, room and time** stays in `realtime.messages`. It can't be deleted or shortened here: `postgres` lacks DELETE, there is no pg_cron, and Realtime's janitor drops partitions only after 72 hours. |
+| Invisible members can't see others | Checked on **every** list call. | Checked at join and token refresh only. |
+| **Prompt removal when disabled** | **On the next poll (under 10 seconds), both ways:** they vanish for others and lose sight of others. | Stops appearing immediately, but **keeps receiving until the next token refresh (up to about one hour)**. Their last announcement stays visible to others for up to 5 minutes. |
+| No impersonation | No client grants on the table, identity only from `auth.uid()`, session ids bound to their owner. | Browsers can't send on the private topic, and identity only from `auth.uid()`. |
+| No private Nearify data | Touches only `community` and its own table. | Same. |
+| No paid infrastructure | Data API calls (not metered on the free plan), unlogged writes, **zero Realtime messages**. | Realtime messages, billed with fan-out (see below). |
+| No disruption | Snapshot test: existing policies, grants, functions and Realtime authorization are byte-for-byte unchanged. | Adds a policy to the shared system table `realtime.messages`, which future Realtime upgrades also manage. |
 
-A full local Supabase stack (Docker) could not run in the build environment: it has no Docker daemon, and image registries are blocked. Runtime-only checks are listed at the end, to be run with `supabase start` on a Mac.
+## Latency
 
-## Findings
-
-**1. Client presence cannot carry trustworthy identity.**
-- `Authorization` evaluates RLS using only role, topic, JWT claims and extension.
-- Write checks are probe inserts done once, then cached for the channel. Presence `track` payloads never reach a policy (`realtime_channel/presence_handler.ex`, `tenants/authorization.ex`).
-- The presence key is also client-chosen (`payloads/join.ex`).
-
-Any active member could therefore appear as any other member. Names from Presence must be treated as untrusted. That rules out the first proposal.
-
-**2. Private topics are isolated without any project-wide setting.**
-- Private and public channels live in separate namespaces: `<project>-private:<topic>` versus `<project>:<topic>` (`Tenants.tenant_topic/3`).
-- "Allow public access" (`private_only`) only refuses non-private joins.
-- It can stay as it is, so the BBS's and Innovation Engine's public channels are unaffected.
-
-**3. The membership helper is deployed and suitable.**
-- `private.current_active_community_id()` and `…_name()` exist in production.
-- Both are `SECURITY DEFINER`, owned by `postgres`, executable by `authenticated` only.
-- They apply the same active-profile rule as BBS posting. The presence gate is therefore **stricter** than today's BBS read policy (authenticated, unconditional), which remains an open BBS issue tracked in innovation-engine #542.
-- Presence reads no BBS table and needs no BBS change.
-
-**4. Browsers can be prevented from sending.**
-- `anon` and `authenticated` hold INSERT on `realtime.messages` and EXECUTE on `realtime.send`.
-- RLS is enabled, and neither role bypasses it. `realtime.messages` currently has **no policies**.
-- With only a SELECT policy for the topic, every browser path is refused: WebSocket broadcast, the REST broadcast endpoint, `realtime.send` and direct inserts. Verified locally.
-
-**5. The database can author broadcasts.**
-- `realtime.messages` is in `supabase_realtime_messages_publication`.
-- Realtime broadcasts every inserted row that isn't `skip_broadcast` (`replication_connection.ex`).
-- A `SECURITY DEFINER` function owned by `postgres` (BYPASSRLS) can insert directly and set `expires_at`.
-
-**6. Retention: announcements are stored for up to 72 hours.**
-- Realtime's janitor drops partitions older than 72 hours.
-- `postgres` cannot delete from `realtime.messages`, and pg_cron is not installed.
-- With `expires_at` set to 5 minutes, announcements stop being replayable or counted after 5 minutes.
-- The rows themselves (member id, name, virtual room, time) remain visible to database administrators for up to 72 hours. Members cannot read them outside a Realtime join: a direct table read returns nothing.
-- **This changes the plan's "nothing is kept" promise.** The opt-in text must say so.
-
-**7. Revocation has two speeds.**
-- Announcing is checked on every call, so a disabled or signed-out account stops appearing immediately.
-- Receiving is re-checked on join and on each access-token refresh, when Realtime shuts the channel if read access is revoked (`apply_access_token`, `check_read_permissions_revoked`). Until then, a disabled account can keep receiving for up to one access-token lifetime (default one hour).
-- The channel also closes when the token expires (`confirm_token`).
-
-**8. Free-plan budget.** Quotas: 200 concurrent connections, 100 messages per second, 2 million messages a month ([limits](https://supabase.com/docs/guides/realtime/limits), [pricing](https://supabase.com/docs/guides/realtime/pricing)). Each announcement is delivered to every visible member.
-
-With a 2-minute heartbeat and about 15 room changes an hour, each visible member sends about 45 announcements an hour:
-
-| Visible members together | Messages per hour | Peak per second |
+| Event | Registry + polling (list every 10 s, heartbeat every 30 s) | Realtime announcements |
 | --- | --- | --- |
-| 10 | about 4,500 | under 2 |
-| 25 | about 28,000 | under 10 |
-| 50 | about 112,000 | about 30 |
+| Someone arrives or changes room | ≤ 10 s (average 5 s) | Under 1 s |
+| Someone leaves normally | ≤ 10 s | Under 1 s |
+| Tab crashes or network drops | ≤ 100 s (90 s lease + 10 s poll) | ≤ 5 min |
+| Member disabled | ≤ 10 s, both directions | Stops appearing at once (stale entry ≤ 5 min); keeps receiving ≤ about 1 h |
 
-Twelve 25-person Hack Night hours a month come to about 340,000 messages.
+Ten-second freshness suits a clubhouse where people wander between rooms. If faster arrivals are wanted later, a contentless "something changed" ping could prompt an immediate poll, without moving names or authorization into Realtime.
 
-Safeguards in the draft:
-- A per-tab limit of 1 per 3 seconds.
-- A per-member limit of 40 per 10 minutes.
-- A Clubhouse-wide ceiling of 300 announcements a minute.
+## Resource use, with fan-out and current usage
 
-The cost per announcement is about 1 ms, measured with 50,000 unrelated rows in the table. Above about 50 simultaneous visible members the per-second limit becomes the constraint: recheck usage then.
+**My earlier quota claim was wrong.** The Phase 0 draft capped *announcements* at 300 per minute and called that quota protection. Supabase bills a broadcast as one message plus one per receiving client ([Realtime messages usage](https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages)). The real cost is therefore *announcements × (visible members + 1)*, which that cap did not bound.
 
-## Revised architecture (replaces "Presence + policies")
+**Current project usage (logs, last 24 hours):**
+- About 11,600 Data API requests.
+- 14 Realtime WebSocket connections.
+- Repeated `ErrorStartingPostgresCDC` errors from existing database-change subscriptions. These predate the Clubhouse and deserve their own look.
 
+The exact monthly Realtime message count is only on the dashboard's usage page.
+
+| Visible members together | Registry: Data API calls/hour | Registry: Realtime | Announcements: billed Realtime messages/hour (45 per member/hour × (V+1)) |
+| --- | --- | --- | --- |
+| 10 | 4,800 | 0 | 4,950 |
+| 25 | 12,000 | 0 | 29,250 |
+| 50 | 24,000 | 0 | 114,750 |
+| Worst case under the draft's per-member cap (50 members, 240 announcements/h each) | — | 0 | about 612,000/hour, so the 2 million monthly quota would last roughly three hours |
+
+The registry's polling cost:
+- **Database time:** about 0.3 ms per heartbeat and 1 ms per full list of 200 people.
+- **Bandwidth:** unchanged polls return a tag-only reply, so steady state is a few hundred bytes per poll.
+- **Load:** invisible explorers make no presence requests at all.
+
+## Complexity
+
+- **Registry:** one table and three functions. The client needs three RPC calls on timers and no Realtime code. It is fully testable in plain PostgreSQL, and it relies on no Realtime internals (private topics, replay, the messages publication, token-refresh behavior).
+- **Announcements:** two functions plus a policy on a Realtime-managed table. The client needs a private channel, replay configuration, deduplication and token-refresh handling. It can only be fully verified against a live Realtime server.
+
+## One residual, and how to close it
+
+If the last visible visitor's tab crashes and nobody else visits, their single expired row stays until the next heartbeat by anyone. That row holds no name, only the member's id, a room and a time. It is unreadable to members, excluded from logs and backups because the table is unlogged, and never listed. To remove even that, enable the free **pg_cron** extension (available in the project, not installed) with a one-line job that purges expired rows every minute. That would be a second small reviewed migration, and it's your call.
+
+## What was validated
+
+| Evidence | Result |
+| --- | --- |
+| `run-phase0.sh` (registry), local PostgreSQL with the verbatim production Realtime functions | **37 checks pass.** Covers: opt-in, visitor, profileless and disabled denial; invisible members seeing nothing; verified and live names; virtual rooms only; no stored names or history columns; table unreachable and unwritable by members; session hijack refused; multiple tabs; tab and Clubhouse caps; revocation both directions; sign-out; lease expiry and purge; unlogged table; tag-only unchanged polls; 200-tab performance; existing objects byte-for-byte unchanged; clean rollback. |
+| `SUITE=broadcast run-phase0.sh` (alternative) | Passes its own suite. Retention and revocation limits as described above. |
+| Realtime server source (`supabase/realtime` at `f331635`) | Presence payloads and keys are never authorized (the original design is rejected). Private topics are isolated. Replay. Token-refresh re-authorization. Database broadcast delivery. |
+
+## The seven integration checks, automated
+
+`integration/registry-integration.mjs` runs all seven against a **local** Supabase stack, using real sign-ins (GoTrue), real HTTP through PostgREST, and real timings. It refuses to run against anything that isn't localhost. It covers:
+
+1. Authorization over HTTP: visitor, profileless, disabled, invisible, and the Data API unable to reach the table.
+2. No impersonation: session hijack, extra identity parameters, a token forged to claim another member's identity.
+3. Multiple tabs.
+4. Revocation, timed in both directions.
+5. Sign-out: from the Clubhouse, and from another tab.
+6. A dropped connection, reconnecting, lease expiry, and the unlogged table.
+7. Resource use: 25 visible tabs at production cadence for 2 minutes, reporting call rate, payload, p95 latency and database time. It also confirms zero Realtime messages and an unchanged catalog.
+
+The full run takes about 4 minutes; with `FULL_WAIT=1`, the real 90-second leases add about 3 more.
+
+```bash
+# Once: install Docker Desktop and the Supabase CLI (brew install supabase/tap/supabase)
+mkdir -p /tmp/clubhouse-local && cd /tmp/clubhouse-local && supabase init && supabase start
+cd <repo>/docs/clubhouse/phase0/integration && npm install && npm test
+supabase stop    # from /tmp/clubhouse-local when finished
 ```
-browser (opted in)                       database (existing project)                 Realtime
-  rpc clubhouse_presence_announce ──►  SECURITY DEFINER, owner postgres:
-    (tab session, room, here|leave)      • caller must be an active member
-                                          • room ∈ 7 virtual rooms, rate limits
-                                          • INSERT broadcast with server-derived
-                                            {cid, name, room, state, session},
-                                            private, expires_at = now + 5 min ──►  private topic
-  join private channel ◄────────────────────────────────────────────────────────  clubhouse:presence
-    replay since now − 5 min              SELECT policy: only active members whose     (read-only for
-    (late joiners see who's here)         own latest announcement is "here"              browsers)
-```
 
-- **Opt-in, off by default:** nothing is announced until a member switches visibility on.
-- **Explore invisibly:** an invisible member can roam the Clubhouse but is **not authorized to receive** anyone's presence. Reciprocity is enforced on the server at join and at every token refresh.
-- **Names:** come only from the member's own active profile, written by the database.
-- **Virtual rooms only:** the server accepts seven fixed room ids and nothing else. There are no coordinates, devices or locations.
-- **Idle timeout:** after 5 minutes without activity the client sends `leave` and stops its heartbeat. A crashed or closed tab ages out when its 5-minute expiry passes.
-- **Real people versus characters:** real visitors are shown with ● and their profile name; characters keep ◇.
+The client's 5-minute idle timer is checked in Phase 1, with fake timers in the client tests. The server side of idling (leave, lease expiry) is covered here.
 
-The draft is `20261215_clubhouse_presence.sql`, with `…_rollback.sql` and `clubhouse-presence-db.sql`. On approval these move into innovation-engine (`supabase/sql/migrations`, `supabase/sql/rollback`, `scripts/tests`), so they run in its CI, and a database owner applies them. The change adds **no tables**, two functions and one policy.
+## Decisions for the owner
 
-## Checks still needed on a live local Realtime stack
-
-These are the steps left before Phase 1 code. Use `supabase start` with Docker on a Mac, set the JWT expiry to 60 seconds, and use two browsers plus a third signed in as a different member.
-
-1. A private join with presence disabled and broadcast replay from 5 minutes ago receives current visitors. A non-private join on the same name receives nothing.
-2. `channel.send()` from a member's browser is rejected.
-3. With two tabs, closing one leaves the member visible. Dropping the network and reconnecting rebuilds state from replay.
-4. After disabling a member, their channel closes at the next token refresh (about 60 seconds locally).
-5. Signing out inside the Clubhouse sends `leave` immediately. Signing out in another tab ages out within 5 minutes.
-6. The Realtime inspector's message count for 10 simulated visible members over 10 minutes matches the estimate.
-7. With 10 visible members, the BBS and Innovation Engine realtime features behave as before.
-
-## Decisions needed before Phase 1
-
-1. **Accept the revised server-authored design** in place of Supabase Presence.
-2. **Accept 72-hour administrator-visible retention** of announcements, stated in the opt-in text. The alternative is anonymous per-room counts via plain Presence: nothing stored, but no names.
-3. **Accept up to one access-token lifetime** for a disabled member to stop *receiving*. Announcing stops immediately.
-4. **Who runs the live-stack checks** above: you on your Mac, or a contributor with Docker.
+1. **Approve the registry design** (recommended).
+2. **pg_cron purge:** yes or no.
+3. **Run the integration script** once on a Mac with Docker. That is the only step left before the migration goes into innovation-engine's reviewed migration path for a database owner to apply.
