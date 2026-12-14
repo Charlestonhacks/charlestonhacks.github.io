@@ -25,13 +25,13 @@
   <main id="welcome">
     <div class="harbor">
       <div class="wrap intro">
-        <p class="label"><span aria-hidden="true">✦</span> Public lobby</p>
+        <p class="label"><span aria-hidden="true">✦</span> CharlestonHacks</p>
         <h1>Welcome to the <span>Clubhouse</span></h1>
         <p class="lead">A gathering place for Charleston’s builders, makers and curious neighbors. Explore without signing in.</p>
         <div class="actions">
-          <a class="primary" href="/#events-section">
+          <a class="primary" href="#doors">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18M7 15h2m3 0h2"/></svg>
-            Find an event
+            Explore the spaces
           </a>
           <a href="/harborhack-2026/">See what teams built <span aria-hidden="true">→</span></a>
         </div>
@@ -39,37 +39,51 @@
     </div>
 
     <section class="wrap rooms" aria-labelledby="doors">
-      <h2 id="doors">Around the clubhouse</h2>
+      <h2 id="doors">Choose a space</h2>
       <div class="grid">
-        <article>
+        <article id="lobby">
+          <div class="meta">
+            <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m22 10-4 8-8 4 4-8z"/></svg>
+            <span>Public</span>
+          </div>
+          <h3>The Lobby</h3>
+          <p>Explore the community and meet people at a local event. Browse upcoming gatherings without signing in.</p>
+          <a href="/#events-section">Find an event <span aria-hidden="true">→</span></a>
+        </article>
+        <article id="lounge">
           <div class="meta">
             <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M6 5h15a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H11l-6 5v-5a3 3 0 0 1-2-3V8a3 3 0 0 1 3-3ZM11 24h9l6 4v-4a3 3 0 0 0 3-3v-8"/><path d="M8 12h1m4 0h1m4 0h1"/></svg>
             <span>Members only</span>
           </div>
-          <h3>Community BBS</h3>
-          <p>Ask a question or share an idea. Reading discussions and posting require sign-in and an active community profile.</p>
+          <h3>The Lounge</h3>
+          <p>Join the conversation on the member BBS. Reading discussions and posting require sign-in and an active community profile.</p>
           <a href="/bbs.html">Open member chat <span aria-hidden="true">→</span></a>
         </article>
-        <article>
+        <article id="workshop">
           <div class="meta">
             <svg aria-hidden="true" viewBox="0 0 32 32"><path d="m16 2 12 7v14l-12 7-12-7V9zM4 9l12 7 12-7M16 16v14M10 6l12 7v6"/></svg>
             <span>Sign in or join</span>
           </div>
-          <h3>Innovation Engine</h3>
-          <p>Find collaborators or start a project. Sign in, then choose <strong>Projects</strong> to see what other members are building.</p>
+          <h3>The Workshop</h3>
+          <p>Build with others in Innovation Engine. Sign in and choose <strong>Projects</strong> to find collaborators or start a project.</p>
           <a href="https://deckerd451.github.io/innovation-engine/" rel="noreferrer">Visit Innovation Engine <span aria-hidden="true">→</span></a>
         </article>
-        <article>
+        <article id="sandbox">
           <div class="meta">
             <svg aria-hidden="true" viewBox="0 0 32 32"><rect x="2" y="5" width="28" height="22" rx="3"/><path d="m8 12 5 4-5 4m9 0h6"/></svg>
             <span>No sign-in needed</span>
           </div>
-          <h3>Play Zork</h3>
-          <p>Try a classic text adventure. Open the BBS and type <code>zork</code> to play. Type <code>/exit</code> to leave the game.</p>
+          <h3>The Sandbox</h3>
+          <p>Play Zork, a classic text adventure. Open the BBS and type <code>zork</code> to play. Type <code>/exit</code> to leave the game.</p>
           <a href="/bbs.html">Open BBS for Zork <span aria-hidden="true">→</span></a>
         </article>
       </div>
     </section>
+
+    <aside class="wrap outlook" aria-label="Future plans">
+      <h2>Looking ahead</h2>
+      <p>Today the Sandbox offers Zork. In the future, we’d like to give members a place to create and share experiments. Any future introductions through Nearify will be opt-in. Visiting the Clubhouse doesn’t share your presence or contacts.</p>
+    </aside>
 
     <section class="wrap rules" id="rules" aria-labelledby="guidelines">
       <h2 id="guidelines">House rules</h2>

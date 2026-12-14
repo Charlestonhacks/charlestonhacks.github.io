@@ -36,13 +36,13 @@ nav a, .actions a, article a, summary, footer a { min-height: 44px; }
 h1 { font-size: clamp(2rem, 3.8vw, 3.35rem); letter-spacing: -.045em; line-height: 1.09; margin: .9rem 0 1.25rem; }
 h1 span { display: block; color: var(--cyan); font-size: 1.55em; letter-spacing: -.06em; }
 .lead { max-width: min(465px, 44%); color: #d1d7e8; font-size: 1.14rem; }
-.actions { margin-top: 1.7rem; gap: 1.6rem; flex-wrap: wrap; font-size: .95rem; }
+.actions { max-width: 48%; margin-top: 1.7rem; gap: 1.6rem; flex-wrap: wrap; font-size: .95rem; }
 .actions a, article a { gap: .6rem; }
 .primary { color: #071122; background: var(--cyan); padding: .8rem 1.2rem; border-radius: 9px; }
 .actions span, article a span { font-size: 1.25rem; }
 .rooms { padding-block: 2.6rem 3rem; }
 h2 { font-size: 1.7rem; letter-spacing: -.035em; line-height: 1.3; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin-top: 1.4rem; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.4rem; }
 article {
   --accent: var(--cyan);
   display: flex;
@@ -52,18 +52,21 @@ article {
   border: 1px solid var(--border);
   padding: 1.6rem 1.6rem 1rem;
 }
-article:nth-child(2) { --accent: #c2a4ff; }
-article:last-child { --accent: #ffbc88; }
+#lobby { --accent: #86eed0; }
+#workshop { --accent: #c2a4ff; }
+#sandbox { --accent: #ffbc88; }
 .meta { justify-content: space-between; color: var(--accent); }
 .meta span { font-size: .72rem; letter-spacing: .075em; }
 .meta svg { width: 34px; height: 34px; }
 h3 { font-size: 1.38rem; letter-spacing: -.03em; margin: 1.1rem 0 .45rem; }
-article p, .rules p { color: var(--muted); }
+article p, .outlook { padding-bottom: 2rem; }
+.outlook p, .rules p { color: var(--muted); }
 article p { flex: 1; margin-bottom: 1rem; }
 article a { color: var(--accent); width: fit-content; }
 code { color: #ffd3ac; font-size: 1em; }
 .rules { border-block: 1px solid var(--border); padding-block: 2rem; }
-.rules p { margin-top: .8rem; max-width: 76ch; }
+.outlook { padding-bottom: 2rem; }
+.outlook p, .rules p { margin-top: .8rem; max-width: 76ch; }
 summary { padding-block: .65rem; color: var(--cyan); margin-top: .6rem; }
 footer { justify-content: space-between; padding-block: 1.5rem; color: var(--muted); font-size: .9rem; }
 footer a { display: inline-flex; align-items: center; }
@@ -86,7 +89,7 @@ footer a { display: inline-flex; align-items: center; }
   .intro { padding-bottom: 42vw; }
   .lead { max-width: 32rem; }
   h1 { font-size: clamp(1.7rem, 8vw, 3.1rem); }
-  .actions { margin-top: 1.1rem; gap: .4rem 1rem; }
+  .actions { max-width: none; margin-top: 1.1rem; gap: .4rem 1rem; }
   .rooms { padding-block: 2rem; }
 }
 @media (max-width: 560px) {
