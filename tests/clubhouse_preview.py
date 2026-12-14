@@ -365,7 +365,7 @@ def main():
         check(not errors, f'no console errors without presence: {errors[:2]}')
         ctx.close()
 
-        # Sign-in from inside the Clubhouse: provider round trip through the site's approved return address
+        # Sign-in from inside the Clubhouse: provider round trip straight back to /clubhouse/
         signin_fake = {'session': None, 'tables': {'published_community_needs': [NEED]},
                        'users': {'code-google': {'id': 'u-ada'}, 'code-github': {'id': 'u-ben'}},
                        'profiles': {'u-ada': {'name': 'Ada Test', 'is_disabled': False}, 'u-ben': {'name': 'Ben Test', 'is_disabled': False}},
@@ -376,7 +376,8 @@ def main():
             def provider(r, outcome={'mode': 'ok'}):
                 q = dict(x.split('=', 1) for x in r.request.url.split('?', 1)[1].split('&'))
                 code = 'code-' + q['provider']
-                back = BASE + '/bbs.html' + ('?error=access_denied&error_description=The+user+denied' if outcome['mode'] == 'cancel' else '?code=' + code)
+                from urllib.parse import unquote
+                back = unquote(q['redirect_to']) + ('?error=access_denied&error_description=The+user+denied' if outcome['mode'] == 'cancel' else '?code=' + code)
                 return r.fulfill(status=302, headers={'Location': back})
             outcome = {'mode': 'ok'}
             ctx.route('https://provider.test/**', lambda r: provider(r, outcome))
@@ -393,8 +394,8 @@ def main():
                 page.click('[data-auth="google"]')
             page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
             oauth = page.evaluate("JSON.parse(localStorage.getItem('__fake_oauth'))")
-            check(oauth['provider'] == 'google' and oauth['options']['redirectTo'] == BASE + '/bbs.html' and oauth['options']['queryParams'] == {'prompt': 'select_account'},
-                  f'sign-in uses the existing provider and return address ({label}): {oauth}')
+            check(oauth['provider'] == 'google' and oauth['options']['redirectTo'] == BASE + '/clubhouse/' and oauth['options']['queryParams'] == {'prompt': 'select_account'},
+                  f'sign-in uses the existing provider and returns to the Clubhouse itself ({label}): {oauth}')
             check(page.url == BASE + '/clubhouse/', f'back in the Clubhouse with the code removed from the address ({label}): {page.url}')
             check(page.text_content('#who') == 'Signed in as Ada Test' and 'Signed in' in page.text_content('#authNote'), f'signed in as the existing member ({label})')
             check('Lobby' in page.inner_text('#stRoom') and (mobile or page.inner_text('#stScore') == moves_before), f'room and progress preserved across sign-in ({label})')
@@ -422,13 +423,11 @@ def main():
                 # The game's own SIGN IN command offers the same buttons
                 type_cmds(page, ['sign in'])
                 check(page.locator('#out button.k[data-c="sign in google"]').count() >= 1 and page.locator('#out button.k[data-c="sign in github"]').count() >= 1, 'SIGN IN in the game offers Google and GitHub')
-            check(not [e for e in errors if 'ERR_FAILED' not in e], f'no console errors around sign-in ({label}): {errors[:2]}')
-            # bbs.html's own head (fonts, analytics) starts loading before its first script forwards back; nothing else.
-            bbs_head = ('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/', 'https://www.googletagmanager.com/gtag/js')
-            check(not [u for u in outside if not u.startswith(bbs_head)], f'no unexpected outside requests ({label}): {outside[:2]}')
+            check(not errors, f'no console errors around sign-in ({label}): {errors[:2]}')
+            check(not outside, f'no outside requests besides the sign-in provider ({label}): {outside[:2]}')
             ctx.close()
 
-        # A plain BBS sign-in (no Clubhouse note) is not redirected
+        # BBS sign-ins still land on the BBS
         ctx = b.new_context()
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) and '/assets/js/bbs' not in r.request.url else r.abort())
         page = ctx.new_page(); page.goto(BASE + '/bbs.html?code=from-bbs'); page.wait_for_timeout(500)

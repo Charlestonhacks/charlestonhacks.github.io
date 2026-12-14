@@ -3,8 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import vm from 'node:vm';
-import { createAccount, forwardTarget, RETURN_KEY, CALLBACK_PATH } from '../clubhouse/account.js';
+import { createAccount, CALLBACK_PATH } from '../clubhouse/account.js';
 import { createGame } from '../clubhouse/engine.js';
 
 function fakeWin(href = 'https://charlestonhacks.com/clubhouse/') {
@@ -30,43 +29,40 @@ function fakeClient({ startError = null, exchangeError = null, signOutError = nu
   };
 }
 
-test('sign-in uses the existing providers and the approved return address, and leaves a note', async () => {
+test('sign-in uses the existing providers and returns to the Clubhouse itself', async () => {
   const { w, ls } = fakeWin();
   const c = fakeClient();
-  const a = createAccount({ win: w, loadClient: async () => c, now: () => 1000 });
+  const a = createAccount({ win: w, loadClient: async () => c });
   assert.deepEqual(await a.signIn('google'), { ok: true });
   const [, args] = c.calls[0];
   assert.equal(args.provider, 'google');
-  assert.equal(args.options.redirectTo, 'https://charlestonhacks.com/bbs.html');
+  assert.equal(args.options.redirectTo, 'https://charlestonhacks.com/clubhouse/');
   assert.equal(args.options.skipBrowserRedirect, true);
   assert.deepEqual(args.options.queryParams, { prompt: 'select_account' }, 'Google lets people choose the account');
   assert.match(w.location.assigned, /^https:\/\/mqbsjlgnsirqsmfnreqd\.supabase\.co\/auth\/v1\/authorize/);
-  assert.equal(ls.get(RETURN_KEY), '1000');
+  assert.equal(ls.size, 0, 'nothing of its own is stored; Supabase keeps the PKCE verifier');
   await a.signIn('github');
   assert.equal(c.calls[1][1].options.queryParams, undefined);
-  assert.equal(CALLBACK_PATH, '/bbs.html');
+  assert.equal(CALLBACK_PATH, '/clubhouse/');
 });
 
-test('unknown providers are refused; a failed start clears the note', async () => {
-  const { w, ls } = fakeWin();
+test('unknown providers are refused; a failed start stays on the page', async () => {
+  const { w } = fakeWin();
   const c = fakeClient({ startError: new Error('down') });
   const a = createAccount({ win: w, loadClient: async () => c });
   assert.deepEqual(await a.signIn('facebook'), { ok: false, reason: 'provider' });
   assert.equal(c.calls.length, 0);
   assert.deepEqual(await a.signIn('github'), { ok: false, reason: 'start' });
-  assert.equal(ls.has(RETURN_KEY), false);
   assert.equal(w.location.assigned, null);
 });
 
-test('the Clubhouse finishes a forwarded sign-in and cleans the address bar', async () => {
-  const { w, ls } = fakeWin('https://charlestonhacks.com/clubhouse/?code=abc123');
-  ls.set(RETURN_KEY, '5');
+test('the Clubhouse finishes a returning sign-in and cleans the address bar', async () => {
+  const { w } = fakeWin('https://charlestonhacks.com/clubhouse/?code=abc123');
   const c = fakeClient();
   const a = createAccount({ win: w, loadClient: async () => c });
   assert.equal(await a.completeFromUrl(), 'signed-in');
   assert.deepEqual(c.calls, [['exchange', 'abc123']]);
   assert.equal(w.history.replaced, '/clubhouse/');
-  assert.equal(ls.has(RETURN_KEY), false);
 });
 
 test('failed, cancelled and ordinary loads', async () => {
@@ -77,11 +73,14 @@ test('failed, cancelled and ordinary loads', async () => {
   assert.equal(await createAccount({ win: w, loadClient: async () => c }).completeFromUrl(), 'cancelled');
   assert.equal(c.calls.length, 0);
   assert.equal(w.history.replaced, '/clubhouse/');
-  const plain = fakeWin();
-  plain.ls.set(RETURN_KEY, '5');
-  assert.equal(await createAccount({ win: plain.w, loadClient: async () => fakeClient() }).completeFromUrl(), null);
+  const plain = fakeWin('https://charlestonhacks.com/clubhouse/?utm=x#top');
+  const pc = fakeClient();
+  assert.equal(await createAccount({ win: plain.w, loadClient: async () => pc }).completeFromUrl(), null);
   assert.equal(plain.w.history.replaced, null, 'an ordinary visit leaves the address alone');
-  assert.equal(plain.ls.has(RETURN_KEY), false, 'a stale note is never reused');
+  assert.equal(pc.calls.length, 0);
+  const mixed = fakeWin('https://charlestonhacks.com/clubhouse/?utm=x&code=abc#top');
+  await createAccount({ win: mixed.w, loadClient: async () => fakeClient() }).completeFromUrl();
+  assert.equal(mixed.w.history.replaced, '/clubhouse/?utm=x#top', 'only sign-in parameters are removed');
 });
 
 test('sign-out lets presence leave first, then ends only this browser session', async () => {
@@ -97,36 +96,14 @@ test('sign-out lets presence leave first, then ends only this browser session', 
   assert.equal(await createAccount({ win: w, loadClient: async () => fakeClient({ signOutError: new Error('x') }) }).signOut(), 'failed');
 });
 
-test('forwarding rule: only a fresh Clubhouse sign-in with a code or error goes back', () => {
-  const now = 1_000_000;
-  assert.equal(forwardTarget('?code=x', String(now - 1000), now), '/clubhouse/?code=x');
-  assert.equal(forwardTarget('?error=access_denied', String(now - 1000), now), '/clubhouse/?error=access_denied');
-  assert.equal(forwardTarget('?code=x', null, now), null, 'BBS and portal sign-ins are untouched');
-  assert.equal(forwardTarget('?code=x', String(now - 11 * 60 * 1000), now), null, 'an abandoned note expires');
-  assert.equal(forwardTarget('?code=x', String(now + 5000), now), null, 'a note from the future is ignored');
-  assert.equal(forwardTarget('', String(now - 1000), now), null, 'a plain BBS visit is untouched');
-  assert.equal(forwardTarget('?message=code=1', String(now - 1000), now), null);
-});
-
-test('bbs.html forwards exactly as the tested rule says, before anything else runs', () => {
-  const html = readFileSync(new URL('../bbs.html', import.meta.url), 'utf8');
-  const first = html.indexOf('<script>');
-  assert.ok(first > 0 && first < html.indexOf('<title>'), 'the forward script is the first script in <head>');
-  const src = html.slice(first + 8, html.indexOf('</script>', first));
-  const run = (search, note, nowMs) => {
-    const ls = new Map(note == null ? [] : [['ch:clubhouse-return', note]]);
-    const ctx = { location: { search, replaced: null, replace(u) { this.replaced = u; } }, localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), removeItem: (k) => ls.delete(k) }, Date: { now: () => nowMs }, Number };
-    vm.runInNewContext(src, ctx);
-    return { to: ctx.location.replaced, kept: ls.has('ch:clubhouse-return') };
-  };
-  const now = 2_000_000;
-  for (const [search, note] of [['?code=x', String(now - 1000)], ['?error=access_denied', String(now - 1000)], ['?code=x', null], ['?code=x', String(now - 11 * 60 * 1000)], ['', String(now - 1000)], ['?code=x', String(now + 5000)]]) {
-    const r = run(search, note, now);
-    assert.equal(r.to, forwardTarget(search, note, now), `${search} ${note}`);
-    if (r.to) assert.equal(r.kept, false, 'the note is used once');
-  }
-  // The rest of bbs.html is unchanged apart from this block.
-  assert.equal((html.match(/ch:clubhouse-return/g) || []).length, 1);
+test('the BBS and member portal sign-in flows are untouched', () => {
+  const bbs = readFileSync(new URL('../bbs.html', import.meta.url), 'utf8');
+  assert.ok(!/clubhouse/i.test(bbs.slice(0, bbs.indexOf('<title>'))), 'no Clubhouse code in the BBS head');
+  assert.ok(!bbs.includes('ch:clubhouse-return'));
+  const bbsJs = readFileSync(new URL('../assets/js/bbs.js', import.meta.url), 'utf8');
+  assert.match(bbsJs, /redirectTo: window\.location\.origin \+ "\/bbs\.html"/);
+  const portal = readFileSync(new URL('../assets/js/portal-auth-bridge.js', import.meta.url), 'utf8');
+  assert.match(portal, /redirectTo: new URL\("\/bbs\.html", window\.location\.origin\)\.toString\(\)/);
 });
 
 function game(identity, io = {}) {

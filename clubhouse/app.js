@@ -289,7 +289,7 @@ setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 3
 game.boot();
 renderSide();
 (async () => {
-  // Finish a sign-in forwarded from the site's sign-in address, then start the live parts.
+  // Finish a sign-in that returned here, then start the live parts.
   const result = await account.completeFromUrl();
   if (result === 'signed-in') { authNote('Signed in. Welcome back.'); note('You\'re signed in. Welcome back to the Clubhouse.'); }
   if (result === 'failed') authNote('Sign-in could not be completed. Please try again.');

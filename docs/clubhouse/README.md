@@ -107,9 +107,8 @@ To restore Chat, revert the one `index.html` navigation line. To remove the Club
 
 ## Signing in from the Clubhouse
 
-Visitors can sign in without leaving the Clubhouse experience: "Sign in" in the status bar, the Google and GitHub buttons in the panel, or the game's SIGN IN command. It uses the site's existing Supabase sign-in and accounts, with nothing new to register.
+Visitors can sign in without leaving the Clubhouse experience: "Sign in" in the status bar, the Google and GitHub buttons in the panel, or the game's SIGN IN command. It uses the site's existing Supabase sign-in (PKCE) and accounts, with nothing new to register.
 
-- **Why the round trip goes through `/bbs.html`.** The project's sign-in settings accept only one return address on charlestonhacks.com: `https://charlestonhacks.com/bbs.html`. This was verified read-only on 14 Dec 2026: other addresses, including `/clubhouse/`, fall back to Innovation Engine's site URL. The Clubhouse therefore uses `/bbs.html` as its return address. A small script at the very top of `bbs.html` forwards a sign-in the Clubhouse started (marked by `ch:clubhouse-return`, valid for 10 minutes and used once) straight back to `/clubhouse/` before the BBS loads.
-- **The round trip.** The Clubhouse exchanges the one-time code (PKCE), removes it from the address bar and carries on. The room and progress are in localStorage and are untouched. Presence stays off until the member turns it on.
+- **Return address.** Sign-in returns to `https://charlestonhacks.com/clubhouse/` itself. That exact URL is on Supabase Auth's redirect allowlist, added with the owner's authorization on 14 Dec 2026, with no wildcard and no other Auth change. The Clubhouse exchanges the one-time code, removes it from the address bar and carries on. The room and progress are in localStorage and are untouched; presence stays off until the member turns it on.
 - **Sign-out** ends this browser's session (`scope: local`, as on the BBS and the portal), after presence leaves.
-- **Optional, later:** adding `https://charlestonhacks.com/clubhouse/` to Supabase Auth's redirect URLs would remove the hop through `/bbs.html`. That is a project-wide Auth setting and isn't part of this change.
+- **Other flows.** The BBS and the member portal keep their own flows unchanged; both return to `/bbs.html`.
