@@ -99,8 +99,16 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.
 
-**Known limits:** sign-in doesn't return to the Clubhouse automatically; presence (once enabled) shows names only within your room and has no chat; Nearify is links only; ideas reach Innovation Engine through the clipboard.
+**Known limits:** presence (once enabled) shows names only within your room and has no chat; Nearify is links only; ideas reach Innovation Engine through the clipboard.
 
 ## Rollback
 
 To restore Chat, revert the one `index.html` navigation line. To remove the Clubhouse entirely, also delete `clubhouse/`, `docs/clubhouse/`, `tests/clubhouse.test.mjs`, `tests/clubhouse_preview.py` and the "Clubhouse tests" CI step. No data or settings are involved.
+
+## Signing in from the Clubhouse
+
+Visitors can sign in without leaving the Clubhouse experience: "Sign in" in the status bar, the Google and GitHub buttons in the panel, or the game's SIGN IN command. It uses the site's existing Supabase sign-in (PKCE) and accounts, with nothing new to register.
+
+- **Return address.** Sign-in returns to `https://charlestonhacks.com/clubhouse/` itself. That exact URL is on Supabase Auth's redirect allowlist, added with the owner's authorization on 14 Dec 2026, with no wildcard and no other Auth change. The Clubhouse exchanges the one-time code, removes it from the address bar and carries on. The room and progress are in localStorage and are untouched; presence stays off until the member turns it on.
+- **Sign-out** ends this browser's session (`scope: local`, as on the BBS and the portal), after presence leaves.
+- **Other flows.** The BBS and the member portal keep their own flows unchanged; both return to `/bbs.html`.
