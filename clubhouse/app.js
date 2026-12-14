@@ -28,7 +28,9 @@ function markup(text) {
     .replace(/\[\[(.+?)\|(.+?)\]\]/g, (m, a, b) => `<button type="button" class="k" data-c="${b}">${a}</button>`)
     .replace(/\{(.+?)\}/g, (m, a) => `<button type="button" class="k" data-c="examine ${a}">${a}</button>`)
     .replace(/\(\((.+?)\|(\w+)\)\)/g, (m, label, id) => DOORS[id]
-      ? `<a class="door" href="${esc(DOORS[id].href)}" target="_blank" rel="noopener noreferrer">${label} ↗<span class="sr"> (opens in a new tab)</span></a>`
+      ? (DOORS[id].href.startsWith('mailto:')
+        ? `<a class="door" href="${esc(DOORS[id].href)}">${label}</a>`
+        : `<a class="door" href="${esc(DOORS[id].href)}" target="_blank" rel="noopener noreferrer">${label} ↗<span class="sr"> (opens in a new tab)</span></a>`)
       : label)
     .replace(new RegExp(CHARACTER_MARK, 'g'), MARK_HTML);
 }
@@ -122,7 +124,7 @@ function renderSide() {
 
 function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
-  const list = game.mode === 'normal' ? ['LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : [];
+  const list = game.mode === 'normal' ? ['LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
   $('#chips').replaceChildren(...list.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c; return b; }));
 }
 

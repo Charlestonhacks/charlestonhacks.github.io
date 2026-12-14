@@ -25,6 +25,7 @@ button { cursor: pointer; }
 #crt::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #0000 60%, #0007 100%); z-index: 3; }
 #status { display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg); padding: 3px 12px 3px 18px; text-shadow: none; white-space: nowrap; }
 #stRoom { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.ea { background: var(--bg); color: var(--real); border: 1px solid #7dff8a88; border-radius: 6px; padding: 0 10px; min-height: 30px; font-size: 18px; text-shadow: 0 0 6px #3f9a; position: relative; z-index: 4; }
 #panelBtn { display: none; background: var(--bg); color: var(--ink); border: 0; border-radius: 6px; padding: 2px 12px; min-height: 34px; position: relative; z-index: 4; }
 #out { flex: 1; overflow-y: auto; padding: 14px 22px 6px; overscroll-behavior: contain; }
 #out p { margin: 0 0 .55em; white-space: pre-wrap; overflow-wrap: anywhere; }

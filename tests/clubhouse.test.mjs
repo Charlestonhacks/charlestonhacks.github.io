@@ -121,12 +121,14 @@ test('the pegboard shows published needs as external content with their own link
 test('doors only point at the fixed destinations', () => {
   const h = harness();
   begin(h);
-  ['bbs', 'zork', 'engine', 'nearify', 'sign in', 'doors', 'real'].forEach((c) => h.run(c));
+  ['bbs', 'engine', 'nearify', 'sign in', 'doors', 'real', 'feedback'].forEach((c) => h.run(c));
   const ids = [...h.text().matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map((m) => m[2]);
   assert.ok(ids.length >= 6);
   ids.forEach((id) => assert.ok(DOORS[id], id));
   assert.equal(DOORS.bbs.href, '/bbs.html');
   assert.equal(DOORS.hub.href, '/hub.html');
+  assert.ok(ids.includes('feedbackEmail') && ids.includes('feedbackIssue'));
+  assert.equal(DOORS.feedbackEmail.href.split('?')[0], 'mailto:hello@charlestonhacks.com');
 });
 
 test('ideas leave the Clubhouse only through an explicit action', () => {
@@ -205,8 +207,58 @@ test('Clubhouse code reads no BBS data, writes nothing and adds no tracking', ()
   assert.doesNotMatch(html, /frame-src [^;]*https/);
 });
 
-test('the homepage, navigation and sitemap do not mention the Clubhouse', () => {
-  for (const f of ['../index.html', '../sitemap.xml', '../robots.txt']) {
-    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /clubhouse/i, f);
+test('the homepage swaps Chat for Clubhouse and changes nothing else', () => {
+  const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const nav = home.slice(home.indexOf('<div class="nav-links" id="primary-nav">'), home.indexOf('</nav>'));
+  const links = [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[2], m[1]]);
+  assert.deepEqual(links.map((l) => l[0]), ['Mission', 'Events', 'Innovation Engine', 'Clubhouse', 'Moments', 'About', 'Board', 'Follow', 'Support']);
+  assert.deepEqual(links[3], ['Clubhouse', '/clubhouse/']);
+  assert.equal(links[2][1], 'https://deckerd451.github.io/innovation-engine/');
+  assert.equal((home.match(/clubhouse/gi) || []).length, 2, 'only the nav link mentions the Clubhouse');
+  assert.doesNotMatch(home, />Chat</);
+  for (const f of ['../sitemap.xml', '../robots.txt']) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /clubhouse/i, f);
+});
+
+test('the Clubhouse does not advertise Zork', () => {
+  const dir = new URL('../clubhouse/', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => /\.(js|html|css)$/.test(x))) {
+    assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /zork/i, f);
   }
+  const h = harness();
+  begin(h);
+  ['zork', 'play zork', 'n', 'x cabinet', 'games', 'help', 'real', 'doors'].forEach((c) => h.run(c));
+  assert.doesNotMatch(h.printed.filter((i) => i.cls !== 'cmd').map((i) => i.text || '').join('\n'), /zork/i);
+});
+
+test('the Sandbox cabinet holds original games that can be solved', () => {
+  const h = harness();
+  begin(h);
+  h.run('n'); h.run('n'); h.take();
+  h.run('games');
+  assert.match(h.text(), /RAINBOW ROW[\s\S]*TIDE LOCK[\s\S]*empty slot/);
+  ['play rainbow row', 'open mailbox', 'take flashlight', 'n', 'take shrimp', 's', 's', 'give shrimp', 'n', 'e', 'turn on flashlight', 'unlock door', 'd'].forEach((c) => h.run(c));
+  assert.match(h.text(), /You solved Rainbow Row/);
+  h.run('quit');
+  assert.equal(h.game.mode, 'normal');
+  ['play tide lock', '1', '2', '3', '4'].forEach((c) => h.run(c));
+  assert.match(h.text(), /Solved in 4 pulls/);
+  h.run('quit');
+  assert.ok(h.game.state.pts.rainbow && h.game.state.pts.tides);
+});
+
+test('early access label and feedback are inside the Clubhouse', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-c="feedback"[^>]*>Early access</);
+  assert.match(html, />Send feedback</);
+  const h = harness();
+  h.game.boot();
+  assert.match(h.text(), /EARLY ACCESS/);
+});
+
+test('the BBS is reached through the lounge', () => {
+  const h = harness();
+  begin(h);
+  h.run('bbs');
+  assert.equal(h.game.state.room, 'lounge');
+  assert.match(h.text(), /\(\(CharlestonHacks BBS\|bbs\)\)/);
 });

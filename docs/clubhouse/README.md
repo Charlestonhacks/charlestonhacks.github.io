@@ -1,6 +1,6 @@
 # The Clubhouse · early access
 
-An unlisted text adventure at `/clubhouse/`. It's a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
+An early-access text adventure at `/clubhouse/`, linked from the homepage navigation in place of Chat. It's a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
 
 It is built from Claude's prototype. Fictional characters, treasures, puzzles, the jukebox, the mural and the reformed grue all stay. The prototype's simulated community features (fake chat, fake BBS posts, fake recommendations and fake relationship scores) have been removed. Real community data comes only from existing production sources, and it is read-only.
 
@@ -20,8 +20,8 @@ Your adventure saves to `localStorage` under `ch:clubhouse:v1` in your browser. 
 | **Real** | Upcoming events on the lobby bulletin board, HOST's "next event" and the panel | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
 | **Real** | Your sign-in state and your active profile's display name, shown only to you | Existing Supabase session through `assets/js/supabaseClient.js`; `community.name, is_disabled` for your own `user_id`, the same check the BBS uses for posting |
 | **Real** | Community needs on the workshop pegboard | Innovation Engine's public `published_community_needs` view, the same feed as its sign-in preview |
-| **Real** | Doors to the BBS and Zork, Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
-| **Fictional** | Every character marked ◇, Pixel, Kettle, the duck, Gary the grue, the yarn wall, the benches, drinks, treasures and puzzles | Game content in `clubhouse/engine.js` |
+| **Real** | The BBS, reached through the Lounge terminal; doors to Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
+| **Fictional** | The Sandbox game cabinet's original games (Rainbow Row, Tide Lock). Every character marked ◇, Pixel, Kettle, the duck, Gary the grue, the yarn wall, the benches, drinks, treasures and puzzles | Game content in `clubhouse/engine.js` |
 | **Browser-local** | Score, guestbook lines, question-card answers, mural paint and idea cards | `localStorage`. Never sent anywhere |
 | **Not here yet** | Seeing or talking to other visitors, BBS messages inside the Clubhouse, Nearify introductions, creating a project without leaving | See dependencies below |
 
@@ -39,17 +39,20 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 
 - **Events** reuse `loadEventFeed` and `selectHomepageEvents`. Featured, ongoing, RSVP and Nearify check-in labels follow the homepage rules. If the feed is unavailable, the board says so and lists nothing.
 - **Identity** reuses the site's session. The Clubhouse never starts OAuth. `SIGN IN` points to the member portal, so there is no new registration path.
-- **BBS and Zork** are reached by link only. The Clubhouse never reads `bbs_messages`, `bbs_online` or any conversation table, and never embeds the BBS, so the BBS's own audience rules and release gates apply unchanged.
+- **The BBS** is reached by link only, from the Lounge terminal. The existing BBS, including its Zork implementation, is unchanged; the Clubhouse does not link to or promote Zork. The Clubhouse never reads `bbs_messages`, `bbs_online` or any conversation table, and never embeds the BBS, so the BBS's own audience rules and release gates apply unchanged.
 - **Innovation Engine:** PROPOSE or the Spark Machine produces an idea card. Only clicking **Copy idea and open Innovation Engine** copies the text and opens the projects tab (`?explorer=projects`). Nothing is sent automatically.
 - **Nearify** is linked, never read. It runs on a separate Supabase project and identity domain (see innovation-engine `SYSTEM_BOUNDARIES.md`).
+
+- **The Sandbox** is the home for original Clubhouse games. The game cabinet (`CABINET` in `engine.js`) lists each game, and its empty slot is where future community experiments go. A new game is a title plus an input handler.
+- **Early access** is labelled in the status bar and the boot text. FEEDBACK (or the label itself) offers email to hello@charlestonhacks.com or a public GitHub issue. Nothing is collected by the Clubhouse.
 
 ## Security and privacy boundaries
 
 - Reads only `community` (your own row, through existing RLS) and `published_community_needs`. No inserts, updates, deletes or RPCs. `tests/clubhouse.test.mjs` scans the source for these calls.
-- No analytics. The CSP allows only `self`, `esm.sh` (already used by `supabaseClient.js`), the Supabase project and the events worker. `frame-src 'none'`.
+- No analytics. The CSP allows scripts from `self` and `esm.sh` (already used by `supabaseClient.js`), and connections only to the Supabase REST API and the events worker. No WebSocket. `frame-src 'none'`.
 - All external text is rendered with `textContent`, and links must be `https:`. Player input has markup characters stripped before display.
 - A sign-out updates the panel and removes your name from it. The session is re-checked whenever you return to the tab.
-- `noindex, nofollow`. The homepage, navigation, sitemap and robots.txt are unchanged. An unlisted URL is not an access boundary: everything here is either public or belongs to the signed-in viewer.
+- The homepage changes by one navigation link. The sitemap, robots.txt and every existing URL, including `/bbs.html`, are unchanged. The page keeps `noindex, nofollow` during early access (see launch decisions).
 
 ## Dependencies and open questions
 
@@ -62,11 +65,42 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 
 ## Tests
 
-- `node --test tests/clubhouse.test.mjs`: engine and validators with synthetic fixtures. Covers the full playthrough, the fiction marker on every character line, feed-down behavior, door allowlist, input sanitizing, persistence and the no-write source scan. Runs in Site PR checks.
+- `node --test tests/clubhouse.test.mjs`: engine, validators and homepage navigation with synthetic fixtures. Covers the full playthrough, the game cabinet, the Zork scan, the fiction marker on every character line, feed-down behavior, door allowlist, input sanitizing, persistence and the no-write source scan. Runs in Site PR checks.
 - `python3 tests/clubhouse_preview.py --axe path/to/axe.min.js`: Chromium against port 3000 with every outside request intercepted and an in-page Supabase fake. Covers visitor, member, sign-out, disabled and services-down states, desktop and iPhone-sized viewports, persistence under the real CSP, and axe WCAG 2.1 A/AA. Not run in CI.
 
 Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live production reads. The sandbox used for development could not reach Supabase or the events worker.
 
+## Production readiness review · 14 December 2026
+
+**Verified on this branch**
+
+| Area | Result |
+| --- | --- |
+| Homepage | One line changed: Chat becomes Clubhouse at `/clubhouse/`. Innovation Engine is unchanged in third place. Full-page screenshots of `main` and this branch differ only inside the link's text box, on desktop and in the open mobile menu. The navigation stays on one row from 1101 px, where it first appears, upward. |
+| Other pages | No changes outside `index.html`, `clubhouse/`, the Clubhouse tests and docs, and one CI step. `bbs.html`, `hub.html` and the Zork code are untouched. |
+| Zork | No Zork links, labels or invitations anywhere in the Clubhouse. A test scans the source and the game output. |
+| Sandbox | The game cabinet offers two original games, both solvable by typing or tapping, plus a slot for future experiments. |
+| Early access | Status-bar label, boot banner, panel button and FEEDBACK command, with email or GitHub issue options. |
+| Data | Reads only the viewer's own profile row and the public needs view. No writes. Fails closed when services are down. |
+| Accessibility | axe WCAG 2.1 A/AA: no violations at desktop and iPhone sizes. Keyboard-usable, labelled input, live log, 16px+ input, 40px+ suggestion targets. |
+| Layout | No horizontal overflow at 320 or 390 px. The mobile panel opens as a sheet. |
+| Tests | 18 Node tests (in CI), 41 Chromium checks (`tests/clubhouse_preview.py`), plus the existing events, checker, media and asset-path suites. |
+
+**Launch decisions for the owner**
+
+1. **Search indexing.** The page currently says `noindex`. Keep it during early access, or remove that one meta tag to let search engines list it.
+2. **Feedback triage.** Confirm who reads hello@charlestonhacks.com and new GitHub issues for Clubhouse feedback.
+3. **Chat entry point.** Members who used the Chat link now reach the BBS through Clubhouse → Lounge (one extra step). `/bbs.html` and the portal still work directly.
+
+**Checks to run on the live site (not reachable from the build environment)**
+
+1. The lobby board shows the same next event as the homepage.
+2. Signed in on charlestonhacks.com, the panel shows your name; after signing out, it shows "Visiting".
+3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
+4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.
+
+**Known limits:** sign-in doesn't return to the Clubhouse automatically; there's no shared presence; Nearify is links only; ideas reach Innovation Engine through the clipboard.
+
 ## Rollback
 
-Delete `clubhouse/`, `docs/clubhouse/`, `tests/clubhouse.test.mjs`, `tests/clubhouse_preview.py` and the "Clubhouse tests" CI step. No other files, data or settings are involved.
+To restore Chat, revert the one `index.html` navigation line. To remove the Clubhouse entirely, also delete `clubhouse/`, `docs/clubhouse/`, `tests/clubhouse.test.mjs`, `tests/clubhouse_preview.py` and the "Clubhouse tests" CI step. No data or settings are involved.

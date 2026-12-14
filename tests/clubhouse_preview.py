@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Browser checks for /clubhouse/ against synthetic fixtures. Not part of CI.
 
+Also checks the homepage navigation (desktop and mobile menu) and the Sandbox game cabinet.
+
 Serve the repo root first:   python3 -m http.server 3000
 Then run:                    python3 tests/clubhouse_preview.py [--axe path/to/axe.min.js] [--shots DIR]
 
@@ -124,7 +126,7 @@ def main():
         type_cmds(page, ['e', 'needs'])
         check('Synthetic need' in out_text(page), 'published need appears on the pegboard')
         type_cmds(page, ['who', 'bbs'])
-        check(page.locator('#out a.door[href="/bbs.html"][target=_blank]').count() >= 1, 'BBS door opens the existing page in a new tab')
+        check(page.locator('#out a.door[href="/bbs.html"][target=_blank]').count() >= 1 and 'Lounge' in page.inner_text('#stRoom'), 'BBS is reached through the lounge and opens the existing page in a new tab')
         tables = page.evaluate('window.__tables')
         check(set(tables) <= {'published_community_needs'}, f'visitor reads only public needs: {sorted(set(tables))}')
         check(not outside, f'no other outside requests: {outside[:3]}')
@@ -143,7 +145,8 @@ def main():
         ctx, page, errors, _ = page_for(b, visitor, storage=json.loads(state))
         check('Welcome back, sam' in out_text(page), 'adventure state persists across visits (CSP enforced)')
         check(not errors, f'no CSP or console errors under the real policy: {errors[:2]}')
-        check('Workshop' in page.inner_text('#stRoom'), 'saved room restored')
+        saved_room = {'lounge': 'Lounge', 'workshop': 'Workshop', 'lobby': 'Lobby'}.get(json.loads(state)['room'], '?')
+        check(saved_room in page.inner_text('#stRoom'), f'saved room restored ({saved_room})')
         ctx.close()
 
         # Member, then sign-out mid-session
@@ -199,6 +202,50 @@ def main():
             v = [(x['id'], len(x['nodes'])) for x in res['violations']]
             check(not v, f'axe WCAG A/AA mobile: {v}')
         ctx.close()
+        # Sandbox cabinet, feedback and the early-access label (iPhone size)
+        ctx, page, errors, _ = page_for(b, visitor, mobile=True)
+        check(page.locator('#ea').is_visible() and page.inner_text('#ea').lower() == 'early access', 'early-access label visible on iPhone')
+        type_cmds(page, ['sam', 'skip', 'n', 'n', 'games', 'play tide lock'])
+        for n in '1234':
+            page.locator('#out button.k[data-c="%s"]' % n).last.tap()
+            page.wait_for_timeout(60)
+        check('Solved in 4 pulls' in out_text(page), 'Tide Lock is playable by tapping')
+        page.locator('#chips button[data-c="quit"]').tap()
+        page.wait_for_timeout(60)
+        page.tap('#ea')
+        page.wait_for_timeout(100)
+        mail = page.locator('#out a.door[href^="mailto:hello@charlestonhacks.com"]')
+        check(mail.count() == 1 and mail.get_attribute('target') is None, 'feedback email link present without a new-tab target')
+        check(page.locator('#out a.door[href^="https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/new"]').count() == 1, 'feedback GitHub issue link present')
+        check('zork' not in out_text(page).lower(), 'no Zork promotion in the Clubhouse')
+        ctx.close()
+
+        # 320px
+        ctx = b.new_context(viewport={'width': 320, 'height': 640}, is_mobile=True, has_touch=True)
+        ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else (r.fulfill(status=200, content_type='application/javascript', body=FAKE_SUPABASE) if 'esm.sh' in r.request.url else r.abort()))
+        ctx.add_init_script('window.__fake = ' + json.dumps(visitor))
+        page = ctx.new_page(); page.goto(BASE + '/clubhouse/'); page.wait_for_timeout(500)
+        type_cmds(page, ['sam', 'skip', 'n', 'look'])
+        sw = page.evaluate('document.documentElement.scrollWidth')
+        check(sw <= 320, f'no horizontal overflow at 320px ({sw})')
+        ctx.close()
+
+        # Homepage navigation: desktop and mobile menu
+        for mobile in (False, True):
+            ctx = b.new_context(**({'viewport': {'width': 390, 'height': 844}, 'is_mobile': True, 'has_touch': True} if mobile else {'viewport': {'width': 1280, 'height': 860}}))
+            ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort())
+            page = ctx.new_page(); page.goto(BASE + '/'); page.wait_for_timeout(400)
+            labels = page.eval_on_selector_all('#primary-nav a', 'as => as.map(a => a.textContent.trim())')
+            check(labels == ['Mission', 'Events', 'Innovation Engine', 'Clubhouse', 'Moments', 'About', 'Board', 'Follow', 'Support'], f'homepage nav order ({"mobile" if mobile else "desktop"}): {labels}')
+            if mobile:
+                page.tap('.nav-toggle'); page.wait_for_timeout(200)
+                check(page.get_attribute('.nav-toggle', 'aria-expanded') == 'true', 'mobile menu opens')
+            link = page.locator('#primary-nav a', has_text='Clubhouse')
+            check(link.is_visible(), f'Clubhouse link visible ({"mobile menu" if mobile else "desktop"})')
+            link.click() if not mobile else link.tap()
+            page.wait_for_url('**/clubhouse/'); page.wait_for_timeout(300)
+            check(page.locator('#cmd').count() == 1, f'Clubhouse link opens the Clubhouse ({"mobile" if mobile else "desktop"})')
+            ctx.close()
         b.close()
 
     print(f'\n{len(FAILS)} failure(s)')

@@ -27,7 +27,10 @@ export const DOORS = {
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
   nearify: { href: 'https://nearify.org/', label: 'Nearify' },
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'CharlestonHacks on Meetup' },
+  feedbackEmail: { href: 'mailto:hello@charlestonhacks.com?subject=Clubhouse%20early%20access%20feedback', label: 'hello@charlestonhacks.com' },
+  feedbackIssue: { href: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/new?title=Clubhouse%20feedback%3A%20', label: 'open a GitHub issue' },
 };
+export const FEEDBACK_ADDRESS = 'hello@charlestonhacks.com';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -70,7 +73,7 @@ export const CHARACTERS = [
   { id: 'bit', name: 'Bit', role: 'retro sysop', home: 'sandbox', tags: ['retro', 'games', 'radio'], now: 'humming a modem handshake',
     hi: 'Welcome, caller. Wipe your modem on the mat.',
     proj: 'I keep the old machines alive. Have you been down to the Archive? Under the lounge rug. Bring a light.',
-    ask: { grue: 'Gary? Reformed. Runs the soldering station in the Archive now. Bring him a coffee.', zork: 'The real BBS has the real Zork. Type [[ZORK|zork]] and I\'ll point you to the door.', light: 'There\'s a work light on the workshop pegboard.' },
+    ask: { grue: 'Gary? Reformed. Runs the soldering station in the Archive now. Bring him a coffee.', games: 'The cabinet in the sandbox holds games made right here. More slots open as people build them.', light: 'There\'s a work light on the workshop pegboard.' },
     lines: ['Back in my day the modem sang to you.', 'The Archive is under the lounge rug. Bring a light.'] },
   { id: 'ama', name: 'Ama', role: 'greeter', home: 'lobby', tags: ['design', 'civic', 'writing'], now: 'asking newcomers what brought them in',
     hi: 'First time? Everyone in here is made up except you. In a good way.',
@@ -107,7 +110,7 @@ export const AWARDS = {
   lanyard_c: 10, bridge_c: 10, pineapple_c: 10, modem_c: 10, coil_c: 10,
   coffee: 5, gift: 10, return: 10, spark: 5, idea: 5, stool: 5, sign: 3, cat: 3, rug: 5, cellar: 5, roof: 3,
   mural: 5, wave: 2, talk: 3, answer: 3, grue: 10, cutters: 5, duck: 2, button: 2, hammock: 3, host: 2, theremin: 2,
-  board: 3, needs: 3, doors: 2,
+  board: 3, needs: 3, doors: 2, feedback: 2, rainbow: 10, tides: 10,
 };
 export const MAX_POINTS = Object.values(AWARDS).reduce((a, b) => a + b, 0);
 const PRINT_MS = 150000;
@@ -158,7 +161,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. A brass {pneumatic tube} on the wall is labelled INNOVATION ENGINE. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
-      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {arcade cabinet} says ZORK in chunky letters. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
+      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
       d: () => { const t = dayPart(); return `You climb out onto a flat tar roof. ${t === 'night' ? 'The steeples are lit against a deep blue sky, and far off the Ravenel Bridge glows like a harp.' : t === 'dusk' ? 'The sun is going down behind the steeples, turning the harbor pink and gold.' : 'Below, the harbor glitters, and the Ravenel Bridge stretches pale across the Cooper.'} A {hammock} hangs between two vent pipes. A copper {weathervane} spins on the peak${where('pineapple') === 'vane' ? ', topped with a golden pineapple' : ''}. A {pocket radio} sits on the ledge. The ladder leads down.`; } },
     cellar: { name: 'The Archive', dark: true, exits: { u: 'lounge' },
@@ -195,7 +198,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     screwdriver: { n: ['screwdriver'], at: 'workshop', quiet: 1, x: 'A yellow-handled flathead.' },
     worklight: { n: ['work light', 'light', 'lamp', 'flashlight'], at: 'workshop', quiet: 1, x: () => 'A chunky rechargeable work light, currently ' + (S.flags.lit ? 'on.' : 'off.') },
     mural: { n: ['mural', 'wall', 'pixels'], at: 'sandbox', fixed: 1, x: () => { io.print({ kind: 'mural', rows: S.mural.slice() }); return 'One wall, every pixel shared with whoever plays in this browser. [[PAINT MURAL TEAL|paint mural teal]], or try pink, yellow, blue, green, red, violet, white.'; } },
-    arcade: { n: ['arcade cabinet', 'arcade', 'cabinet', 'zork'], at: 'sandbox', fixed: 1, x: () => { zorkDoor(); return null; } },
+    cabinet: { n: ['game cabinet', 'cabinet', 'arcade', 'games', 'shelf'], at: 'sandbox', fixed: 1, x: () => { cabinetMenu(); return null; } },
     theremin: { n: ['theremin'], at: 'sandbox', fixed: 1, x: 'A wooden theremin, out of tune on purpose. [[PLAY THEREMIN|play theremin]].' },
     pit: { n: ['ball pit', 'pit', 'balls'], at: 'sandbox', fixed: 1, x: 'Chest-deep plastic balls in every color. Things get lost in here. [[SEARCH PIT|search pit]].' },
     duck: { n: ['duck', 'rubber duck'], at: 'sandbox', fixed: 1, x: 'A rubber duck. It has debugged more code than anyone. [[TALK TO DUCK|talk to duck]].' },
@@ -239,14 +242,17 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   /* ---- real-world doors (links only, never data reads) */
   function door(id, label) { return `((${label || DOORS[id].label}|${id}))`; }
   function bbsDoor() {
+    if (S.room !== 'lounge') { out('The BBS terminal is in the lounge.', 'amb'); enter('lounge'); }
     out('The terminal is a door to the real CharlestonHacks BBS. Everyone you meet there is a real community member, and the BBS keeps its own rules: sign-in, membership, moderation and who can read history. The Clubhouse doesn\'t read or show any of its messages.');
-    out('Open ' + door('bbs') + ' in a new tab. Type zork there to play the real Zork.');
+    out('Open ' + door('bbs') + ' in a new tab.');
     award('doors');
   }
-  function zorkDoor() {
-    out('The cabinet\'s marquee flickers: ZORK I · THE GREAT UNDERGROUND EMPIRE. The real game runs inside the CharlestonHacks BBS, and you don\'t need to sign in to play it.');
-    out('Open ' + door('bbs', 'the BBS') + ', then type zork. Type /exit to leave. Saves stay in your browser.');
-    award('doors');
+  function feedback() {
+    out('EARLY ACCESS', 'room');
+    out('The Clubhouse is new and still changing. Tell us what delighted you, what confused you, or what you wish were here. Your adventure state is not sent with it.');
+    out(`Email ${door('feedbackEmail')} or ${door('feedbackIssue')}. Email shows your address to CharlestonHacks; an issue is public on GitHub.`);
+    award('feedback');
+    return false;
   }
   function engineDoor() {
     out('The brass tube hisses. It runs straight to the real Innovation Engine, where projects, collaborators and team formation live under their own sign-in and permissions.');
@@ -353,6 +359,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     const raw = String(input || '').replace(/[[\]{}()<>]/g, '').trim().slice(0, 240);
     if (!raw) return;
     out('> ' + raw, 'cmd');
+    if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
     if (mode !== 'normal') { modeInput(raw); save(); return; }
     let t = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\b(the|a|an|some|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (t === 'g' || t === 'again') { if (!last) { out('Nothing to do again yet.'); return; } t = last; }
@@ -378,12 +385,14 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['real', 'status', 'whats real', 'what is real', 'about'].includes(t)) return realStatus();
     if (['events', 'calendar', 'read board', 'read bulletin board'].includes(t)) { if (S.room !== 'lobby') { out('The calendar is on the lobby bulletin board.'); return false; } return readEvents(); }
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
-    if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return false; }
-    if (['zork', 'play zork', 'play arcade', 'use arcade'].includes(t)) { zorkDoor(); return false; }
+    if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
+    if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
+    if (['games', 'play', 'cabinet', 'use cabinet', 'play cabinet', 'play games', 'arcade'].includes(t)) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } cabinetMenu(); return false; }
+    if ((m = t.match(/^play (rainbow row|rainbow|tide lock|tides|tide)$/))) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } return startCabinet(/tide/.test(m[1]) ? 'tides' : 'rainbow'); }
     if (['engine', 'innovation engine', 'use tube', 'projects', 'opportunities'].includes(t)) { engineDoor(); return false; }
     if (['nearify', 'listen to radio', 'turn on radio', 'use radio', 'play radio'].includes(t)) { nearifyDoor(); return false; }
     if (['sign in', 'signin', 'log in', 'login', 'whoami', 'who am i', 'account'].includes(t)) { signIn(); return false; }
-    if (['doors', 'links'].includes(t)) { out(`Real doors: ${door('bbs', 'BBS and Zork')} · ${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
+    if (['doors', 'links'].includes(t)) { out(`Real doors: ${door('bbs', 'BBS (in the lounge)')} · ${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
     if (t === 'yarn' || t === 'threads') { out(yarnText()); return false; }
     if (t === 'verbose') { S.verbose = true; out('Full room descriptions.'); return false; }
     if (t === 'brief') { S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
@@ -708,6 +717,92 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function jukebox() { if (S.room !== 'lounge') { out('The jukebox is in the lounge.'); return false; } io.sound && io.sound('next'); out('You thump the jukebox. It changes its mind about the song.'); return undefined; }
   function theremin() { if (S.room !== 'sandbox') { out('The theremin is in the sandbox.'); return false; } io.sound && io.sound('theremin'); out('You wave your hands near the antennas. A wobbly, ghostly melody, slightly out of tune, as intended.'); award('theremin'); return undefined; }
 
+  /* ---- the Sandbox game cabinet: original Clubhouse games and future experiments */
+  const CABINET = [
+    { id: 'rainbow', title: 'Rainbow Row', kind: 'pocket adventure', blurb: 'a mailbox, a suspicious pelican and a locked green door' },
+    { id: 'tides', title: 'Tide Lock', kind: 'logic puzzle', blurb: 'open every sluice gate before the marsh dries out' },
+  ];
+  let game = null;
+  function cabinetMenu() {
+    out('THE GAME CABINET · made in the Clubhouse', 'room');
+    out(CABINET.map((g) => `  [[${g.title.toUpperCase()}|play ${g.title.toLowerCase()}]]  ${g.kind}: ${g.blurb}${S.pts[g.id] ? ' (solved)' : ''}`).join('\n'));
+    out('  [ empty slot ]  This cabinet is where future Clubhouse adventures, puzzles and community experiments will live. Have an idea for one? Tell us: [[FEEDBACK|feedback]].', 'amb');
+    return false;
+  }
+  function startCabinet(id) {
+    mode = 'cabinet';
+    if (id === 'rainbow') {
+      game = { id, room: 'west', inv: [], mailbox: false, lit: false, unlocked: false, fed: false, moves: 0 };
+      out('RAINBOW ROW · a pocket adventure. Type HELP for verbs, QUIT to step back from the cabinet.', 'room');
+      rrLook();
+    } else {
+      game = { id, gates: [1, 0, 0, 1], moves: 0 };
+      out('TIDE LOCK · a logic puzzle. Four sluice gates hold back the marsh. Pulling a lever flips that gate and the gates beside it. Open all four. Type 1 to 4, RESET, or QUIT.', 'room');
+      tlShow();
+    }
+    return false;
+  }
+  function cabinetInput(v) {
+    const t = v.toLowerCase().trim();
+    if (['quit', 'q', 'exit', 'stop'].includes(t)) { mode = 'normal'; game = null; out('You step back from the cabinet.'); exits(); return; }
+    game.moves++;
+    if (game.id === 'rainbow') rrInput(t); else tlInput(t);
+  }
+  const RR = {
+    west: { d: 'You stand west of Rainbow Row, a line of houses painted like an open box of crayons. A small mailbox leans by the gate. Paths go NORTH to the market, SOUTH to the Battery and EAST down a narrow alley.', n: 'market', s: 'battery', e: 'alley' },
+    market: { d: 'The City Market. A vendor sells boiled peanuts and, inexplicably, soldering irons. A paper boat of fried shrimp sits unattended. SOUTH goes back.', s: 'west' },
+    battery: { d: 'The Battery. Old cannons point at a harbor full of sailboats. A pelican regards you with deep suspicion. NORTH goes back.', n: 'west' },
+    alley: { d: 'A narrow cobblestone alley.', w: 'west' },
+    workshop: { d: 'Behind the green door: a tiny workshop, warm and lamplit. On the bench, a note: "Whoever finds this has the right instincts. Come build something." It is signed by everyone in the Clubhouse.' },
+  };
+  function rrLook() {
+    const g = game; const r = RR[g.room];
+    if (g.room === 'alley' && !g.lit) { out('It is very dark. You hear water dripping somewhere. You could go WEST.'); return; }
+    let d = r.d;
+    if (g.room === 'alley') d += ` A green door has a sticker of a palmetto under a circuit-board moon. It is ${g.unlocked ? 'open, and steps lead DOWN.' : 'locked.'} WEST goes back.`;
+    if (g.room === 'market' && (g.inv.includes('shrimp') || g.fed)) d = d.replace(' A paper boat of fried shrimp sits unattended.', '');
+    if (g.room === 'battery' && g.fed) d = d.replace(' A pelican regards you with deep suspicion.', ' The pelican looks content.');
+    out(d);
+  }
+  function rrInput(t) {
+    const g = game; const w = t.replace(/^(go|walk) /, '').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim(); const [verb, ...rest] = w.split(' '); const o = rest.join(' ');
+    const dirs = { n: 'n', north: 'n', s: 's', south: 's', e: 'e', east: 'e', w: 'w', west: 'w', d: 'd', down: 'd' };
+    if (verb === 'help') { out('Try LOOK, N/S/E/W/DOWN, OPEN, TAKE, READ, GIVE, TURN ON, UNLOCK, INVENTORY.'); return; }
+    if (verb === 'look' || verb === 'l') return rrLook();
+    if (verb === 'i' || verb === 'inventory') { out(g.inv.length ? 'You carry: ' + g.inv.join(', ') + '.' : 'Your pockets are empty.'); return; }
+    if (dirs[verb]) {
+      const d = dirs[verb];
+      if (g.room === 'alley' && d === 'd') {
+        if (!g.unlocked) { out('The door is locked.'); return; }
+        g.room = 'workshop'; rrLook(); out(`You solved Rainbow Row in ${g.moves} moves. Type QUIT to return to the cabinet.`, 'big'); award('rainbow'); return;
+      }
+      if (g.room === 'alley' && !g.lit && d !== 'w') { out('You stumble in the dark. Better go WEST.'); return; }
+      const nx = RR[g.room][d]; if (!nx) { out('You can\'t go that way.'); return; }
+      g.room = nx; rrLook(); return;
+    }
+    if (verb === 'open' && /mailbox/.test(o) && g.room === 'west') { if (g.mailbox) { out('It\'s already open.'); return; } g.mailbox = true; out('Inside the mailbox: a leaflet and a pocket flashlight.'); return; }
+    if (verb === 'take' || verb === 'get') {
+      if (/leaflet/.test(o) && g.room === 'west' && g.mailbox && !g.inv.includes('leaflet')) { g.inv.push('leaflet'); out('Taken.'); return; }
+      if (/flashlight|light/.test(o) && g.room === 'west' && g.mailbox && !g.inv.includes('flashlight')) { g.inv.push('flashlight'); out('Taken.'); return; }
+      if (/shrimp/.test(o) && g.room === 'market' && !g.inv.includes('shrimp') && !g.fed) { g.inv.push('shrimp'); out('Taken. The vendor pretends not to see.'); return; }
+      out('You can\'t see that here.'); return;
+    }
+    if (verb === 'read' && g.inv.includes('leaflet')) { out('"Pelicans accept shrimp. Alleys accept flashlights. Doors accept keys."'); return; }
+    if ((verb === 'turn' || verb === 'light') && g.inv.includes('flashlight')) { g.lit = true; out('The flashlight clicks on.'); if (g.room === 'alley') rrLook(); return; }
+    if (verb === 'give' && /shrimp/.test(o) && g.room === 'battery' && g.inv.includes('shrimp')) { g.inv = g.inv.filter((x) => x !== 'shrimp'); g.inv.push('brass key'); g.fed = true; out('The pelican inhales the shrimp, then coughs up a small brass key. Gross, but generous.'); return; }
+    if (verb === 'unlock' && g.room === 'alley' && g.lit) { if (!g.inv.includes('brass key')) { out('You need a key.'); return; } g.unlocked = true; out('The brass key turns. The green door creaks open. Steps lead DOWN.'); return; }
+    out(pick(['Nothing happens.', 'The pelican, somewhere, judges you.', 'That doesn\'t seem to help.']));
+  }
+  function tlShow() { out('  ' + game.gates.map((x, i) => `${i + 1}:${x ? '[≈]' : '[ ]'}`).join('  ') + '   ' + game.gates.map((x, i) => `[[${i + 1}|${i + 1}]]`).join(' ')); }
+  function tlInput(t) {
+    if (t === 'reset') { game.gates = [1, 0, 0, 1]; game.moves = 0; tlShow(); return; }
+    const n = Number((t.match(/[1-4]/) || [])[0]);
+    if (!n) { out('Pull a lever: type 1, 2, 3 or 4. RESET starts over.'); return; }
+    [n - 2, n - 1, n].forEach((i) => { if (i >= 0 && i < 4) game.gates[i] ^= 1; });
+    tlShow();
+    if (game.gates.every(Boolean)) { out(`The marsh fills with a contented gurgle. Solved in ${game.moves} pulls. Type QUIT to return to the cabinet.`, 'big'); award('tides'); }
+  }
+
   /* ---- meta */
   function help() {
     out(`Type plain English or tap the underlined words. Names ending in ${CHARACTER_MARK} are fictional characters.
@@ -715,7 +810,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
-  Real:    EVENTS (lobby), NEEDS (workshop), BBS, ZORK, ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Real:    EVENTS (lobby), NEEDS (workshop), BBS (lounge), ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Sandbox: GAMES at the cabinet · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
 Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);
     return false;
@@ -747,9 +843,10 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
   · Your sign-in: ${({ member: 'signed in as ' + id.name, checking: 'checking…', 'no-profile': 'signed in, no active member profile', disabled: 'signed in, member features unavailable', unknown: 'couldn\'t be checked right now' })[id.state] || 'visiting, not signed in'} (read-only)
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
   · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)
-  · Doors: the BBS and Zork, Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.
+  · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.
 Fictional:
   · Every character marked ${CHARACTER_MARK}, the yarn wall, the benches, drinks, treasures and puzzles
+  · The game cabinet's adventures and puzzles
   · Your score, guestbook lines, answers, mural paint and idea cards. These save only in this browser.
 Not here yet:
   · Seeing or talking to other real visitors inside the Clubhouse
@@ -824,7 +921,7 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('An interactive fiction · early access\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
+    out('An interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); }
     else {
       mode = 'name';
