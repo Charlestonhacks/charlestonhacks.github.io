@@ -2,7 +2,7 @@ name: Site PR checks
 
 on:
   pull_request:
-    branches: [main, feat/bbs-member-session-1b]
+    branches: [main, feat/bbs-member-session-1b, feat/bbs-authorized-refresh]
 
 permissions:
   contents: read
@@ -43,9 +43,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/check_local_assets.py --base-ref "$BASE_SHA"
-      - name: Synthetic BBS sessions and two-client reconciliation
+      - name: Clubhouse accessibility and synthetic BBS sessions
         run: |
-          npm install --prefix "$RUNNER_TEMP/bbs" --ignore-scripts --no-audit --no-fund playwright@1.56.1 zmachine@0.3.0
+          npm install --prefix "$RUNNER_TEMP/bbs" --ignore-scripts --no-audit --no-fund playwright@1.56.1 zmachine@0.3.0 axe-core@4.10.3
           export NODE_PATH="$RUNNER_TEMP/bbs/node_modules"
           export ZMACHINE_ESM="$NODE_PATH/zmachine/dist/zmachine.esm.min.js"
+          CHROMIUM_PATH="$(command -v google-chrome)" node tests/clubhouse.cjs
           CHROMIUM_PATH="$(command -v google-chrome)" node tests/bbs-member-session.cjs

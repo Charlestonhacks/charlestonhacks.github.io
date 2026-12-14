@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" fill="none">
+  <title>Charleston Harbor at twilight</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0b1025"/><stop offset=".34" stop-color="#2f2567"/>
+      <stop offset=".57" stop-color="#a14a97"/><stop offset=".75" stop-color="#ff9479"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#623b89"/><stop offset=".36" stop-color="#29295e"/><stop offset="1" stop-color="#090e21"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffeca8"/><stop offset="1" stop-color="#ff6e8b"/>
+    </linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff8b76" stop-opacity=".72"/><stop offset="1" stop-color="#ff728f" stop-opacity="0"/></radialGradient>
+    <pattern id="bulbs" width="14" height="4" patternUnits="userSpaceOnUse"><path stroke="#ffe1a3" stroke-width="2" d="M0 2h3"/></pattern>
+    <pattern id="ripple" width="171" height="26" patternUnits="userSpaceOnUse">
+      <path stroke="#55ddff" stroke-opacity=".48" d="M0 8h28m12 0h6m75 11h24m-47-5h8m-50 5h13M77 2h17"/>
+      <path stroke="#b095ff" d="M18 20h16m68-17h32m10 3h6"/>
+    </pattern>
+    <g id="star" fill="#c8fcff"><path d="M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z"/></g>
+    <g id="tower">
+      <path stroke="#ffc6bf" stroke-width="1.15" opacity=".75" d="M0 0-154 135M0 8-135 135M0 16-116 135M0 24-97 135M0 32-78 135M0 40-59 135M0 48-40 135M0 56-21 135M0 0 154 135M0 8 135 135M0 16 116 135M0 24 97 135M0 32 78 135M0 40 59 135M0 48 40 135M0 56 21 135"/>
+      <path d="M0-6-13 130 0 177 13 130Z" stroke="#15173e" stroke-width="6"/>
+      <path d="M0-6-13 130 0 177M0-6 13 130" stroke="#e79ac8" stroke-width="1.8"/>
+      <path d="M-8 175H8V207H-8Z" fill="#15173e"/><circle r="3" cy="-7" fill="#ff8490"/>
+    </g>
+    <g id="windows" fill="#ffda91"><path d="M0 0h6v12H0zM13 0h6v12h-6zM0 23h6v12H0zM13 23h6v12h-6z"/></g>
+    <g id="house">
+      <path fill="currentColor" d="M0 0h76v60H0z"/>
+      <path fill="#151534" d="M0 0h39v60H0zM-3 1l23-21h39L80 1zM58-24h6v14h-6z"/>
+      <path fill="#fa9f96" d="M-3 1l23-21L43 1h-4L20-16 0 1z"/>
+      <use href="#windows" x="10" y="10"/><use href="#windows" x="48" y="10"/>
+      <path stroke="#171633" stroke-width="3" d="M39 29h40M39 49h40M43 0v60M74 0v60"/>
+    </g>
+    <g id="sail">
+      <path fill="#171435" d="M-22 0H22L13 6h-29zM0-54h1V3H0z"/>
+      <path fill="#fff2ce" d="M-2-52-19-5H-2Z"/><path fill="#ffb493" d="M3-42 17-5H3Z"/>
+    </g>
+    <path id="leaf" d="M0 0Q37-38 90-2L74-4 86 3 63-3 71 3 49-4 56 2 34-4 38 1 16-2Z"/>
+    <g id="palm" fill="#080d20">
+      <path d="M-8 190Q14 85-3-2H3Q25 96 8 190Z"/>
+      <use href="#leaf"/><use href="#leaf" transform="rotate(32)"/><use href="#leaf" transform="rotate(63)"/>
+      <use href="#leaf" transform="rotate(-37)"/><use href="#leaf" transform="rotate(-78) scale(.72)"/>
+      <use href="#leaf" transform="scale(-1 1) rotate(-28)"/><use href="#leaf" transform="scale(-1 1) rotate(7)"/>
+      <use href="#leaf" transform="scale(-1 1) rotate(37)"/><use href="#leaf" transform="scale(-1 1) rotate(70) scale(.8)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h840v335H0z"/>
+  <circle cx="428" cy="238" r="236" fill="url(#halo)"/>
+  <circle cx="428" cy="238" r="88" fill="url(#sun)"/>
+  <path stroke="#f57f8d" stroke-width="4" d="M342 235h172m-170 14h170m-168 14h165m-160 14h154m-144 14h136"/>
+  <g stroke-linecap="round">
+    <path stroke="#da77bd" opacity=".52" stroke-width="3" d="M150 188h129m-62-9h93m-95 16h26m316 5h99m-34-9h111m-171-35h29"/>
+    <path stroke="#f998ab" stroke-width="2" d="M194 219h90m-38-6h101m148-12h92m-53 5h136m-65-61h97"/>
+    <path stroke="#fff" opacity=".75" stroke-width="2" stroke-dasharray=".3 71 .3 38 .3 102" d="M203 40l513 50M137 137l549-100M211 64l574 104M216 165l472-48M133 91l530-68M292 129l511-83"/>
+  </g>
+  <use href="#star" x="209" y="105"/><use href="#star" x="458" y="66"/><use href="#star" x="634" y="121"/><use href="#star" x="737" y="36"/>
+  <path stroke="#292049" stroke-width="2.5" d="M415 124q7-2 10 5 4-8 12-8m-53 23q6-1 9 4 3-6 9-6m86-35q4-1 7 4 3-5 9-5"/>
+  <path fill="#553070" d="M0 290h196v-12h34v16h80v-8h22v6h61v10h92v-15h26v-9h9l4-23 4 23h12v17h80v-21h106v16h114v44H0z"/>
+  <use href="#tower" transform="translate(276 169) scale(.83)"/>
+  <use href="#tower" transform="translate(551 111) scale(1.26)"/>
+  <path fill="#111433" d="M0 274h840v11H0zM166 280h6v46h-6zM383 280h6v46h-6zM428 280h4v46h-4zM598 280h7v46h-7z"/>
+  <path stroke="#fdbaa6" stroke-width="2" d="M0 274H840"/>
+  <path fill="url(#bulbs)" d="M20 268h780v4H20z"/>
+  <path fill="#161536" d="M0 307h292v5h50v-6h60v8h173v-11h265v33H0z"/>
+  <path fill="url(#water)" d="M0 322h840v118H0z"/>
+  <path fill="url(#ripple)" d="M0 324h840v90H0z"/>
+  <path fill="url(#bulbs)" d="M152 316h590v4H152z"/>
+  <path stroke="#ffa19b" stroke-width="3" d="M372 326h103m-86 6h69m-47 6h68m-90 7h33m11 0h14m-32 6h53m-68 8h38m-21 8h31m-38 8h14m8 10h12"/>
+  <g transform="translate(120 302) scale(.64)"><use href="#house" color="#884f87"/><use href="#house" color="#bc7281" x="80" y="-17"/></g>
+  <use href="#sail" transform="translate(334 352) scale(.76)"/><use href="#sail" transform="translate(488 333) scale(.42)"/>
+  <g transform="translate(586 277) scale(.85)">
+    <use href="#house" color="#886ab3"/><use href="#house" color="#e48789" x="83" y="-23"/><use href="#house" color="#519cae" x="165" y="-4"/><use href="#house" color="#a55b9d" x="247" y="-28"/>
+  </g>
+  <path fill="#090e23" d="M567 325h273v115H680l-68-24 70-23 27-34-142-25z"/>
+  <path stroke="#ffbca2" stroke-width="2" d="M567 324H840"/>
+  <path fill="#090e23" d="M504 377h178v7H504zM510 367h5v38h-5zM537 369h5v39h-5zM597 367h6v43h-6zM648 368h6v39h-6z"/>
+  <use href="#palm" transform="translate(758 143) rotate(8) scale(1.4)"/>
+  <use href="#palm" transform="translate(666 223) rotate(-7) scale(.78)"/>
+</svg>
