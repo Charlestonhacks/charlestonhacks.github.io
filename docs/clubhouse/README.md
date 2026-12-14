@@ -99,8 +99,17 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.
 
-**Known limits:** sign-in doesn't return to the Clubhouse automatically; presence (once enabled) shows names only within your room and has no chat; Nearify is links only; ideas reach Innovation Engine through the clipboard.
+**Known limits:** presence (once enabled) shows names only within your room and has no chat; Nearify is links only; ideas reach Innovation Engine through the clipboard.
 
 ## Rollback
 
 To restore Chat, revert the one `index.html` navigation line. To remove the Clubhouse entirely, also delete `clubhouse/`, `docs/clubhouse/`, `tests/clubhouse.test.mjs`, `tests/clubhouse_preview.py` and the "Clubhouse tests" CI step. No data or settings are involved.
+
+## Signing in from the Clubhouse
+
+Visitors can sign in without leaving the Clubhouse experience: "Sign in" in the status bar, the Google and GitHub buttons in the panel, or the game's SIGN IN command. It uses the site's existing Supabase sign-in and accounts, with nothing new to register.
+
+- **Why the round trip goes through `/bbs.html`.** The project's sign-in settings accept only one return address on charlestonhacks.com: `https://charlestonhacks.com/bbs.html`. This was verified read-only on 14 Dec 2026: other addresses, including `/clubhouse/`, fall back to Innovation Engine's site URL. The Clubhouse therefore uses `/bbs.html` as its return address. A small script at the very top of `bbs.html` forwards a sign-in the Clubhouse started (marked by `ch:clubhouse-return`, valid for 10 minutes and used once) straight back to `/clubhouse/` before the BBS loads.
+- **The round trip.** The Clubhouse exchanges the one-time code (PKCE), removes it from the address bar and carries on. The room and progress are in localStorage and are untouched. Presence stays off until the member turns it on.
+- **Sign-out** ends this browser's session (`scope: local`, as on the BBS and the portal), after presence leaves.
+- **Optional, later:** adding `https://charlestonhacks.com/clubhouse/` to Supabase Auth's redirect URLs would remove the hop through `/bbs.html`. That is a project-wide Auth setting and isn't part of this change.

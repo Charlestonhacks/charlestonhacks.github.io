@@ -271,7 +271,7 @@ export function createPresence({
       if (idleTimer !== null) { clearTimer(idleTimer); idleTimer = null; }
       emit();
     },
-    // Call before supabase.auth.signOut() so the leave still carries the token.
+    // Call before signing out so the leave still carries the token.
     async beforeSignOut() {
       if (s.optedIn) { s.optedIn = false; stopLocal('off'); emit(); await leave(); }
     },

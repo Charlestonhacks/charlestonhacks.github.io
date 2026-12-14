@@ -6,6 +6,7 @@
 import { createGame, DOORS, STORAGE_KEY, CHARACTER_MARK } from './engine.js';
 import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
+import { createAccount, PROVIDERS } from './account.js';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -90,7 +91,10 @@ function renderSide() {
   const id = real.identity();
   const idText = { member: `Signed in as ${id.name}`, checking: 'Checking sign-in…', 'no-profile': 'Signed in · no active member profile', disabled: 'Signed in · member features unavailable', unknown: 'Sign-in couldn\'t be checked', visitor: 'Visiting · not signed in' }[id.state];
   $('#who').textContent = idText;
-  $('#signin').hidden = id.state === 'member' || id.state === 'checking';
+  const signedIn = ['member', 'no-profile', 'disabled'].includes(id.state);
+  $('#signinBox').hidden = !['visitor', 'unknown'].includes(id.state);
+  $('#signinTop').hidden = $('#signinBox').hidden;
+  $('#signoutRow').hidden = !signedIn;
 
   const ev = real.events();
   const evBox = $('#nextEvent'); evBox.replaceChildren();
@@ -217,7 +221,41 @@ const presenceUI = createPresenceUI({
   identity: () => real.identity(),
   onChange: () => renderSide(),
 });
-const game = createGame({ io: { print, sound, effect }, store, real: { ...real, presence: () => presenceUI.snapshot() } });
+/* ---------------- account: sign in, sign out, return (account.js) */
+const account = createAccount();
+function authNote(text) { const n = $('#authNote'); n.textContent = text || ''; n.hidden = !text; }
+async function startSignIn(provider) {
+  if (!PROVIDERS[provider]) return;
+  document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = true; });
+  authNote(`Opening ${PROVIDERS[provider]} sign-in… Your adventure is saved and you'll come straight back here.`);
+  const r = await account.signIn(provider);
+  if (!r.ok) {
+    document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = false; });
+    authNote('Sign-in could not start. Please try again.');
+  }
+}
+async function signOut() {
+  const btn = $('#signoutBtn');
+  btn.disabled = true; btn.textContent = 'Signing out…';
+  const r = await account.signOut(() => presenceUI.beforeSignOut());
+  btn.disabled = false; btn.textContent = 'Sign out';
+  authNote(r === 'signed-out' ? 'Signed out. Your adventure is still saved in this browser.' : 'Sign-out failed. Please try again.');
+  if (r === 'signed-out') note('You\'re signed out. Your adventure is still saved in this browser.');
+}
+function showSignIn() {
+  if (window.matchMedia('(max-width: 860px)').matches) togglePanel(true);
+  const first = document.querySelector('[data-auth]');
+  if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
+}
+document.querySelectorAll('[data-auth]').forEach((b) => b.addEventListener('click', () => startSignIn(b.dataset.auth)));
+$('#signoutBtn').addEventListener('click', signOut);
+$('#signinTop').addEventListener('click', showSignIn);
+
+const game = createGame({
+  io: { print, sound, effect, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  store,
+  real: { ...real, presence: () => presenceUI.snapshot() },
+});
 
 function run(text) { sound('key'); game.run(text); renderSide(); }
 const history = []; let hi = 0;
@@ -250,6 +288,13 @@ $('#panelBtn').addEventListener('click', () => togglePanel());
 setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 30000);
 game.boot();
 renderSide();
-real.start();
-presenceUI.start();
+(async () => {
+  // Finish a sign-in forwarded from the site's sign-in address, then start the live parts.
+  const result = await account.completeFromUrl();
+  if (result === 'signed-in') { authNote('Signed in. Welcome back.'); note('You\'re signed in. Welcome back to the Clubhouse.'); }
+  if (result === 'failed') authNote('Sign-in could not be completed. Please try again.');
+  if (result === 'cancelled') authNote('Sign-in was cancelled.');
+  real.start();
+  presenceUI.start();
+})();
 if (finePointer) cmd.focus();

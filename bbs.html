@@ -2,6 +2,12 @@
 <html lang="en-US">
 <head>
   <meta charset="UTF-8">
+  <script>
+    /* Clubhouse sign-in return (see clubhouse/account.js): a sign-in started in the Clubhouse comes back here, the
+       site's approved sign-in address, and goes straight back to the Clubhouse before the BBS loads. */
+    (function () { try { var k = "ch:clubhouse-return", t = Number(localStorage.getItem(k)), q = location.search, d = Date.now() - t;
+      if (t && d >= 0 && d < 600000 && /[?&](code|error|error_description)=/.test(q)) { localStorage.removeItem(k); location.replace("/clubhouse/" + q); } } catch (e) {} })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BBS — CharlestonHacks</title>
   <script>if (window.self !== window.top) document.documentElement.classList.add("is-embedded");</script>

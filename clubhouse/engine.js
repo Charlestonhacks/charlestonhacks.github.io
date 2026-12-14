@@ -267,10 +267,14 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function signIn() {
     const id = real.identity();
-    if (id.state === 'member') { out(`You're signed in to CharlestonHacks as ${id.name}. The Clubhouse only shows this to you; your adventure still saves in this browser.`); return; }
+    if (id.state === 'member') { out(`You're signed in to CharlestonHacks as ${id.name}. The Clubhouse only shows this to you; your adventure still saves in this browser. [[SIGN OUT|sign out]]`); return; }
     if (id.state === 'checking') { out('HOST is still checking your sign-in. Try again in a moment.'); return; }
-    out('The Clubhouse uses your existing CharlestonHacks member account. There\'s nothing new to register. Sign in at the ' + door('hub') + ' with the Google or GitHub account you already use, then come back here.');
-    if (id.state === 'no-profile') out('You\'re signed in, but this account has no active CharlestonHacks member profile yet. Finish your profile in the member portal.', 'amb');
+    if (id.state === 'visitor' || id.state === 'unknown') {
+      out('The Clubhouse uses your existing CharlestonHacks account. There\'s nothing new to register. Sign in with the account you already use: [[GOOGLE|sign in google]] · [[GITHUB|sign in github]]. You\'ll come straight back to this room, with your progress.');
+      return;
+    }
+    out('You\'re signed in to CharlestonHacks. [[SIGN OUT|sign out]]');
+    if (id.state === 'no-profile') out('This account has no active CharlestonHacks member profile yet. Finish your profile in ' + door('ie', 'Innovation Engine') + '.', 'amb');
     if (id.state === 'disabled') out('This account can\'t use member features. Contact CharlestonHacks if that seems wrong.', 'amb');
   }
 
@@ -392,6 +396,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['engine', 'innovation engine', 'use tube', 'projects', 'opportunities'].includes(t)) { engineDoor(); return false; }
     if (['nearify', 'listen to radio', 'turn on radio', 'use radio', 'play radio'].includes(t)) { nearifyDoor(); return false; }
     if (['sign in', 'signin', 'log in', 'login', 'whoami', 'who am i', 'account'].includes(t)) { signIn(); return false; }
+    { const m = t.match(/^(?:sign in|log in|login) (?:with )?(google|github)$/); if (m) { if (io.account) io.account('signin', m[1]); else signIn(); return false; } }
+    if (['sign out', 'signout', 'log out', 'logout'].includes(t)) {
+      if (real.identity().state === 'visitor') out('You\'re not signed in.'); else if (io.account) { out('Signing out…', 'amb'); io.account('signout'); }
+      return false;
+    }
     if (['doors', 'links'].includes(t)) { out(`Real doors: ${door('bbs', 'BBS (in the lounge)')} · ${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
     if (t === 'yarn' || t === 'threads') { out(yarnText()); return false; }
     if (t === 'verbose') { S.verbose = true; out('Full room descriptions.'); return false; }

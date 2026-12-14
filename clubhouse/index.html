@@ -10,7 +10,7 @@
   <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261215a">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261215b">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -19,6 +19,7 @@
       <div id="status">
         <span id="stRoom">The Clubhouse</span>
         <button id="ea" type="button" class="ea" data-c="feedback" title="Early access: send feedback">Early access</button>
+        <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
         <span id="stScore"></span>
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
       </div>
@@ -36,7 +37,14 @@
       <section class="box real">
         <h2>Real right now</h2>
         <p id="who" class="line">Checking sign-in…</p>
-        <p><button id="signin" type="button" class="link" data-c="sign in" hidden>How to sign in</button></p>
+        <div id="account" class="account">
+          <div id="signinBox" hidden>
+            <p class="legend">Use the Google or GitHub account you already use for CharlestonHacks. Nothing new to register; you come straight back to this room.</p>
+            <p class="auth-row"><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
+          </div>
+          <p id="signoutRow" hidden><button type="button" id="signoutBtn" class="link">Sign out</button></p>
+          <p id="authNote" class="legend" role="status" hidden></p>
+        </div>
         <div id="presence" class="presence" hidden>
           <p id="presenceText" class="line"></p>
           <ul id="presenceHere" class="here" aria-label="Members in this room (real)" hidden></ul>
@@ -65,6 +73,6 @@
       </section>
     </aside>
   </div>
-  <script type="module" src="/clubhouse/app.js?v=20261215a"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261215b"></script>
 </body>
 </html>

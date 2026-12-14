@@ -193,15 +193,17 @@ test('real-data helpers reject unsafe or incomplete records', () => {
   assert.equal(nearifyLabel(false, Date.parse('2026-12-20T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), null);
 });
 
-test('Clubhouse code reads no BBS data, writes only opt-in presence and adds no tracking', () => {
+test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in only through account.js and adds no tracking', () => {
   const dir = new URL('../clubhouse/', import.meta.url);
   const files = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f));
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'signInWithOAuth', 'nearify_identity_map', 'realtime', '.channel(']) {
+    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
+    // Sign-in lives in one file and uses the site's existing providers and approved return address.
+    if (f !== 'account.js') for (const auth of ['auth.signInWithOAuth', 'auth.exchangeCodeForSession', 'auth.signOut(']) assert.ok(!src.includes(auth), `${f} calls ${auth}`);
     // The only database call that writes is the presence pair, from one file, through an allowlist.
     if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }

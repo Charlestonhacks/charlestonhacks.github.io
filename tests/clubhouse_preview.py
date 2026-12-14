@@ -30,16 +30,40 @@ export function createClient() {
   const F = window.__fake;
   window.__tables = [];
   const listeners = [];
-  window.__authFire = (session) => { F.session = session; listeners.forEach((cb) => cb(session ? 'SIGNED_IN' : 'SIGNED_OUT', session)); };
-  const result = (table, single) => Promise.resolve(F.fail ? { data: null, error: new Error('down') } : { data: single ? (F.tables[table] ?? null) : (F.tables[table] ?? []), error: null });
+  // The session survives page loads in this fake (like Supabase's own storage): '__fake_session' in localStorage.
+  const current = () => { const s = localStorage.getItem('__fake_session'); return s === null ? F.session : JSON.parse(s); };
+  const fire = (session) => listeners.forEach((cb) => cb(session ? 'SIGNED_IN' : 'SIGNED_OUT', session));
+  window.__authFire = (session) => { F.session = session; localStorage.removeItem('__fake_session'); fire(session); };
+  const result = (table, single, eq) => Promise.resolve(F.fail ? { data: null, error: new Error('down') }
+    : { data: single ? ((table === 'community' && F.profiles && eq) ? (F.profiles[eq] ?? null) : (F.tables[table] ?? null)) : (F.tables[table] ?? []), error: null });
   return {
     auth: {
-      getSession: async () => ({ data: { session: F.session }, error: null }),
+      getSession: async () => ({ data: { session: current() }, error: null }),
       onAuthStateChange: (cb) => { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
+      // Fake provider round trip: https://provider.test/ is answered by the test with a redirect to /bbs.html.
+      signInWithOAuth: async ({ provider, options }) => {
+        localStorage.setItem('__fake_oauth', JSON.stringify({ provider, options }));
+        return { data: { url: 'https://provider.test/authorize?provider=' + provider + '&redirect_to=' + encodeURIComponent(options.redirectTo) }, error: null };
+      },
+      exchangeCodeForSession: async (code) => {
+        const user = (F.users || {})[code];
+        if (!user) return { data: null, error: new Error('invalid code') };
+        const session = { user };
+        localStorage.setItem('__fake_session', JSON.stringify(session));
+        setTimeout(() => fire(session), 0);
+        return { data: { session }, error: null };
+      },
+      signOut: async (opts) => {
+        localStorage.setItem('__fake_signout', JSON.stringify(opts || null));
+        localStorage.setItem('__fake_session', 'null');
+        setTimeout(() => fire(null), 0);
+        return { error: null };
+      },
     },
     from(table) {
       window.__tables.push(table);
-      const q = { select: () => q, eq: () => q, gt: () => q, order: () => q, limit: () => result(table, false), maybeSingle: () => result(table, true) };
+      let eqv = null;
+      const q = { select: () => q, eq: (_k, v) => { eqv = v; return q; }, gt: () => q, order: () => q, limit: () => result(table, false), maybeSingle: () => result(table, true, eqv) };
       return q;
     },
     channel() { throw new Error('realtime not expected in the Clubhouse'); },
@@ -341,6 +365,76 @@ def main():
         check(not errors, f'no console errors without presence: {errors[:2]}')
         ctx.close()
 
+        # Sign-in from inside the Clubhouse: provider round trip through the site's approved return address
+        signin_fake = {'session': None, 'tables': {'published_community_needs': [NEED]},
+                       'users': {'code-google': {'id': 'u-ada'}, 'code-github': {'id': 'u-ben'}},
+                       'profiles': {'u-ada': {'name': 'Ada Test', 'is_disabled': False}, 'u-ben': {'name': 'Ben Test', 'is_disabled': False}},
+                       'presence': {'rooms': {'lobby': ['Bea']}}}
+        for mobile in (False, True):
+            label = 'iPhone' if mobile else 'desktop'
+            ctx, page, errors, outside = page_for(b, signin_fake, mobile=mobile)
+            def provider(r, outcome={'mode': 'ok'}):
+                q = dict(x.split('=', 1) for x in r.request.url.split('?', 1)[1].split('&'))
+                code = 'code-' + q['provider']
+                back = BASE + '/bbs.html' + ('?error=access_denied&error_description=The+user+denied' if outcome['mode'] == 'cancel' else '?code=' + code)
+                return r.fulfill(status=302, headers={'Location': back})
+            outcome = {'mode': 'ok'}
+            ctx.route('https://provider.test/**', lambda r: provider(r, outcome))
+            type_cmds(page, ['sam', 'skip', 'n', 'look'])
+            moves_before = page.inner_text('#stScore') if not mobile else None
+            check(page.text_content('#who') == 'Visiting · not signed in' and page.locator('#signinTop').is_visible(), f'visitors see an obvious Sign in button ({label})')
+            check('Lobby' in page.inner_text('#stRoom'), f'anonymous play works before signing in ({label})')
+            if mobile:
+                page.tap('#signinTop'); page.wait_for_timeout(400)
+                check(page.locator('#side').is_visible() and page.evaluate("document.activeElement && document.activeElement.dataset.auth") == 'google', 'on iPhone, Sign in opens the panel on the provider buttons')
+                page.tap('[data-auth="google"]')
+            else:
+                check(page.locator('[data-auth="google"]').is_visible() and page.locator('[data-auth="github"]').is_visible(), 'Google and GitHub buttons in the panel (desktop)')
+                page.click('[data-auth="google"]')
+            page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
+            oauth = page.evaluate("JSON.parse(localStorage.getItem('__fake_oauth'))")
+            check(oauth['provider'] == 'google' and oauth['options']['redirectTo'] == BASE + '/bbs.html' and oauth['options']['queryParams'] == {'prompt': 'select_account'},
+                  f'sign-in uses the existing provider and return address ({label}): {oauth}')
+            check(page.url == BASE + '/clubhouse/', f'back in the Clubhouse with the code removed from the address ({label}): {page.url}')
+            check(page.text_content('#who') == 'Signed in as Ada Test' and 'Signed in' in page.text_content('#authNote'), f'signed in as the existing member ({label})')
+            check('Lobby' in page.inner_text('#stRoom') and (mobile or page.inner_text('#stScore') == moves_before), f'room and progress preserved across sign-in ({label})')
+            check(page.text_content('#presenceBtn') == 'Appear to members here' and page.evaluate('window.__rpc') is None, f'presence stays off after signing in ({label})')
+            check(not page.locator('#signinTop').is_visible() and page.locator('#signoutBtn').count() == 1, f'Sign in gives way to Sign out ({label})')
+            page.reload(); page.wait_for_timeout(1000)
+            check(page.text_content('#who') == 'Signed in as Ada Test' and 'Lobby' in page.inner_text('#stRoom'), f'session and room restored on reload ({label})')
+            if mobile:
+                page.tap('#panelBtn'); page.wait_for_timeout(300)
+                page.tap('#signoutBtn')
+            else:
+                page.click('#signoutBtn')
+            page.wait_for_timeout(800)
+            check(page.text_content('#who') == 'Visiting · not signed in' and page.evaluate("localStorage.getItem('__fake_signout')") == '{"scope":"local"}', f'Sign out ends this browser session ({label})')
+            check('Lobby' in page.inner_text('#stRoom') and 'still saved' in page.text_content('#authNote'), f'gameplay continues after sign-out ({label})')
+            if not mobile:
+                # Account switching: sign in again with the other provider as another member
+                page.click('[data-auth="github"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
+                check(page.text_content('#who') == 'Signed in as Ben Test', 'switching to another account works')
+                page.click('#signoutBtn'); page.wait_for_timeout(600)
+                # Cancelled at the provider
+                outcome['mode'] = 'cancel'
+                page.click('[data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1000)
+                check(page.url == BASE + '/clubhouse/' and 'cancelled' in page.text_content('#authNote') and page.text_content('#who') == 'Visiting · not signed in', 'a cancelled sign-in returns with a plain note')
+                # The game's own SIGN IN command offers the same buttons
+                type_cmds(page, ['sign in'])
+                check(page.locator('#out button.k[data-c="sign in google"]').count() >= 1 and page.locator('#out button.k[data-c="sign in github"]').count() >= 1, 'SIGN IN in the game offers Google and GitHub')
+            check(not [e for e in errors if 'ERR_FAILED' not in e], f'no console errors around sign-in ({label}): {errors[:2]}')
+            # bbs.html's own head (fonts, analytics) starts loading before its first script forwards back; nothing else.
+            bbs_head = ('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/', 'https://www.googletagmanager.com/gtag/js')
+            check(not [u for u in outside if not u.startswith(bbs_head)], f'no unexpected outside requests ({label}): {outside[:2]}')
+            ctx.close()
+
+        # A plain BBS sign-in (no Clubhouse note) is not redirected
+        ctx = b.new_context()
+        ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) and '/assets/js/bbs' not in r.request.url else r.abort())
+        page = ctx.new_page(); page.goto(BASE + '/bbs.html?code=from-bbs'); page.wait_for_timeout(500)
+        check('/bbs.html' in page.url, f'BBS sign-ins are untouched: {page.url}')
+        ctx.close()
+
         # 320px
         ctx = b.new_context(viewport={'width': 320, 'height': 640}, is_mobile=True, has_touch=True)
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else (r.fulfill(status=200, content_type='application/javascript', body=FAKE_SUPABASE) if 'esm.sh' in r.request.url else r.abort()))
@@ -349,6 +443,7 @@ def main():
         type_cmds(page, ['sam', 'skip', 'n', 'look'])
         sw = page.evaluate('document.documentElement.scrollWidth')
         check(sw <= 320, f'no horizontal overflow at 320px ({sw})')
+        check(page.locator('#signinTop').is_visible() and page.locator('#panelBtn').is_visible() and page.locator('#ea').is_visible(), 'status bar keeps Early access, Sign in and Panel at 320px')
         ctx.close()
 
         # Homepage navigation: desktop and mobile menu
