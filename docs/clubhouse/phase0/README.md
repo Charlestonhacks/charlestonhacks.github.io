@@ -51,6 +51,8 @@ The exact monthly Realtime message count is only on the dashboard's usage page.
 | 50 | 24,000 | 0 | 114,750 |
 | Worst case under the draft's per-member cap (50 members, 240 announcements/h each) | — | 0 | about 612,000/hour, so the 2 million monthly quota would last roughly three hours |
 
+> These were the first measurements, before names were limited to the visitor's room and capacity to 50. The revised design measured 1.8–12 MB/h for 10–50 visible visitors and 18 MB/h in the worst case. The current figures are in innovation-engine `docs/CLUBHOUSE_PRESENCE.md`.
+
 The registry's polling cost was **measured on a local Supabase stack** (innovation-engine#549 CI, one combined request every 10 s, about 3% of syncs changing room):
 
 | Visible visitors | Requests/hour | DB time per sync | Egress/hour (uncompressed bodies + headers) |
@@ -86,5 +88,5 @@ GitHub-hosted runners have Docker, so the workflow `clubhouse-presence-integrati
 ## Decisions for the owner
 
 These are tracked in innovation-engine#549:
-1. The egress budget: keep the 200-tab cap, lower it, or scope names to the caller's room.
-2. Approval of the migration for manual application.
+1. ~~The egress budget~~: decided 14 Dec 2026. Capacity is 50, with names only within the visitor's room.
+2. Approval of the migration for manual application, then of the Clubhouse deployment.
