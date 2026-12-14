@@ -1,0 +1,43 @@
+/**
+ * clubhouse/real-core.js
+ * Pure validation helpers for real data. No imports, no network, testable under Node.
+ */
+
+/** Same rule as homepage-events.js, kept local so a stale cached module can't break it. */
+export function nearifyLabel(isCharlestonHacks, startMs, now) {
+  if (isCharlestonHacks) return 'Check in on Nearify';
+  if (!Number.isFinite(startMs)) return null;
+  return new Date(startMs).toDateString() === new Date(now).toDateString() ? 'Remember who you meet (Nearify)' : null;
+}
+
+export function safeHttps(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch (_) { return null; }
+}
+
+/** Validates one published community need. Mirrors Innovation Engine's login preview. */
+export function validNeed(row) {
+  const url = safeHttps(row && row.action_url);
+  if (!row || typeof row.need_title !== 'string' || !row.need_title.trim() || typeof row.need_summary !== 'string'
+    || !row.need_summary.trim() || !Array.isArray(row.capabilities) || !url) return null;
+  return {
+    title: row.need_title.trim().slice(0, 120),
+    summary: row.need_summary.trim().slice(0, 280),
+    organization: typeof row.organization_name === 'string' ? row.organization_name.trim().slice(0, 80) : '',
+    capabilities: row.capabilities.filter((v) => typeof v === 'string' && v.trim()).slice(0, 3).map((v) => v.trim().slice(0, 40)),
+    actionLabel: typeof row.action_label === 'string' && row.action_label.trim() ? row.action_label.trim().slice(0, 40) : 'Learn more',
+    actionUrl: url,
+  };
+}
+
+/** Classifies a session and community profile the same way the BBS posting check does. */
+export function identityFrom(user, profile) {
+  if (!user) return { state: 'visitor', name: '' };
+  if (!profile) return { state: 'no-profile', name: '' };
+  if (profile.is_disabled) return { state: 'disabled', name: '' };
+  const name = typeof profile.name === 'string' && profile.name.trim() ? (profile.name.replace(/[[\]{}()<>]/g, '').trim().slice(0, 60) || 'member') : 'member';
+  return { state: 'member', name };
+}
+

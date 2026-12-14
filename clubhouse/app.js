@@ -1,0 +1,239 @@
+/**
+ * clubhouse/app.js
+ * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
+ */
+
+import { createGame, DOORS, STORAGE_KEY, CHARACTER_MARK } from './engine.js';
+import { createReal, safeHttps } from './real.js';
+
+const $ = (s) => document.querySelector(s);
+const out = $('#out');
+const cmd = $('#cmd');
+const finePointer = window.matchMedia('(pointer: fine)').matches;
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- storage (browser-local only) */
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (_) { return null; } },
+  save(s) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {} },
+  clear() { try { localStorage.removeItem(STORAGE_KEY); } catch (_) {} },
+};
+
+/* ---------------- rendering */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MARK_HTML = `<span class="fx" aria-hidden="true" title="fictional character">${CHARACTER_MARK}</span><span class="sr"> (character)</span>`;
+
+function markup(text) {
+  return esc(text)
+    .replace(/\[\[(.+?)\|(.+?)\]\]/g, (m, a, b) => `<button type="button" class="k" data-c="${b}">${a}</button>`)
+    .replace(/\{(.+?)\}/g, (m, a) => `<button type="button" class="k" data-c="examine ${a}">${a}</button>`)
+    .replace(/\(\((.+?)\|(\w+)\)\)/g, (m, label, id) => DOORS[id]
+      ? (DOORS[id].href.startsWith('mailto:')
+        ? `<a class="door" href="${esc(DOORS[id].href)}">${label}</a>`
+        : `<a class="door" href="${esc(DOORS[id].href)}" target="_blank" rel="noopener noreferrer">${label} ↗<span class="sr"> (opens in a new tab)</span></a>`)
+      : label)
+    .replace(new RegExp(CHARACTER_MARK, 'g'), MARK_HTML);
+}
+
+function para(cls) { const p = document.createElement('p'); if (cls) p.className = cls; return p; }
+function append(node) { out.appendChild(node); while (out.children.length > 400) out.firstChild.remove(); out.scrollTop = out.scrollHeight; }
+
+const MURAL = { '.': 'm-sky', o: 'm-moon', '*': 'm-star', '~': 'm-teal', '#': 'm-leaf', '|': 'm-trunk', p: 'm-pink', y: 'm-yellow', b: 'm-blue', g: 'm-green', r: 'm-red', v: 'm-violet' };
+
+function linkNode(part) {
+  const href = part.href && (part.href.startsWith('/') && !part.href.startsWith('//') ? part.href : safeHttps(part.href));
+  if (!href) return document.createTextNode(part.text);
+  const a = document.createElement('a');
+  a.className = 'door'; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.textContent = part.text;
+  const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = ' (opens in a new tab)'; a.appendChild(sr);
+  if (part.action === 'idea') {
+    a.addEventListener('click', () => {
+      try { navigator.clipboard.writeText(part.value).then(() => note('Idea copied. Paste it into a new project in Innovation Engine.'), () => {}); } catch (_) {}
+    });
+  }
+  return a;
+}
+
+function print(item) {
+  if (item.kind === 'text') { const p = para(item.cls); p.innerHTML = markup(item.text); append(p); return; }
+  if (item.kind === 'rich') {
+    const p = para('rich ' + (item.cls || ''));
+    item.parts.forEach((part) => p.appendChild(typeof part === 'string' ? document.createTextNode(part) : linkNode(part)));
+    append(p); return;
+  }
+  if (item.kind === 'pre') { const pre = document.createElement('pre'); pre.textContent = item.text; append(pre); return; }
+  if (item.kind === 'mural') {
+    const pre = document.createElement('pre'); pre.className = 'mural'; pre.setAttribute('role', 'img'); pre.setAttribute('aria-label', 'Pixel mural: a moon, a palmetto, the harbor and pastel houses');
+    item.rows.forEach((row, i) => {
+      [...row].forEach((ch) => { const s = document.createElement('span'); s.className = MURAL[ch] || 'm-sky'; s.textContent = '█'; pre.appendChild(s); });
+      if (i < item.rows.length - 1) pre.appendChild(document.createTextNode('\n'));
+    });
+    append(pre); return;
+  }
+  if (item.kind === 'spark') {
+    const pre = document.createElement('pre'); pre.className = 'reels'; pre.setAttribute('aria-hidden', 'true'); append(pre);
+    const draw = () => item.reels.map((r) => r[Math.floor(Math.random() * r.length)].slice(0, 14).padEnd(14)).join(' | ');
+    if (reduceMotion()) { pre.textContent = '[ ✦ ✦ ✦ ]'; return; }
+    let n = 0; const iv = setInterval(() => { pre.textContent = '[ ' + draw() + ' ]'; sound('tick'); if (++n > 12) { clearInterval(iv); pre.textContent = '[ ✦ ✦ ✦ ]'; } }, 70);
+  }
+}
+function note(text) { print({ kind: 'text', text, cls: 'amb' }); }
+
+/* ---------------- side panel */
+function renderSide() {
+  const s = game.snapshot();
+  $('#stRoom').textContent = s.roomName + (s.name ? '  ·  ' + s.name : '');
+  $('#stScore').textContent = `Score ${s.score}/${s.max} · Moves ${s.moves}`;
+
+  const id = real.identity();
+  const idText = { member: `Signed in as ${id.name}`, checking: 'Checking sign-in…', 'no-profile': 'Signed in · no active member profile', disabled: 'Signed in · member features unavailable', unknown: 'Sign-in couldn\'t be checked', visitor: 'Visiting · not signed in' }[id.state];
+  $('#who').textContent = idText;
+  $('#signin').hidden = id.state === 'member' || id.state === 'checking';
+
+  const ev = real.events();
+  const evBox = $('#nextEvent'); evBox.replaceChildren();
+  if (ev.status === 'loading') evBox.textContent = 'Loading the calendar…';
+  else if (ev.featured) {
+    const t = document.createElement('div'); t.className = 'evt'; t.textContent = ev.featured.title;
+    const w = document.createElement('div'); w.className = 'dim'; w.textContent = ev.featured.when + ' · ' + ev.featured.badge;
+    evBox.append(t, w);
+    if (ev.featured.link) evBox.appendChild(linkNode({ text: ev.featured.linkLabel + ' ↗', href: ev.featured.link }));
+  } else evBox.textContent = ev.status === 'unavailable' ? 'Calendar unreachable right now.' : 'No CharlestonHacks event scheduled.';
+
+  const map = $('#map'); map.replaceChildren();
+  s.rooms.forEach((r) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rm' + (r.id === s.room ? ' here' : '') + (r.id === 'sandbox' ? ' wide' : '');
+    b.disabled = !r.known; b.dataset.c = 'go to ' + (r.id === 'cellar' ? 'archive' : r.id);
+    b.setAttribute('aria-label', (r.known ? r.name : 'Unknown room') + (r.id === s.room ? ', you are here' : '') + (r.chars.length ? ', characters: ' + r.chars.map((c) => c.name).join(', ') : ''));
+    const n = document.createElement('span'); n.textContent = r.known ? r.name : '???'; b.appendChild(n);
+    const line = document.createElement('span'); line.className = 'occ';
+    if (r.id === s.room) { const me = document.createElement('i'); me.className = 'me'; me.textContent = '@'; line.appendChild(me); }
+    r.chars.forEach((c) => { const i = document.createElement('i'); i.className = 'c-' + c.id; i.textContent = c.name[0]; i.title = c.name + ' (character)'; line.appendChild(i); });
+    if (s.cat === r.id) { const i = document.createElement('i'); i.textContent = 'c'; i.title = 'Pixel the cat'; line.appendChild(i); }
+    b.appendChild(line); map.appendChild(b);
+  });
+
+  $('#case').replaceChildren(...s.trophies.map((t) => { const d = document.createElement('div'); d.textContent = t.state === 'case' ? '■ ' + t.name : t.state === 'carrying' ? '□ ' + t.name + ' (carrying)' : '□ ?'; if (t.state === 'case') d.className = 'got'; return d; }));
+  const yarn = $('#yarn');
+  yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
+  $('#snd').textContent = AU.on ? 'on' : 'off';
+  $('#snd').setAttribute('aria-pressed', String(AU.on));
+  chips(s);
+}
+
+function chips(s) {
+  const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
+  const list = game.mode === 'normal' ? ['LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
+  $('#chips').replaceChildren(...list.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c; return b; }));
+}
+
+/* ---------------- sound (generative, starts only on request) */
+const AU = { ctx: null, on: false, next: 0, step: 0, chord: 0, timer: null, station: 0 };
+const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+function audioInit() {
+  if (AU.ctx) return;
+  const A = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = A;
+  AU.master = A.createGain(); AU.master.gain.value = 0.5; AU.master.connect(A.destination);
+  AU.music = A.createGain(); AU.music.gain.value = 0.4; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; AU.music.connect(lp); lp.connect(AU.master);
+  AU.fx = A.createGain(); AU.fx.gain.value = 0.6; AU.fx.connect(AU.master);
+  const b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; AU.noise = b;
+}
+function tone(f, t, dur, type, vol, dest, att = 0.01) { const A = AU.ctx; const o = A.createOscillator(); const g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(dest || AU.music); o.start(t); o.stop(t + dur + 0.05); }
+function nz(t, dur, vol, freq, type = 'highpass', dest) { const A = AU.ctx; const s = A.createBufferSource(); s.buffer = AU.noise; const f = A.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = A.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(dest || AU.music); s.start(t, Math.random()); s.stop(t + dur + 0.02); }
+const CH = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
+function sched() {
+  if (!AU.on) return;
+  const A = AU.ctx; const room = game.state.room;
+  AU.music.gain.setTargetAtTime(0.4 * (room === 'lounge' ? 1 : ['cellar', 'roof', 'porch'].includes(room) ? 0.25 : 0.5), A.currentTime, 0.4);
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  const spb = h >= 21 || h < 6 ? 0.46 : 0.38;
+  while (AU.next < A.currentTime + 0.4) {
+    const t = AU.next; const s = AU.step;
+    if (AU.station === 0) {
+      if (s % 16 === 0) { AU.chord = (AU.chord + 1) % 4; CH[AU.chord].forEach((m) => tone(mtof(m), t, spb * 16, 'triangle', 0.045, null, 0.9)); }
+      if (s % 8 === 0) tone(mtof(CH[AU.chord][0] - 24), t, 0.5, 'sine', 0.2);
+      if (s % 8 === 4) nz(t, 0.12, 0.1, 1800, 'bandpass');
+      if (s % 2) nz(t, 0.04, 0.025, 7000);
+      if (Math.random() < 0.25) tone(mtof(CH[AU.chord][Math.floor(Math.random() * 4)] + 12), t, 1.2, 'sine', 0.05);
+    } else if (AU.station === 1) {
+      tone(mtof(60 + [0, 3, 5, 7, 10, 12][Math.floor(Math.random() * 6)] + (s % 4 === 0 ? 12 : 0)), t, 0.12, 'square', 0.02);
+    } else {
+      nz(t, spb * 1.2, 0.05, 1500, 'bandpass'); if (Math.random() < 0.6) tone(1800 + Math.random() * 1400, t + Math.random() * spb, 0.05, 'sine', 0.03);
+    }
+    AU.step++; AU.next += spb;
+  }
+}
+function sound(what) {
+  if (what === 'on') {
+    try { audioInit(); AU.ctx.resume(); } catch (_) { note('This browser blocked sound.'); return; }
+    AU.on = true; if (!AU.timer) { AU.next = AU.ctx.currentTime + 0.1; AU.timer = setInterval(sched, 100); }
+    note('Sound on. The jukebox is loudest in the lounge. SOUND OFF to mute.'); renderSide(); return;
+  }
+  if (what === 'off') { AU.on = false; if (AU.ctx) AU.ctx.suspend(); note('Sound off.'); renderSide(); return; }
+  if (what === 'next') { AU.station = (AU.station + 1) % 3; if (!AU.on) sound('on'); return; }
+  if (!AU.on || !AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  if (what === 'ding') [0, 4, 7, 12].forEach((n, i) => tone(mtof(72 + n), t + i * 0.08, 0.5, 'triangle', 0.06, AU.fx));
+  if (what === 'tick') tone(1500 + Math.random() * 700, t, 0.03, 'square', 0.02, AU.fx);
+  if (what === 'key') nz(t, 0.03, 0.05, 2500, 'bandpass', AU.fx);
+  if (what === 'hiss') nz(t, 1.2, 0.08, 3000, 'highpass', AU.fx);
+  if (what === 'theremin') { let at = t; for (let i = 0; i < 10; i++) { const f = 220 * 2 ** ([0, 2, 4, 7, 9, 12][Math.floor(Math.random() * 6)] / 12); const o = AU.ctx.createOscillator(); const g = AU.ctx.createGain(); o.frequency.setValueAtTime(f * 0.97, at); o.frequency.linearRampToValueAtTime(f, at + 0.08); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.1, at + 0.05); g.gain.linearRampToValueAtTime(0.0001, at + 0.35); o.connect(g); g.connect(AU.fx); o.start(at); o.stop(at + 0.4); at += 0.3; } }
+}
+function effect(fx) {
+  if (reduceMotion()) return;
+  if (fx === 'disco') { document.body.classList.add('disco'); setTimeout(() => document.body.classList.remove('disco'), 6000); }
+  if (fx === 'flicker') { document.body.classList.add('flicker'); setTimeout(() => document.body.classList.remove('flicker'), 1200); }
+  if (fx === 'confetti') {
+    const pre = document.createElement('pre'); pre.setAttribute('aria-hidden', 'true');
+    const cls = Object.values(MURAL).slice(1);
+    for (let r = 0; r < 3; r++) { for (let i = 0; i < 40; i++) { const s = document.createElement('span'); s.className = cls[Math.floor(Math.random() * cls.length)]; s.textContent = '*~+o.:'[Math.floor(Math.random() * 6)]; pre.appendChild(s); } pre.appendChild(document.createTextNode('\n')); }
+    append(pre);
+  }
+}
+
+/* ---------------- boot */
+let offeredName = false;
+const real = createReal({ onChange: (what) => {
+  renderSide();
+  const id = real.identity();
+  if (what === 'identity' && !offeredName && game.mode === 'name' && id.state === 'member') {
+    offeredName = true;
+    note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
+  }
+} });
+const game = createGame({ io: { print, sound, effect }, store, real });
+
+function run(text) { sound('key'); game.run(text); renderSide(); }
+const history = []; let hi = 0;
+cmd.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { const v = cmd.value; cmd.value = ''; if (v.trim()) { history.push(v); hi = history.length; } run(v); }
+  else if (e.key === 'ArrowUp' && hi > 0) { hi--; cmd.value = history[hi] || ''; e.preventDefault(); }
+  else if (e.key === 'ArrowDown' && hi < history.length) { hi++; cmd.value = history[hi] || ''; }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-c]');
+  if (!b) return;
+  if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);
+  if (b.closest('#out') || b.closest('#chips')) run(b.dataset.c);
+  else { sound('key'); game.meta(b.dataset.c); renderSide(); }
+  if (finePointer) cmd.focus();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { togglePanel(false); $('#panelBtn').focus(); return; }
+  if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
+});
+$('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
+function togglePanel(open) {
+  const on = open === undefined ? !document.body.classList.contains('panel-open') : open;
+  document.body.classList.toggle('panel-open', on);
+  $('#panelBtn').setAttribute('aria-expanded', String(on));
+  if (on) $('#side').focus();
+}
+$('#panelBtn').addEventListener('click', () => togglePanel());
+
+setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 30000);
+game.boot();
+renderSide();
+real.start();
+if (finePointer) cmd.focus();
