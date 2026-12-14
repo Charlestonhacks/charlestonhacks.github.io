@@ -215,7 +215,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-c]');
   if (!b) return;
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);
-  run(b.dataset.c);
+  if (b.closest('#out') || b.closest('#chips')) run(b.dataset.c);
+  else { sound('key'); game.meta(b.dataset.c); renderSide(); }
   if (finePointer) cmd.focus();
 });
 document.addEventListener('keydown', (e) => {

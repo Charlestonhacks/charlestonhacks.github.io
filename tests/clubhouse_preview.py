@@ -205,6 +205,11 @@ def main():
         # Sandbox cabinet, feedback and the early-access label (iPhone size)
         ctx, page, errors, _ = page_for(b, visitor, mobile=True)
         check(page.locator('#ea').is_visible() and page.inner_text('#ea').lower() == 'early access', 'early-access label visible on iPhone')
+        check(page.locator('#out a.door[href="/bbs.html"]').first.is_visible(), 'BBS link visible on arrival with no gameplay (iPhone)')
+        page.tap('#panelBtn'); page.wait_for_timeout(300)
+        check(page.locator('#bbsLink').is_visible(), 'Lounge terminal link is the first thing in the panel')
+        page.tap('#side button[data-c="real"]'); page.wait_for_timeout(200)
+        check("WHAT'S REAL HERE" in out_text(page) and 'Nice to meet you' not in out_text(page), 'panel buttons do not get taken as a name during onboarding')
         type_cmds(page, ['sam', 'skip', 'n', 'n', 'games', 'play tide lock'])
         for n in '1234':
             page.locator('#out button.k[data-c="%s"]' % n).last.tap()

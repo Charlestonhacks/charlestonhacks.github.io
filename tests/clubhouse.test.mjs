@@ -186,6 +186,7 @@ test('real-data helpers reject unsafe or incomplete records', () => {
   assert.equal(identityFrom({ id: 'u' }, null).state, 'no-profile');
   assert.equal(identityFrom({ id: 'u' }, { name: 'X', is_disabled: true }).state, 'disabled');
   assert.deepEqual(identityFrom({ id: 'u' }, { name: ' Ada ', is_disabled: false }), { state: 'member', name: 'Ada' });
+  assert.equal(identityFrom({ id: 'u' }, { name: '[[x|restart]] {Ada} ((y|bbs))', is_disabled: false }).name, 'x|restart Ada y|bbs');
   assert.equal(nearifyLabel(true, 0, 0), 'Check in on Nearify');
   assert.equal(nearifyLabel(false, Date.parse('2026-12-14T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), 'Remember who you meet (Nearify)');
   assert.equal(nearifyLabel(false, Date.parse('2026-12-20T15:00:00Z'), Date.parse('2026-12-14T16:00:00Z')), null);
@@ -253,6 +254,18 @@ test('early access label and feedback are inside the Clubhouse', () => {
   const h = harness();
   h.game.boot();
   assert.match(h.text(), /EARLY ACCESS/);
+});
+
+test('panel commands never become a name or a game move, and the BBS needs no gameplay', () => {
+  const h = harness();
+  h.game.boot();
+  assert.match(h.text(), /Looking for the BBS\? It's the Lounge terminal: \(\(CharlestonHacks BBS\|bbs\)\)/);
+  ['real', 'feedback', 'sign in', 'go to lounge'].forEach((c) => h.game.meta(c));
+  assert.equal(h.game.state.name, null);
+  assert.equal(h.game.mode, 'name');
+  assert.match(h.text(), /WHAT'S REAL HERE[\s\S]*EARLY ACCESS[\s\S]*Type a name first/);
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<a id="bbsLink" href="\/bbs.html"[^>]*>Lounge terminal: open the BBS/);
 });
 
 test('the BBS is reached through the lounge', () => {

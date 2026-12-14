@@ -922,6 +922,7 @@ Not here yet:
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
     out('An interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
+    out('Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); }
     else {
       mode = 'name';
@@ -931,8 +932,16 @@ Not here yet:
     }
   }
 
+  /** Panel and status-bar commands. These work in any mode, so a button is never taken as a name or a game move. */
+  function meta(c) {
+    const allowed = { real: realStatus, feedback, 'sign in': signIn, help };
+    if (mode === 'normal') { run(c); return; }
+    if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); save(); return; }
+    out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
+  }
+
   return {
-    run, boot, ambient,
+    run, boot, ambient, meta,
     get mode() { return mode; },
     get state() { return S; },
     snapshot() {

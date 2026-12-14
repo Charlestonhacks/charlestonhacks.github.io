@@ -37,7 +37,7 @@ export function identityFrom(user, profile) {
   if (!user) return { state: 'visitor', name: '' };
   if (!profile) return { state: 'no-profile', name: '' };
   if (profile.is_disabled) return { state: 'disabled', name: '' };
-  const name = typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim().slice(0, 60) : 'member';
+  const name = typeof profile.name === 'string' && profile.name.trim() ? (profile.name.replace(/[[\]{}()<>]/g, '').trim().slice(0, 60) || 'member') : 'member';
   return { state: 'member', name };
 }
 

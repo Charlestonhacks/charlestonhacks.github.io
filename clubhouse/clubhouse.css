@@ -71,6 +71,8 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
 .line { font-size: 18px; }
 .evt { color: var(--hi); }
 .dim { color: var(--dim); }
+.lounge { font-size: 20px; margin-top: 8px; }
+.lounge a { color: var(--real); text-shadow: 0 0 6px #3f9a; text-underline-offset: 3px; }
 .doors { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 19px; }
 .link { background: none; border: 0; padding: 0; color: var(--hi); text-decoration: underline dotted; text-underline-offset: 3px; min-height: 32px; font-size: 19px; }
 .legend { font-size: 16px; color: var(--dim); }
