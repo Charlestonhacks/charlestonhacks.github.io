@@ -143,11 +143,14 @@ export function createYarnWall({
     const ns = nodes.map((n) => { const p = prev.get(n.id); return { ...n, x: p ? p.x : W / 2 + (Math.random() - 0.5) * 300, y: p ? p.y : H / 2 + (Math.random() - 0.5) * 300, vx: 0, vy: 0, fx: n.id === 'you' ? W / 2 : null, fy: n.id === 'you' ? H / 2 : null }; });
     const es = edges.map((e) => ({ ...e }));
     if (sim) sim.stop();
-    // Innovation Engine's force set (link, charge, center, collision), spaced for polaroids.
+    // Innovation Engine's force set (link, charge, collision), spaced for polaroids. Its centring
+    // force is replaced by gentle x/y pulls: "you" is pinned at the centre here, and a centroid
+    // force would drag everyone back onto you each tick, piling the polaroids up.
     sim = d3.forceSimulation(ns)
-      .force('link', d3.forceLink(es).id((d) => d.id).distance((e) => (e.kind === 'connection' ? 170 : 140)))
+      .force('link', d3.forceLink(es).id((d) => d.id).distance((e) => (e.kind === 'connection' ? 170 : 140)).strength(0.9))
       .force('charge', d3.forceManyBody().strength(-420))
-      .force('center', d3.forceCenter(W / 2, H / 2))
+      .force('x', d3.forceX(W / 2).strength(0.03))
+      .force('y', d3.forceY(H / 2).strength(0.03))
       .force('collision', d3.forceCollide().radius(58));
 
     board.replaceChildren();
@@ -215,7 +218,7 @@ export function createYarnWall({
   function resetZoom(reheat) {
     if (!zoomer) return;
     d3.select(svg).call(zoomer.transform, d3.zoomIdentity);
-    if (reheat && sim) { const r = svg.getBoundingClientRect(); sim.force('center').x(r.width / 2).y(r.height / 2); const you = sim.nodes().find((n) => n.id === 'you'); if (you) { you.fx = r.width / 2; you.fy = r.height / 2; } sim.alpha(0.4).restart(); }
+    if (reheat && sim) { const r = svg.getBoundingClientRect(); sim.force('x').x(r.width / 2); sim.force('y').y(r.height / 2); const you = sim.nodes().find((n) => n.id === 'you'); if (you) { you.fx = r.width / 2; you.fy = r.height / 2; } sim.alpha(0.4).restart(); }
   }
   /** Zoom so every polaroid is on screen (never closer than 1:1), e.g. on a phone. */
   function fit(ns, W, H) {
