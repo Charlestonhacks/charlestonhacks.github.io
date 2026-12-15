@@ -75,6 +75,7 @@ export function createClient() {
       const P = F.presence;
       if (!P) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
       if (fn === 'clubhouse_presence_leave') return Promise.resolve({ data: null, error: null });
+      if (P.down) return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       if (P.paused) return Promise.resolve({ data: { ok: false, visible: false, reason: 'paused' }, error: null });
       if (P.full) return Promise.resolve({ data: { ok: false, visible: false, reason: 'clubhouse_full' }, error: null });
       const room = args.p_room;

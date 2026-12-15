@@ -34,7 +34,7 @@ jobs:
       - name: Event tests
         run: node tests/homepage-events.test.mjs
       - name: Clubhouse tests
-        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs
+        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs tests/clubhouse-presence-story.test.mjs
       - name: Checker tests
         env:
           PYTHONDONTWRITEBYTECODE: '1'

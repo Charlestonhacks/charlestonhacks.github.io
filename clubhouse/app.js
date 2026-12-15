@@ -6,6 +6,7 @@
 import { createGame, DOORS, CHARACTER_MARK } from './engine.js';
 import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
+import { createPresenceStory, REAL_MARK } from './presence-story.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -58,11 +59,18 @@ function linkNode(part) {
   return a;
 }
 
+// A real member's name: plain text, green ●, and said as "real member" to screen readers.
+function realNode(name) {
+  const s = document.createElement('span'); s.className = 'realname'; s.textContent = name;
+  const m = document.createElement('span'); m.className = 'realmark'; m.setAttribute('aria-hidden', 'true'); m.textContent = REAL_MARK;
+  const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = ' (real member)';
+  s.append(m, sr); return s;
+}
 function print(item) {
   if (item.kind === 'text') { const p = para(item.cls); p.innerHTML = markup(item.text); append(p); return; }
   if (item.kind === 'rich') {
-    const p = para('rich ' + (item.cls || ''));
-    item.parts.forEach((part) => p.appendChild(typeof part === 'string' ? document.createTextNode(part) : linkNode(part)));
+    const p = para('rich ' + (item.cls || '') + (item.parts.some((x) => x && x.real) ? ' has-real' : ''));
+    item.parts.forEach((part) => p.appendChild(typeof part === 'string' ? document.createTextNode(part) : part.real ? realNode(part.text) : linkNode(part)));
     append(p); return;
   }
   if (item.kind === 'pre') { const pre = document.createElement('pre'); pre.textContent = item.text; append(pre); return; }
@@ -219,6 +227,7 @@ function followAccount() {
 }
 function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
+  clearRealLog(); // another person's view of who was here doesn't carry over
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -240,11 +249,27 @@ const real = createReal({ onChange: (what) => {
     note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
   }
 } });
+// Real members arriving and leaving, told in the adventure. Memory only: never saved.
+const story = createPresenceStory();
+function narrate() {
+  const snap = presenceUI.snapshot();
+  // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:
+  // take other members' names out of this window too. A connection outage is not one of these.
+  if (!snap.available || ['off', 'idle', 'refused', 'unavailable'].includes(snap.status)) clearRealLog();
+  story.observe(snap, game.state.room).forEach((parts) => print({ kind: 'rich', parts, cls: 'amb real-line' }));
+}
+function clearRealLog() {
+  const shown = out.querySelectorAll('.has-real');
+  if (!shown.length) return;
+  shown.forEach((p) => p.remove());
+  story.reset();
+  note('(Real members\' names were cleared from this window.)');
+}
 const presenceUI = createPresenceUI({
   getRoom: () => game.state.room,
   roomName: (id) => (game.snapshot().rooms.find((r) => r.id === id) || {}).name || id,
   identity: () => real.identity(),
-  onChange: () => renderSide(),
+  onChange: () => { renderSide(); narrate(); },
 });
 /* ---------------- account: sign in, sign out, return (account.js) */
 const account = createAccount();
