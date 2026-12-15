@@ -199,9 +199,11 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', '.delete(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
+    // Supabase's table delete takes no arguments (Map/Set deletes take a key).
+    assert.ok(!/\.delete\(\s*\)/.test(src), `${f} deletes rows`);
     // Sign-in lives in one file and uses the site's existing providers and approved return address.
     if (f !== 'account.js') for (const auth of ['auth.signInWithOAuth', 'auth.exchangeCodeForSession', 'auth.signOut(']) assert.ok(!src.includes(auth), `${f} calls ${auth}`);
     // The only database call that writes is the presence pair, from one file, through an allowlist.
@@ -209,7 +211,10 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   }
   const ui = readFileSync(new URL('presence-ui.js', dir), 'utf8');
   assert.equal((ui.match(/\.rpc\(/g) || []).length, 1);
-  assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE\]\);/);
+  assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS\]\);/);
+  assert.match(ui, /const SOCIAL_SYNC = 'clubhouse_social_sync';/);
+  assert.match(ui, /export const SOCIAL_CALLS = \['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'\];/);
+  assert.ok(!/admin/.test(ui), 'no admin calls from the Clubhouse');
   assert.match(ui, /const SYNC = 'clubhouse_presence_sync';/);
   assert.match(ui, /const LEAVE = 'clubhouse_presence_leave';/);
   assert.match(ui, /if \(!ALLOWED\.has\(fn\)\) throw/);

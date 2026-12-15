@@ -57,7 +57,8 @@ def main():
         check('no longer here' not in t and 'Doug' not in t, 'leaving a room does not report its members as leaving')
         cp.type_cmds(page, ['look'])
         t = text(page).split('> look')[-1]
-        check('Descartes● is here.' in t and '◇' in t, f'LOOK lists real members (●) alongside characters (◇): {t[-260:]!r}')
+        chars_here = 'characters:' in (page.locator('#map button.rm.here').get_attribute('aria-label') or '')
+        check('Descartes● is here.' in t and (not chars_here or '◇' in t), f'LOOK lists real members (●) alongside any characters here (◇): {t[-260:]!r}')
         check(not re.search(r'Descartes● is here, ', t), 'no invented activity for real members')
 
         page.evaluate("document.querySelector('#out').replaceChildren()")

@@ -117,3 +117,14 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
   #side { position: fixed; inset: auto 0 0 0; max-height: 82dvh; z-index: 20; background: #0b0603; border-top: 2px solid var(--line); padding: 12px 12px max(12px, env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .2s ease; visibility: hidden; box-shadow: 0 -20px 40px #000c; }
   body.panel-open #side { transform: none; visibility: visible; }
 }
+
+/* Real members talking (social-ui.js): green rule, brighter text; characters stay amber. */
+.real-say { border-left: 2px solid var(--real); padding-left: 10px; color: var(--hi); overflow-wrap: anywhere; overflow: hidden; }
+.real-say.amb { border-left-color: #7dff8a55; color: var(--dim); }
+.real-say.to-you { background: #7dff8a14; }
+.msg-more { margin-left: 8px; min-width: 36px; min-height: 32px; padding: 0 8px; background: transparent; color: var(--real); border: 1px solid #7dff8a55; border-radius: 6px; font: inherit; cursor: pointer; vertical-align: middle; }
+.msg-more:focus-visible, .msg-menu button:focus-visible { outline: 2px solid var(--real); outline-offset: 2px; }
+.msg-menu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; color: var(--dim); }
+.msg-menu button { min-height: 36px; padding: 0 12px; background: var(--bg); color: var(--real); border: 1px solid #7dff8a88; border-radius: 6px; font: inherit; cursor: pointer; }
+#chips .chip-real { color: var(--real); border-color: #7dff8a88; }
+.rules { margin: 4px 0 4px 12px; color: var(--hi); }

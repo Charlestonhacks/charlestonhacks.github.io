@@ -10,7 +10,7 @@
   <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261215d">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261216c">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -28,7 +28,7 @@
       </div>
       <div id="inrow">
         <label for="cmd"><span aria-hidden="true">&gt;</span><span class="sr">Command</span></label>
-        <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="240" placeholder="type a command, like LOOK">
+        <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="290" placeholder="type a command, like LOOK">
       </div>
       <div id="chips" aria-label="Suggested commands"></div>
     </main>
@@ -50,6 +50,7 @@
           <ul id="presenceHere" class="here" aria-label="Members in this room (real)" hidden></ul>
           <p id="presenceNote" class="legend" hidden></p>
           <p><button id="presenceBtn" type="button" class="link" aria-pressed="false">Appear to members here</button></p>
+          <p><button type="button" class="link" data-c="talk rules">How talking works</button></p>
         </div>
         <div id="nextEvent" class="line">Loading the calendar…</div>
         <p class="lounge"><a id="bbsLink" href="/bbs.html" target="_blank" rel="noopener noreferrer">Lounge terminal: open the BBS ↗<span class="sr"> (opens in a new tab)</span></a></p>
@@ -73,6 +74,6 @@
       </section>
     </aside>
   </div>
-  <script type="module" src="/clubhouse/app.js?v=20261215d"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261216c"></script>
 </body>
 </html>

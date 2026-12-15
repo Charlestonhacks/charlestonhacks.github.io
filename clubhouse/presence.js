@@ -72,8 +72,15 @@ export function createPresence({
   now = () => Date.now(),
   newSessionId = () => randomSessionId(),
   onChange = () => {},
-  refreshMs = REFRESH_MS,
+  refreshMs = REFRESH_MS, // a number, or a function returning the next interval (social: faster while talking)
   idleMs = IDLE_MS,
+  // Clubhouse social (optional): sync through this function instead, with
+  // extra arguments, and hand each successful answer to onData. If the
+  // database doesn't have it yet, fall back to the presence function for good.
+  syncFn = 'clubhouse_presence_sync',
+  fallbackFn = null,
+  syncArgs = () => ({}),
+  onData = () => {},
 } = {}) {
   if (typeof rpc !== 'function') throw new TypeError('rpc is required');
 
@@ -101,6 +108,8 @@ export function createPresence({
   let generation = 0; // bumps on opt-out / account change; stale responses are dropped
   const stats = { syncs: 0, leaves: 0, overlaps: 0 };
   let active = 0;
+  let fn = syncFn;
+  const every = () => (typeof refreshMs === 'function' ? refreshMs() : refreshMs);
 
   const snapshot = () => ({
     status: s.status, reason: s.reason, room: s.room, optedIn: s.optedIn,
@@ -131,22 +140,28 @@ export function createPresence({
     if (inFlight) { again = true; return inFlight; }
     clearPoll();
     const gen = generation;
-    const args = { p_session: s.session, p_room: s.room, p_known: s.tag };
+    const args = { p_session: s.session, p_room: s.room, p_known: s.tag, ...(fn !== 'clubhouse_presence_sync' ? syncArgs() : {}) };
+    const usedFn = fn;
     active += 1; if (active > 1) stats.overlaps += 1;
     stats.syncs += 1;
     inFlight = (async () => {
       let res;
-      try { res = await rpc('clubhouse_presence_sync', args); } catch (e) { res = { error: e }; }
+      try { res = await rpc(usedFn, args); } catch (e) { res = { error: e }; }
       return res;
     })();
     const res = await inFlight;
     active -= 1;
     inFlight = null;
     if (gen !== generation) return; // opted out or switched accounts meanwhile
+    const missing = res && res.error && (res.error.code === 'PGRST202' || res.error.status === 404);
+    if (missing && usedFn !== 'clubhouse_presence_sync' && fallbackFn) {
+      fn = fallbackFn; // social isn't installed: presence carries on exactly as before
+      return sync();
+    }
     handle(res);
     if (s.status === 'visible' && (s.hidden || !s.online)) { s.status = 'paused'; emit(); }
     if (again) { again = false; return sync(); }
-    if (s.status === 'visible') schedule(refreshMs);
+    if (s.status === 'visible') schedule(every());
     else if (s.status === 'error') schedule(BACKOFF_MS[Math.min(s.failures - 1, BACKOFF_MS.length - 1)]);
   }
 
@@ -178,6 +193,7 @@ export function createPresence({
     }
     s.status = 'visible'; s.reason = null;
     if (!data.unchanged) { const v = cleanView(data); s.shown = v.room; s.people = v.people; s.counts = v.counts; }
+    try { onData(data); } catch { /* the game's handler never stops presence */ }
     s.tag = typeof data.tag === 'string' && /^[0-9a-f]{32}$/.test(data.tag) ? data.tag : null;
     emit();
   }
@@ -277,6 +293,9 @@ export function createPresence({
     },
     // pagehide: stop timers; the lease lapses within 90 s if leave can't finish.
     pageHide() { if (s.optedIn) leave(); clearPoll(); },
+    // Sync now (after sending a message), if visible. Same single flight.
+    syncNow() { if (s.status === 'visible') sync(); },
+    usingFn: () => fn,
     state: snapshot,
     stats: () => ({ ...stats }),
   };

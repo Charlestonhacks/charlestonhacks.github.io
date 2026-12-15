@@ -6,7 +6,8 @@
 import { createGame, DOORS, CHARACTER_MARK } from './engine.js';
 import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
-import { createPresenceStory, REAL_MARK } from './presence-story.js';
+import { createPresenceStory } from './presence-story.js';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -60,12 +61,7 @@ function linkNode(part) {
 }
 
 // A real member's name: plain text, green ●, and said as "real member" to screen readers.
-function realNode(name) {
-  const s = document.createElement('span'); s.className = 'realname'; s.textContent = name;
-  const m = document.createElement('span'); m.className = 'realmark'; m.setAttribute('aria-hidden', 'true'); m.textContent = REAL_MARK;
-  const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = ' (real member)';
-  s.append(m, sr); return s;
-}
+const realNode = (name) => realNodeFor(document, name);
 function print(item) {
   if (item.kind === 'text') { const p = para(item.cls); p.innerHTML = markup(item.text); append(p); return; }
   if (item.kind === 'rich') {
@@ -149,8 +145,15 @@ function renderSide() {
 
 function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
-  const list = game.mode === 'normal' ? ['LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
-  $('#chips').replaceChildren(...list.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c; return b; }));
+  const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
+  const list = game.mode === 'normal' ? [...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
+  $('#chips').replaceChildren(...list.map((c) => {
+    const b = document.createElement('button'); b.type = 'button';
+    if (c === 'SAY…') { b.className = 'chip-real'; b.dataset.say = '1'; b.textContent = 'SAY…'; b.setAttribute('aria-label', 'Say something to the real members here'); return b; }
+    b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c;
+    if (c === 'WAVE' && talk) { b.className = 'chip-real'; b.setAttribute('aria-label', 'Wave to everyone here, real members included'); }
+    return b;
+  }));
 }
 
 /* ---------------- sound (generative, starts only on request) */
@@ -251,6 +254,13 @@ const real = createReal({ onChange: (what) => {
 } });
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
 const story = createPresenceStory();
+// WAVE / SAY between visible members in the same room (social-ui.js). Memory only: never saved.
+const socialUI = createSocialUI({
+  out, append, note,
+  presence: () => presenceUI,
+  identity: () => real.identity(),
+  onChange: () => renderSide(),
+});
 function narrate() {
   const snap = presenceUI.snapshot();
   // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:
@@ -263,6 +273,7 @@ function clearRealLog() {
   if (!shown.length) return;
   shown.forEach((p) => p.remove());
   story.reset();
+  socialUI.reset();
   note('(Real members\' names were cleared from this window.)');
 }
 const presenceUI = createPresenceUI({
@@ -270,6 +281,7 @@ const presenceUI = createPresenceUI({
   roomName: (id) => (game.snapshot().rooms.find((r) => r.id === id) || {}).name || id,
   identity: () => real.identity(),
   onChange: () => { renderSide(); narrate(); },
+  social: { args: () => socialUI.args(), onData: (d) => socialUI.onData(d), interval: () => socialUI.interval() },
 });
 /* ---------------- account: sign in, sign out, return (account.js) */
 const account = createAccount();
@@ -302,7 +314,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  io: { print, sound, effect, social: socialUI, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
@@ -321,6 +333,7 @@ cmd.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowDown' && hi < history.length) { hi++; cmd.value = history[hi] || ''; }
 });
 document.addEventListener('click', (e) => {
+  if (e.target.closest('button[data-say]')) { cmd.value = 'say '; cmd.focus(); cmd.setSelectionRange(4, 4); return; }
   const b = e.target.closest('button[data-c]');
   if (!b) return;
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);

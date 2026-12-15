@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Clubhouse moderation · CharlestonHacks</title>
+  <link rel="stylesheet" href="/clubhouse/moderate/moderate.css?v=20261216a">
+</head>
+<body>
+  <main id="main">
+    <header>
+      <h1>Clubhouse moderation</h1>
+      <p class="dim">For designated moderators. <a href="/clubhouse/">Back to the Clubhouse</a></p>
+    </header>
+    <p id="state" role="status" aria-live="polite">Checking your access…</p>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+    <section id="panel" hidden>
+      <div class="bar">
+        <p id="switches"></p>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <h2 id="openTitle">Open reports</h2>
+      <div id="open"></div>
+      <h2>Silenced members</h2>
+      <div id="silences"></div>
+      <details id="recentBox">
+        <summary>Resolved in the last 30 days</summary>
+        <div id="recent"></div>
+      </details>
+      <details>
+        <summary>How reports are handled</summary>
+        <ul class="dim">
+          <li>Ordinary Clubhouse messages disappear from the server after 10 minutes. Only a reported message is kept, as a copy of that one message.</li>
+          <li>Reports are visible only to designated moderators on this page. The reported member is never told who reported them.</li>
+          <li>Reports are deleted automatically 30 days after they are resolved, and 90 days after they were made at the latest.</li>
+          <li><strong>Remove message</strong> takes it off everyone's screen. <strong>Silence</strong> also stops the member sending messages in the Clubhouse for 1 or 7 days (they can still read). Disabling an account is done through the usual admin process.</li>
+          <li>Talk and reporting can be paused for everyone at once by an operator (innovation-engine <code>ops/clubhouse_social_pause.sql</code>).</li>
+        </ul>
+      </details>
+      <p id="moderators" class="dim"></p>
+    </section>
+  </main>
+  <script type="module" src="/clubhouse/moderate/moderate.js?v=20261216a"></script>
+</body>
+</html>
