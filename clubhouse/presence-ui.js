@@ -11,6 +11,7 @@
  */
 
 import { createPresence, ROOMS } from './presence.js';
+import { readConsent, writeConsent } from './yarnwall.js';
 
 // Release switch for the browser side. Set to false (one line, one deploy) to
 // remove presence from the page entirely; gameplay is unaffected. The
@@ -61,15 +62,41 @@ export function createPresenceUI({
   });
   const $ = (id) => doc.getElementById(id);
 
+  /*
+   * Remembered, explicit consent. A member chooses "Appear to members here" or
+   * "Explore privately"; only if they tick "Remember my choice on this device" is it
+   * kept (localStorage, per account, on this device only). A remembered "appear" makes
+   * them visible when they come back, exactly as if they had pressed the button;
+   * everything else (5-minute idle, background tabs, sign-out, account switch) still
+   * hides them. Nothing is stored on the server, and nobody, site staff included, sees a
+   * member who hasn't chosen to appear: the presence server returns visible members only.
+   */
+  let authUser = null;
+  let privateNow = false; // chose "Explore privately" this visit (not remembered)
+  let rememberWanted = false; // ticked "Remember", waiting for the member's choice
+  const store = () => { try { return win.localStorage; } catch (_) { return null; } };
+  const remembered = () => (store() && authUser ? readConsent(store(), authUser) : null);
+  const remember = (choice) => { const st = store(); if (st && authUser) writeConsent(st, authUser, choice); };
+  const wantsRemember = () => { const b = $('presenceRemember'); return !!(b && b.checked); };
+  function adopt(userId) {
+    authUser = userId || null;
+    privateNow = false; rememberWanted = false;
+    presence.setUser(authUser);
+    const choice = remembered();
+    if (choice === 'appear') presence.optIn(getRoom()); // their own remembered choice
+    if (choice === 'private') privateNow = true;
+    render();
+  }
   async function watchAuth() {
     try {
       const sb = await getClient();
       const { data } = await sb.auth.getSession();
-      presence.setUser(data && data.session && data.session.user ? data.session.user.id : null);
+      adopt(data && data.session && data.session.user ? data.session.user.id : null);
       sb.auth.onAuthStateChange((_event, session) => {
         // Defer: Supabase holds its auth lock during this callback, and leaving
         // presence makes a request (same pattern as real.js and the BBS).
-        setTimeout(() => { presence.setUser(session && session.user ? session.user.id : null); render(); }, 0);
+        const next = session && session.user ? session.user.id : null;
+        setTimeout(() => { if (next !== authUser) adopt(next); else render(); }, 0);
       });
     } catch (_) { /* no sign-in: presence stays off */ }
   }
@@ -87,8 +114,23 @@ export function createPresenceUI({
     if (win.navigator && win.navigator.onLine === false) presence.setOnline(false);
     $('presenceBtn').addEventListener('click', () => {
       const s = presence.state();
-      if (s.optedIn && ['visible', 'starting', 'paused', 'error'].includes(s.status)) presence.optOut();
-      else presence.optIn(getRoom());
+      if (s.optedIn && ['visible', 'starting', 'paused', 'error'].includes(s.status)) {
+        presence.optOut(); privateNow = true;
+        if (wantsRemember()) remember('private'); else if (remembered() === 'appear') remember(null); // hiding never keeps a remembered "appear"
+      } else {
+        presence.optIn(getRoom()); privateNow = false;
+        if (wantsRemember()) remember('appear');
+      }
+      render();
+    });
+    const priv = $('presencePrivate');
+    if (priv) priv.addEventListener('click', () => { privateNow = true; if (wantsRemember()) remember('private'); render(); });
+    const rem = $('presenceRemember');
+    if (rem) rem.addEventListener('change', () => {
+      rememberWanted = rem.checked;
+      if (!rem.checked) { remember(null); render(); return; }
+      const s = presence.state();
+      if (s.optedIn) remember('appear'); else if (privateNow) remember('private');
       render();
     });
   }
@@ -101,8 +143,11 @@ export function createPresenceUI({
     const here = roomName(s.shown || getRoom());
     const base = { button: 'Appear to members here', list: [], note: '' };
     switch (s.status) {
-      case 'off':
-        return { ...base, text: 'Other members can\'t see you.', note: 'Shows your profile name to members in the same room, and a head count in other rooms. Turns off when you leave, after 5 minutes away, or if you switch accounts.' };
+      case 'off': {
+        const r = remembered();
+        if (privateNow || r === 'private') return { ...base, text: `You're exploring privately${r === 'private' ? ' (remembered on this device)' : ''}. Other members can't see you.`, note: 'Nobody, site staff included, can see you in the Clubhouse until you choose to appear.' };
+        return { ...base, choose: true, text: 'How would you like to explore?', note: 'Appearing shows your profile name to members in the same room, and a head count in other rooms. It turns off after 5 minutes away, when you leave, or if you switch accounts. Exploring privately shows nothing to anyone.' };
+      }
       case 'starting':
         return { ...base, text: 'Joining…', button: 'Hide me' };
       case 'visible': {
@@ -155,6 +200,10 @@ export function createPresenceUI({
     list.hidden = !d.list.length;
     $('presenceNote').textContent = d.note;
     $('presenceNote').hidden = !d.note;
+    const priv = $('presencePrivate'); if (priv) priv.hidden = !d.choose;
+    const r = remembered();
+    const rem = $('presenceRemember'); if (rem) rem.checked = !!r || rememberWanted;
+    const remText = $('presenceRememberText'); if (remText) remText.textContent = r ? `Remember my choice on this device (${r === 'appear' ? 'appear' : 'private'})` : 'Remember my choice on this device';
   }
 
   return {

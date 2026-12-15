@@ -3,12 +3,13 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK } from './engine.js';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js';
 import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
 import { createPresenceStory } from './presence-story.js';
 import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
 import { createWorkshopUI } from './workshop-ui.js';
+import { createYarnWall } from './yarnwall-view.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -241,6 +242,7 @@ function switchSlot(next) {
   // Members-only Innovation Engine lists, idea card and pending confirmations don't carry over either.
   out.querySelectorAll('.ws').forEach((p) => p.remove());
   workshopUI.reset();
+  yarnWall.reset(); // another account's real yarn never carries over
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -281,6 +283,15 @@ const workshopUI = createWorkshopUI({
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
   needsCount: () => real.needs().items.length,
   onChange: () => renderSide(),
+});
+// The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
+const yarnWall = createYarnWall({
+  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
+  identity: () => real.identity(),
+  game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
+  presence: () => presenceUI,
+  social: () => socialUI,
+  run: (c) => run(c),
 });
 function narrate() {
   const snap = presenceUI.snapshot();
@@ -335,7 +346,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, yarnwall: yarnWall, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
@@ -369,6 +380,7 @@ document.addEventListener('keydown', (e) => {
   if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
+$('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); yarnWall.open(); });
 $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });
 // Save when the page is hidden or closed (phones often close tabs without warning).
 function catchUp() {

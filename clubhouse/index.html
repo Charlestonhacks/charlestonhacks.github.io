@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data: https://mqbsjlgnsirqsmfnreqd.supabase.co/storage/v1/object/public/; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>The Clubhouse · CharlestonHacks (early access)</title>
   <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261217a">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261218a">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -49,7 +49,8 @@
           <p id="presenceText" class="line"></p>
           <ul id="presenceHere" class="here" aria-label="Members in this room (real)" hidden></ul>
           <p id="presenceNote" class="legend" hidden></p>
-          <p><button id="presenceBtn" type="button" class="link" aria-pressed="false">Appear to members here</button></p>
+          <p><button id="presenceBtn" type="button" class="link" aria-pressed="false">Appear to members here</button> <button id="presencePrivate" type="button" class="link" hidden>Explore privately</button></p>
+          <p class="legend"><label><input id="presenceRemember" type="checkbox"> <span id="presenceRememberText">Remember my choice on this device</span></label></p>
           <p><button type="button" class="link" data-c="talk rules">How talking works</button></p>
         </div>
         <div id="nextEvent" class="line">Loading the calendar…</div>
@@ -66,7 +67,7 @@
         <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)<span id="realLegend" hidden> · <span class="real-n" aria-hidden="true">+2</span> real members</span></p>
       </section>
       <section class="box"><h2>Trophy case</h2><div id="case"></div></section>
-      <section class="box"><h2>Yarn <span class="dim">(fictional)</span></h2><div id="yarn"></div></section>
+      <section class="box"><h2>Yarn</h2><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></section>
       <section class="box">
         <div class="row"><h2>Sound</h2><button id="snd" type="button" aria-pressed="false">off</button></div>
         <p id="saveNote" class="legend">Early access. Your adventure saves in this browser.</p>
@@ -74,6 +75,6 @@
       </section>
     </aside>
   </div>
-  <script type="module" src="/clubhouse/app.js?v=20261217a"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261218a"></script>
 </body>
 </html>
