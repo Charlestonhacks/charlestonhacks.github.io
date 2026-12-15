@@ -52,6 +52,11 @@ def wall_ready(page):
     page.wait_for_timeout(900)
 
 
+def spacing(page):
+    pts = page.eval_on_selector_all('#yarnwall .yw-node', 'els => els.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })')
+    return min((((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for i, a in enumerate(pts) for b in pts[i + 1:]), default=999)
+
+
 def labels(page):
     return page.eval_on_selector_all('#yarnwall .yw-node', 'els => els.map(e => e.getAttribute("aria-label"))')
 
@@ -73,8 +78,13 @@ def main():
         wall_ready(page)
         ls = labels(page)
         check(any('fictional character' in x for x in ls) and not any('real member' in x for x in ls), f'visitor: fictional yarn only {ls}')
+        page.wait_for_timeout(2500)
+        check(spacing(page) >= 90, f'polaroids don\'t pile up (closest pair {spacing(page):.0f} px apart)')
         page.click('#yarnwall button[data-filter="real"]'); page.wait_for_timeout(300)
         check('Sign in to see your real connections' in page.inner_text('#ywStatus'), 'visitor: the Real filter explains sign-in')
+        page.keyboard.press('Escape'); page.emulate_media(reduced_motion='reduce')
+        page.click('#yarnOpen'); wall_ready(page); page.click('#yarnwall button[data-filter="all"]'); page.wait_for_timeout(500)
+        check(page.locator('#yarnwall .yw-node').count() >= 2 and spacing(page) >= 90, f'with reduced motion too (closest pair {spacing(page):.0f} px apart)')
         tables = set(page.evaluate('window.__tables'))
         check(not tables & {'connections', 'project_members', 'projects'}, f'visitor reads no relationship data: {sorted(tables)}')
         check(not errors and not outside, f'visitor: no errors {errors} {outside}')
@@ -92,6 +102,8 @@ def main():
         check(any(x.startswith('Grace') for x in ls) and not any('<' in x for x in ls) and page.locator('#yarnwall b').count() == 0, 'names cleaned and drawn as text, never markup')
         widths = page.eval_on_selector_all('#yarnwall path.yw-connection', 'els => [...new Set(els.map(e => e.getAttribute("stroke-width")))]')
         check(widths == ['2.6'], f'every real strand looks the same (no strength): {widths}')
+        page.wait_for_timeout(2500)
+        check(spacing(page) >= 90, f'member wall: polaroids spaced out (closest pair {spacing(page):.0f} px apart)')
         check(page.locator('#yarnwall .yw-member image').count() == 0, 'no portrait without photo consent (initials instead)')
         legend = page.inner_text('#ywLegend')
         check('Green yarn' in legend and 'Red yarn' in legend and 'Nothing here is scored or ranked' in legend, 'legend explains real vs fictional')
