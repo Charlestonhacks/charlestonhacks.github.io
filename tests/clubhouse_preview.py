@@ -260,6 +260,7 @@ def main():
         ctx, page, errors, _ = page_for(b, visitor, mobile=True)
         check(page.locator('#ea').is_visible() and page.inner_text('#ea').lower() == 'early access', 'early-access label visible on iPhone')
         check(page.locator('#out a.door[href="/bbs.html"]').first.is_visible(), 'BBS link visible on arrival with no gameplay (iPhone)')
+        check(page.locator('#out button.k[data-c="guestbook"]').first.is_visible(), 'Guestbook button visible on arrival with no gameplay (iPhone)')
         page.tap('#panelBtn'); page.wait_for_timeout(300)
         check(page.locator('#bbsLink').is_visible(), 'Lounge terminal link is the first thing in the panel')
         page.tap('#side button[data-c="real"]'); page.wait_for_timeout(200)

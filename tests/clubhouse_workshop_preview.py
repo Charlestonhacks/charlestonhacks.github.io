@@ -31,9 +31,25 @@ BUILDER = r"""
       const answer = () => {
         if (F.fail) return { data: null, error: new Error('down') };
         const ins = call.ops.find((o) => o[0] === 'insert');
-        if (ins) { (window.__writes = window.__writes || []).push({ table, row: ins[1] }); return (W.refuse && W.refuse[table]) ? { data: null, error: W.refuse[table] } : { data: { id: '77777777-7777-4777-8777-777777777777', title: ins[1].title }, error: null }; }
+        if (ins) { (window.__writes = window.__writes || []).push({ table, row: ins[1] }); if (W.refuse && W.refuse[table]) return { data: null, error: W.refuse[table] };
+          if (table === 'bbs_messages') { const row = { id: 5000 + window.__writes.length, user_id: (F.session && F.session.user && F.session.user.id) || null, created_at: new Date().toISOString(), ...ins[1] }; (W.bbs_messages = W.bbs_messages || []).push(row); return { data: row, error: null }; }
+          return { data: { id: '77777777-7777-4777-8777-777777777777', title: ins[1].title }, error: null }; }
         if (call.ops.some((o) => o[0] === 'maybeSingle')) { const u = (F.session && F.session.user && F.session.user.id) || ''; return { data: table === 'community' ? ((F.profiles && F.profiles[u]) || F.tables.community || null) : null, error: null }; }
         if (table === 'community') return { data: W.people || [], error: null };
+        if (table === 'bbs_messages') { // filtered like PostgREST: eq / is / gte / gt / lt, then order and limit
+          let rows = (W.bbs_messages || []).slice();
+          for (const [op, k, v] of call.ops) {
+            if (op === 'eq') rows = rows.filter((r) => r[k] === v);
+            if (op === 'is') rows = rows.filter((r) => (r[k] ?? null) === v);
+            if (op === 'gte') rows = rows.filter((r) => r[k] >= v);
+            if (op === 'gt') rows = rows.filter((r) => r[k] > v);
+            if (op === 'lt') rows = rows.filter((r) => r[k] < v);
+          }
+          const ord = call.ops.find((o) => o[0] === 'order');
+          if (ord) rows.sort((x, y) => (x[ord[1]] < y[ord[1]] ? -1 : x[ord[1]] > y[ord[1]] ? 1 : 0) * (ord[2] && ord[2].ascending === false ? -1 : 1));
+          const lim = call.ops.find((o) => o[0] === 'limit');
+          return { data: lim ? rows.slice(0, lim[1]) : rows, error: null };
+        }
         return { data: (W[table] ?? F.tables[table] ?? []), error: null };
       };
       const chain = new Proxy({}, { get(_, k) {

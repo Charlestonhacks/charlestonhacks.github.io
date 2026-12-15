@@ -10,6 +10,7 @@ import { createPresenceStory } from './presence-story.js';
 import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
 import { createWorkshopUI } from './workshop-ui.js';
 import { createYarnWall } from './yarnwall-view.js';
+import { createGuestbook } from './guestbook-view.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -243,6 +244,7 @@ function switchSlot(next) {
   out.querySelectorAll('.ws').forEach((p) => p.remove());
   workshopUI.reset();
   yarnWall.reset(); // another account's real yarn never carries over
+  guestbook.reset(); // nor an open Guestbook or a typed SIGN waiting for POST IT
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -289,6 +291,13 @@ const yarnWall = createYarnWall({
   getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
+  run: (c) => run(c),
+});
+// The Guestbook: the BBS's general board, read and signed here (guestbook-view.js). Kept, unlike room talk.
+const guestbook = createGuestbook({
+  append,
+  identity: () => real.identity(),
+  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
   run: (c) => run(c),
 });
 function narrate() {
@@ -344,7 +353,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, yarnwall: yarnWall, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, yarnwall: yarnWall, guestbook, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
@@ -378,6 +387,7 @@ document.addEventListener('keydown', (e) => {
   if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
+$('#guestbookOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); guestbook.open(); });
 $('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); yarnWall.open(); });
 $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });
 // Save when the page is hidden or closed (phones often close tabs without warning).

@@ -199,9 +199,11 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    // The Workshop is the one place that inserts: Innovation Engine's own join request, interest and new project (checked below).
-    if (f !== 'workshop.js') assert.ok(!src.includes('.insert('), `${f} inserts rows`);
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+    // Inserts: the Workshop (IE's join request, interest, new project) and the Guestbook (a BBS general-board entry). Checked below.
+    if (!['workshop.js', 'guestbook.js'].includes(f)) assert.ok(!src.includes('.insert('), `${f} inserts rows`);
+    // BBS messages: only the Guestbook reads or writes them.
+    if (f !== 'guestbook.js') assert.ok(!src.includes('bbs_messages'), `${f} touches BBS messages`);
+    for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
@@ -211,6 +213,10 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     // The only database call that writes is the presence pair, from one file, through an allowlist.
     if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
+  const gb = readFileSync(new URL('guestbook.js', dir), 'utf8');
+  assert.deepEqual([...gb.matchAll(/from\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['bbs_messages', 'bbs_messages', 'bbs_messages', 'bbs_messages', 'community'], 'the Guestbook reads only BBS messages and your own profile');
+  assert.equal((gb.match(/from\('bbs_messages'\)/g) || []).length, (gb.match(/from\('bbs_messages'\)\.(select\(FIELDS\)\.is\('channel_id', null\)|insert\(\{ user_id: who\.userId, username: who\.name, text: ck\.text \}\))/g) || []).length, 'every BBS query is the general board (channel_id IS NULL), and the one insert is the BBS page\'s own: you, your active name, your text');
+  assert.equal((gb.match(/\.insert\(/g) || []).length, 1);
   const ws = readFileSync(new URL('workshop.js', dir), 'utf8');
   const inserts = [...ws.matchAll(/from\('(\w+)'\)\.insert\(/g)].map((m) => m[1]).sort();
   assert.deepEqual(inserts, ['opportunity_interests', 'project_members', 'projects'], 'Workshop writes only IE join requests, interest and new projects');

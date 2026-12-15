@@ -110,7 +110,7 @@ def run(pw, mobile):
     # 1. Play as a guest, then quit the browser.
     with Browser(pw, profile, mobile) as b:
         page = b.open()
-        cmds(page, ['sam', 'skip', 'look under mat', 'take lanyard', 'n', 'put lanyard in case', 'sign guestbook hello from the test', 'e', 'take work light', 'w', 'n'])
+        cmds(page, ['sam', 'skip', 'look under mat', 'take lanyard', 'n', 'put lanyard in case', 'doodle hello from the test', 'e', 'take work light', 'w', 'n'])
         before = status(page)
         inv_before = inventory(page)
         check('Sandbox' in before[0] and before[1] and 'work light' in inv_before and page.locator('#case .got').count() == 1, f'played as a guest ({label}): {before} {inv_before!r}')
@@ -120,8 +120,8 @@ def run(pw, mobile):
         check('Welcome back, sam' in cp.out_text(page) and status(page) == before, f'after quitting and reopening the browser, room and score are restored ({label}): {status(page)}')
         check(inventory(page) == inv_before, f'inventory restored ({label})')
         check(page.locator('#case .got').count() == 1, f'treasure in the trophy case restored ({label})')
-        cmds(page, ['s', 'read guestbook'])
-        check('hello from the test' in cp.out_text(page), f'guestbook (a completed action) restored ({label})')
+        cmds(page, ['s', 'old pages'])
+        check('hello from the test' in cp.out_text(page), f'a margin doodle in the old guestbook pages (a completed action) restored ({label})')
         cmds(page, ['n'])
         # 3. Sign in: the adventure you were playing is kept for your account.
         sign_in(page, 'google', mobile)
