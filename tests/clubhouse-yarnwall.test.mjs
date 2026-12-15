@@ -131,7 +131,7 @@ test('the wall draws text safely, reads only, and remembers presence only by exp
   const ui = readFileSync(new URL('../clubhouse/presence-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /if \(choice === 'appear'\) presence\.optIn\(getRoom\(\)\); \/\/ their own remembered choice/);
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /img-src 'self' data: https:\/\/mqbsjlgnsirqsmfnreqd\.supabase\.co\/storage\/v1\/object\/public\/;/, 'portraits only from public storage');
+  assert.match(html, /img-src 'self' data: https:\/\/mqbsjlgnsirqsmfnreqd\.supabase\.co\/storage\/v1\/object\/public\/[ ;]/, 'portraits only from public storage');
   assert.match(html, /<input id="presenceRemember" type="checkbox">/);
   assert.doesNotMatch(html, /id="presenceRemember" type="checkbox" checked/, 'remembering is never pre-ticked');
 });

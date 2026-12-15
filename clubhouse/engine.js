@@ -216,7 +216,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     trapdoor: { n: ['trap door', 'trapdoor', 'hatch'], at: 'lounge', fixed: 1, hide: () => !S.flags.rug, x: () => (S.flags.trap ? 'Open. A ladder leads down into the dark.' : 'A wooden trap door with an iron ring. Closed.') },
     kettle: { n: ['kettle', 'espresso machine', 'counter', 'menu'], at: 'lounge', fixed: 1, x: 'A chrome espresso machine with two pressure gauges like eyes. Everything is free, and imaginary. [[ORDER|order]].' },
     jukebox: { n: ['jukebox', 'music'], at: 'lounge', fixed: 1, x: 'It composes as it plays, so nobody hears the same song twice. [[PLAY JUKEBOX|play jukebox]].' },
-    yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open(); return 'You step up to the corkboard.'; } return yarnText(); } },
+    yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open('object'); return 'You step up to the corkboard.'; } return yarnText(); } },
     card: { n: ['question card', 'card', 'question', 'table'], at: 'lounge', fixed: 1, x: () => cardText() },
     terminal: { n: ['terminal', 'bbs', 'green terminal'], at: 'lounge', fixed: 1, x: () => { bbsDoor(); return null; } },
     benches: { n: ['workbench', 'workbenches', 'bench', 'benches'], at: 'workshop', fixed: 1, x: () => benchText() },

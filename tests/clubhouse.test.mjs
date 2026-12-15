@@ -203,7 +203,12 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     if (!['workshop.js', 'guestbook.js'].includes(f)) assert.ok(!src.includes('.insert('), `${f} inserts rows`);
     // BBS messages: only the Guestbook reads or writes them.
     if (f !== 'guestbook.js') assert.ok(!src.includes('bbs_messages'), `${f} touches BBS messages`);
-    for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+    // Usage counts live in analytics.js alone (consent-first, allow-listed); the page only lists Google in its CSP.
+    if (f !== 'analytics.js') {
+      const body = f === 'index.html' ? src.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '') : src;
+      for (const ga of ['gtag', 'googletagmanager', 'google-analytics', 'G-6NDKG07DY6']) assert.ok(!body.includes(ga), `${f} contains ${ga}`);
+    }
+    for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
