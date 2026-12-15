@@ -50,12 +50,14 @@ export function createClient() {
         if (!user) return { data: null, error: new Error('invalid code') };
         const session = { user };
         localStorage.setItem('__fake_session', JSON.stringify(session));
+        localStorage.setItem('supabase.auth.token', JSON.stringify({ access_token: 'fake', user })); // where the real client keeps it
         setTimeout(() => fire(session), 0);
         return { data: { session }, error: null };
       },
       signOut: async (opts) => {
         localStorage.setItem('__fake_signout', JSON.stringify(opts || null));
         localStorage.setItem('__fake_session', 'null');
+        localStorage.removeItem('supabase.auth.token');
         setTimeout(() => fire(null), 0);
         return { error: null };
       },
@@ -177,12 +179,13 @@ def main():
             res = page.evaluate("axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa']})")
             v = [(x['id'], len(x['nodes'])) for x in res['violations']]
             check(not v, f'axe WCAG A/AA desktop: {v}')
-        state = page.evaluate('localStorage.getItem("ch:clubhouse:v1")')
+        state = json.dumps(json.loads(page.evaluate('localStorage.getItem("ch:clubhouse:v2:guest")'))['state'])
         ctx.close()
 
-        # Persistence across visits
+        # Recovery of a pre-release (v1) save, in a fresh browser profile
         ctx, page, errors, _ = page_for(b, visitor, storage=json.loads(state))
-        check('Welcome back, sam' in out_text(page), 'adventure state persists across visits (CSP enforced)')
+        check('Welcome back, sam' in out_text(page), 'a pre-release save is recovered (CSP enforced)')
+        check(page.evaluate('localStorage.getItem("ch:clubhouse:v1")') is None and page.evaluate('localStorage.getItem("ch:clubhouse:v1:backup")') is not None, 'the old save is migrated and kept as a backup')
         check(not errors, f'no CSP or console errors under the real policy: {errors[:2]}')
         saved_room = {'lounge': 'Lounge', 'workshop': 'Workshop', 'lobby': 'Lobby'}.get(json.loads(state)['room'], '?')
         check(saved_room in page.inner_text('#stRoom'), f'saved room restored ({saved_room})')
@@ -367,8 +370,8 @@ def main():
 
         # Sign-in from inside the Clubhouse: provider round trip straight back to /clubhouse/
         signin_fake = {'session': None, 'tables': {'published_community_needs': [NEED]},
-                       'users': {'code-google': {'id': 'u-ada'}, 'code-github': {'id': 'u-ben'}},
-                       'profiles': {'u-ada': {'name': 'Ada Test', 'is_disabled': False}, 'u-ben': {'name': 'Ben Test', 'is_disabled': False}},
+                       'users': {'code-google': {'id': 'aaaaaaaa-0000-4000-8000-00000000000a'}, 'code-github': {'id': 'bbbbbbbb-0000-4000-8000-00000000000b'}},
+                       'profiles': {'aaaaaaaa-0000-4000-8000-00000000000a': {'name': 'Ada Test', 'is_disabled': False}, 'bbbbbbbb-0000-4000-8000-00000000000b': {'name': 'Ben Test', 'is_disabled': False}},
                        'presence': {'rooms': {'lobby': ['Bea']}}}
         for mobile in (False, True):
             label = 'iPhone' if mobile else 'desktop'
@@ -410,12 +413,19 @@ def main():
                 page.click('#signoutBtn')
             page.wait_for_timeout(800)
             check(page.text_content('#who') == 'Visiting · not signed in' and page.evaluate("localStorage.getItem('__fake_signout')") == '{"scope":"local"}', f'Sign out ends this browser session ({label})')
-            check('Lobby' in page.inner_text('#stRoom') and 'still saved' in page.text_content('#authNote'), f'gameplay continues after sign-out ({label})')
+            check('Lobby' not in page.inner_text('#stRoom') and 'What should the characters call you' in out_text(page) and 'sign in to pick it up again' in out_text(page),
+                  f'after sign-out the member\'s adventure is put away, not shown to the next person ({label})')
+            type_cmds(page, ['guest', 'skip'])
+            check('Front Porch' in page.inner_text('#stRoom'), f'signed-out play carries on as a guest ({label})')
             if not mobile:
-                # Account switching: sign in again with the other provider as another member
+                # Account switching: another member gets their own (fresh) adventure, never Ada's
                 page.click('[data-auth="github"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
-                check(page.text_content('#who') == 'Signed in as Ben Test', 'switching to another account works')
+                check(page.text_content('#who') == 'Signed in as Ben Test' and 'Lobby' not in page.inner_text('#stRoom'), 'switching to another account works and never shows the previous member\'s adventure')
                 page.click('#signoutBtn'); page.wait_for_timeout(600)
+                page.click('[data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
+                check(page.text_content('#who') == 'Signed in as Ada Test' and 'Lobby' in page.inner_text('#stRoom'), 'signing back in brings Ada\'s adventure back')
+                page.click('#signoutBtn'); page.wait_for_timeout(600)
+                type_cmds(page, ['look'])
                 # Cancelled at the provider
                 outcome['mode'] = 'cancel'
                 page.click('[data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1000)

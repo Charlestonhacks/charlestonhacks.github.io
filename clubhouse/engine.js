@@ -129,15 +129,38 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   const hourET = clockHour || (() => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(now()))) % 24);
   const dayPart = () => { const h = hourET(); return h >= 18 || h < 6 ? 'night' : h >= 16 ? 'dusk' : 'day'; };
 
-  let S = Object.assign(freshState(now()), store.load() || {});
-  if (!Array.isArray(S.mural) || S.mural.length !== 12) S.mural = MSEED.slice();
-  CHARACTERS.forEach((p) => { if (!S.npc[p.id]) S.npc[p.id] = { room: p.away ? 'away' : p.home }; });
-  let mode = S.name ? 'normal' : 'name';
+  // A saved adventure, made safe to play: unknown or damaged parts fall back to a fresh game's.
+  function normalize(saved) {
+    const base = freshState(now());
+    const st = Object.assign(base, saved && typeof saved === 'object' && saved.v === 1 ? saved : {});
+    for (const k of ['pts', 'yarn', 'flags', 'loc', 'npc']) if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = {};
+    for (const k of ['tags', 'guest', 'answers', 'ideas', 'returned']) if (!Array.isArray(st[k])) st[k] = [];
+    if (!ROOMS[st.room]) st.room = 'porch';
+    if (!Number.isFinite(st.moves)) st.moves = 0;
+    if (typeof st.name !== 'string' || !st.name) st.name = null;
+    if (!Array.isArray(st.mural) || st.mural.length !== 12) st.mural = MSEED.slice();
+    CHARACTERS.forEach((p) => { if (!st.npc[p.id] || !(st.npc[p.id].room === 'away' || ROOMS[st.npc[p.id].room])) st.npc[p.id] = { room: p.away ? 'away' : p.home }; });
+    if (!ROOMS[st.cat]) st.cat = 'lounge';
+    return st;
+  }
+  let S; // the adventure; set once the rooms below exist
+  let mode = 'name';
   let last = '';
 
   const out = (text, cls) => io.print({ kind: 'text', text, cls });
   const rich = (parts, cls) => io.print({ kind: 'rich', parts, cls });
-  const save = () => store.save(S);
+  // Save after every action. If another tab saved a newer adventure meanwhile, take that one instead of overwriting it.
+  function save() {
+    const r = store.save(S);
+    if (r && r.newer) adopt(r.newer, 'Your adventure moved on in another tab, so this one caught up.');
+  }
+  function adopt(saved, message) {
+    S = normalize(saved);
+    last = '';
+    mode = S.name ? 'normal' : 'name';
+    if (message) out(message, 'amb');
+    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); } else boot();
+  }
   const rOf = (p) => S.npc[p.id].room;
   const here = () => CHARACTERS.filter((p) => rOf(p) === S.room);
   const score = () => Object.keys(S.pts).reduce((a, k) => a + (AWARDS[k] || 0), 0);
@@ -168,6 +191,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       d: () => 'A low brick cellar lit by your work light: a hackerspace from 1994, preserved. Beige {towers} hum on folding tables. At a soldering station sits a {grue} in reading glasses. It appears to have been reformed. A ladder leads up.' },
   };
   const ROOM_ORDER = ['sandbox', 'roof', 'lounge', 'lobby', 'workshop', 'cellar', 'porch'];
+  S = normalize(store.load());
+  mode = S.name ? 'normal' : 'name';
 
   /* ---- objects (fixed: part of the building) */
   const O = {
@@ -405,7 +430,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'yarn' || t === 'threads') { out(yarnText()); return false; }
     if (t === 'verbose') { S.verbose = true; out('Full room descriptions.'); return false; }
     if (t === 'brief') { S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
-    if (t === 'restart') { mode = 'restart'; out('Start over? This forgets your adventure in this browser. Your CharlestonHacks account is not affected. (yes/no)'); return false; }
+    if (['restart', 'new game', 'reset', 'reset progress', 'start over'].includes(t)) { askRestart(); return false; }
     if (t === 'save' || t === 'restore') { out('The Clubhouse saves your adventure in this browser after every move.'); return false; }
     if (t === 'sound on' || t === 'sound') { io.sound && io.sound('on'); return false; }
     if (t === 'sound off' || t === 'mute') { io.sound && io.sound('off'); return false; }
@@ -918,7 +943,11 @@ Not here yet:
     }
     if (m === 'sign') { sign(v); return; }
     if (m === 'answer') { answer(v); return; }
-    if (m === 'restart') { if (/^y/i.test(v)) { store.clear(); S = freshState(now()); CHARACTERS.forEach((p) => { S.npc[p.id] = { room: p.away ? 'away' : p.home }; }); mode = 'name'; boot(); } else out('Carry on, then.'); }
+    if (m === 'restart') {
+      if (/^y(es)?$/i.test(v.trim())) { store.clear(); S = normalize(null); last = ''; mode = 'name'; out('Starting a new game.', 'amb'); boot(); return; }
+      mode = restartFrom; restartFrom = 'normal';
+      out('Carry on, then. Nothing was changed.');
+    }
   }
 
   /* ---- the world moves */
@@ -964,16 +993,27 @@ Not here yet:
     }
   }
 
+  let restartFrom = 'normal';
+  function askRestart() {
+    restartFrom = mode === 'restart' ? restartFrom : mode;
+    mode = 'restart';
+    out('Start a new game? This forgets the adventure saved in this browser' + (S.name ? ` for ${S.name}` : '') + ': room, score, inventory, treasures and puzzles. It can\'t be undone. Your CharlestonHacks account is not affected.\nType YES to start over, or anything else to keep playing.');
+  }
+
   /** Panel and status-bar commands. These work in any mode, so a button is never taken as a name or a game move. */
   function meta(c) {
-    const allowed = { real: realStatus, feedback, 'sign in': signIn, help };
+    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart };
     if (mode === 'normal') { run(c); return; }
-    if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); save(); return; }
+    if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
     out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
   }
 
   return {
     run, boot, ambient, meta,
+    /** Save now (page hidden or closing). */
+    flush: () => save(),
+    /** Show a different saved adventure (another account, or another tab's newer save). */
+    load: (saved, message) => adopt(saved, message),
     get mode() { return mode; },
     get state() { return S; },
     snapshot() {

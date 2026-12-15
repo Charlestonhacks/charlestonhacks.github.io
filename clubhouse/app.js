@@ -3,10 +3,11 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, STORAGE_KEY, CHARACTER_MARK } from './engine.js';
+import { createGame, DOORS, CHARACTER_MARK } from './engine.js';
 import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
 import { createAccount, PROVIDERS } from './account.js';
+import { createProgress, storedUserId, slotKey } from './progress.js';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -14,12 +15,12 @@ const cmd = $('#cmd');
 const finePointer = window.matchMedia('(pointer: fine)').matches;
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------------- storage (browser-local only) */
-const store = {
-  load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (_) { return null; } },
-  save(s) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {} },
-  clear() { try { localStorage.removeItem(STORAGE_KEY); } catch (_) {} },
-};
+/* ---------------- saved adventures (browser-local only; progress.js) */
+// One save slot per person on this browser: guests, and each signed-in account separately.
+const progress = createProgress({ storage: window.localStorage });
+// Pick the slot before the game starts, from the session Supabase already keeps in this browser.
+progress.setOwner(storedUserId(window.localStorage));
+const store = { load: () => progress.load(), save: (s) => progress.save(s), clear: () => progress.clear() };
 
 /* ---------------- rendering */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -130,6 +131,9 @@ function renderSide() {
   const yarn = $('#yarn');
   yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
   presenceUI.render();
+  $('#saveNote').textContent = !progress.available
+    ? 'This browser isn\'t letting the Clubhouse save (private browsing or blocked site data). Your adventure ends when you close it.'
+    : progress.owner ? `Early access. Your adventure saves in this browser for ${id.state === 'member' ? id.name : 'this account'}.` : 'Early access. Your adventure saves in this browser. Sign in to keep it with your account.';
   $('#snd').textContent = AU.on ? 'on' : 'off';
   $('#snd').setAttribute('aria-pressed', String(AU.on));
   chips(s);
@@ -207,7 +211,28 @@ function effect(fx) {
 
 /* ---------------- boot */
 let offeredName = false;
+// Whose adventure is showing follows the signed-in account. 'checking' and 'unknown' keep the current one.
+function followAccount() {
+  const id = real.identity();
+  if (!['member', 'no-profile', 'disabled', 'visitor'].includes(id.state)) return;
+  switchSlot(id.state === 'visitor' ? null : (id.userId || null));
+}
+function switchSlot(next) {
+  if (slotKey(next) === progress.key) return;
+  game.flush(); // keep the current adventure in its own slot first
+  if (next && !progress.owner) {
+    const kept = progress.claimGuest(next);
+    const saved = progress.setOwner(next);
+    if (kept) { note('You\'re signed in. This adventure is now saved for your account in this browser.'); return; }
+    game.load(saved, saved ? 'You\'re signed in. Here\'s the adventure saved for this account in this browser. The one you were playing is kept for when you\'re signed out.' : 'You\'re signed in. Starting a fresh adventure for this account.');
+    return;
+  }
+  const saved = progress.setOwner(next);
+  game.load(saved, next ? 'Switched accounts. Showing the adventure saved for this account in this browser.' : 'Signed out. Your adventure stays saved for your account; sign in to pick it up again.');
+}
+
 const real = createReal({ onChange: (what) => {
+  if (what === 'identity') followAccount();
   renderSide();
   const id = real.identity();
   if (what === 'identity' && !offeredName && game.mode === 'name' && id.state === 'member') {
@@ -257,7 +282,13 @@ const game = createGame({
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
 
-function run(text) { sound('key'); game.run(text); renderSide(); }
+function run(text) {
+  sound('key');
+  // A tab left open (asleep, or it missed an update) catches up first, so the move
+  // isn't applied to an old adventure or typed into a new game by mistake.
+  if (catchUp()) { note('(That move was not made. Type it again if you still want it.)'); return; }
+  game.run(text); renderSide();
+}
 const history = []; let hi = 0;
 cmd.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { const v = cmd.value; cmd.value = ''; if (v.trim()) { history.push(v); hi = history.length; } run(v); }
@@ -277,6 +308,27 @@ document.addEventListener('keydown', (e) => {
   if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
+$('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });
+// Save when the page is hidden or closed (phones often close tabs without warning).
+function catchUp() {
+  const n = progress.newer();
+  if (!n) return false;
+  game.load(n.state, n.state ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.');
+  renderSide();
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.flush(); else catchUp(); });
+window.addEventListener('pagehide', () => game.flush());
+window.addEventListener('pageshow', (e) => { if (e.persisted) catchUp(); }); // back/forward cache
+// Signed in, out or as someone else in another tab: change save slot here at once, so this
+// tab never keeps showing (or saving) one account's adventure while another is signed in.
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'supabase.auth.token' && e.key !== null) return;
+  switchSlot(storedUserId(window.localStorage));
+  renderSide();
+});
+// Another tab saved this adventure: catch up instead of overwriting it later.
+progress.watch(window, (saved) => { game.load(saved, saved ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.'); renderSide(); });
 function togglePanel(open) {
   const on = open === undefined ? !document.body.classList.contains('panel-open') : open;
   document.body.classList.toggle('panel-open', on);
