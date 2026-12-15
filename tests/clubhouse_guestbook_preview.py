@@ -48,12 +48,12 @@ def main():
 
         # Visitor: invited to sign in; nothing protected is read.
         ctx, page, errors, outside = cp.page_for(b, VISITOR)
-        check('Its messages are in the Guestbook' in cp.out_text(page), 'the opening points to the Guestbook (no gameplay needed)')
+        check('Community conversation is kept in the Guestbook' in cp.out_text(page) and page.locator('#out a[href="/bbs.html"]').count() == 0, 'the opening points to the Guestbook, with no BBS link (no gameplay needed)')
         page.click('#guestbookOpen'); gb_open(page)
         t = page.inner_text('#guestbook')
         check('for CharlestonHacks members. Sign in' in t and page.locator('#guestbook .gb-entry').count() == 0, 'visitor: invited to sign in, no entries shown')
         check('bbs_messages' not in page.evaluate('window.__tables'), 'visitor: BBS messages are never queried')
-        check(page.locator('#guestbook a[href="/bbs.html"]').count() == 1, 'the BBS page is still linked')
+        check(page.locator('#guestbook a.gb-mod[href="/bbs.html"]').inner_text().startswith('Moderation (administrators)'), 'one administrator moderation link to the BBS page remains')
         page.keyboard.press('Escape')
         cp.type_cmds(page, ['sign guestbook hello'])
         check('The Guestbook is for members' in cp.out_text(page) and not writes(page), 'visitor: typed SIGN explains, writes nothing')

@@ -8,7 +8,7 @@ import { safeHttps, validNeed, identityFrom, nearifyLabel } from '../clubhouse/r
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z') } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {} } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
@@ -19,7 +19,7 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, pre
     ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
-  const game = createGame({ io: { print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
+  const game = createGame({ io: { ...io, print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
   const text = () => printed.map((i) => i.text || (i.parts ? i.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') : '') || '').join('\n');
   const take = () => { const s = text(); printed.length = 0; return s; };
   return { game, printed, text, take, run: (c) => game.run(c), stored: () => stored, advance: (ms) => { t += ms; }, setIdentity: (i) => { identity = i; } };
@@ -295,7 +295,25 @@ test('panel commands never become a name or a game move, and the BBS needs no ga
   assert.equal(h.game.mode, 'name');
   assert.match(h.text(), /WHAT'S REAL HERE[\s\S]*EARLY ACCESS[\s\S]*Type a name first/);
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<a id="bbsLink" href="\/bbs.html"[^>]*>Lounge terminal: open the BBS/);
+  assert.ok(!/id="bbsLink"/.test(html), 'the panel no longer links ordinary members to the BBS page');
+  assert.match(html, /<button id="guestbookOpen"/);
+  assert.match(html, /<noscript>[\s\S]*?<a href="\/bbs.html">the BBS<\/a>[\s\S]*?<\/noscript>/, 'without JavaScript, the BBS page is still the way in');
+});
+
+test('with the Guestbook: the terminal opens it here, and members get no BBS links', () => {
+  const opened = [];
+  const h = harness({ io: { guestbook: { command: (t) => { if (t === 'guestbook') { opened.push(t); return 'handled'; } return null; } } } });
+  h.game.boot();
+  assert.match(h.text(), /Community conversation is kept in the Guestbook: \[\[OPEN THE GUESTBOOK\|guestbook\]\]/);
+  assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door on arrival');
+  begin(h);
+  h.run('go to lounge'); h.run('look');
+  assert.match(h.text(), /green \{terminal\} glows with the community Guestbook/);
+  h.run('x terminal'); h.run('bbs');
+  assert.equal(opened.length, 2, 'the terminal and BBS open the Guestbook');
+  ['doors', 'help', 'real'].forEach((c) => h.run(c));
+  assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door in the lounge, doors, help or REAL');
+  assert.match(h.text(), /GUESTBOOK, ENGINE/);
 });
 
 test('the BBS is reached through the lounge', () => {

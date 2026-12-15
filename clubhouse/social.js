@@ -82,7 +82,7 @@ export const RULES = [
   'Block: BLOCK name stops the two of you seeing each other\'s messages and waves anywhere in the Clubhouse until you UNBLOCK. They aren\'t told. BLOCKS lists them.',
   'Report: the ⋯ next to a message, or REPORT name. A copy of that one message goes to the CharlestonHacks moderators, who can remove it and pause someone\'s messages for a day or a week. The member isn\'t told who reported them. Reports are deleted 30 days after they\'re dealt with, and after 90 days at the latest.',
   `Limits: up to ${SAY_MAX} characters, plain text only (no links or formatting), and a few messages every few seconds. Guests can\'t talk to members.`,
-  'For longer discussions, the BBS in the lounge keeps a public history.',
+  'For longer discussions, the Guestbook keeps them: GUESTBOOK.',
 ];
 
 export function createSocial({ now = () => Date.now() } = {}) {
