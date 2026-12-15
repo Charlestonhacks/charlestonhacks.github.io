@@ -179,12 +179,17 @@ YARN (anywhere), the lounge's yarn wall, or **Open the Yarn Wall** in the panel 
 
 - **Red yarn, fictional ◇:** friendships with the characters from your saved adventure. Part of the game; it can thicken.
 - **Green yarn, real ●:** your *accepted* Innovation Engine connections, read under IE's existing policies (members can only read connections they are part of). Real yarn has no weight, score or rank, and people are listed alphabetically. Pending requests are not shown. Hidden or disabled people are never pinned, for anyone, admins included. A portrait is shown only with photo consent (`photo_visible`) and only from the project's public storage; otherwise initials are shown.
-- **Real polaroids are actionable:** Wave (if you're both visible in the room), Projects together (shared IE teams, pending excluded), and Find them on Innovation Engine.
+- **Real polaroids are actionable:** Projects together (re-checks the connection first; shared IE teams, pending excluded) and Find them on Innovation Engine. There's no Wave on the wall: live presence shows names only, so the wall can't be sure which person in a room is this connection.
+- **Lifecycle:** each opening fetches real connections fresh. Closing, signing out or switching accounts clears the real yarn, the board, the list and the details, and drops anything still loading.
 - **Reserved yarn kinds,** not enabled and each needing its own consent design first: shared adventures both people acknowledge (gold), Nearify relationships a member chooses to bring (blue), and project collaborations (violet). See `EDGE_KINDS` in `yarnwall.js`.
 - **Nothing is created:** the wall reads only. It never writes, infers or suggests relationships.
 
 ## Remembered presence choice
 
-Members choose **Appear to members here** or **Explore privately**. Only if they tick **Remember my choice on this device** (never pre-ticked) is the choice kept, in this browser's localStorage, per account. A remembered "appear" makes them visible on return exactly as if they had pressed the button. Idle (5 minutes), background tabs, sign-out and account switches still hide them, and hiding with Remember ticked remembers "private". Nothing is stored on the server. The presence server returns only members who chose to appear, so nobody (site staff included) can see a member who is exploring privately.
+Members choose **Appear to members here** or **Explore privately**. Only if they tick **Remember my choice in this browser** (never pre-ticked) is the choice kept: this browser's localStorage, per account, never on the server. A remembered "appear" makes them visible on return exactly as if they had pressed the button. Idle (5 minutes), background tabs, refusals, sign-out and account switches behave as before. Hiding with Remember ticked remembers "private", and unticking forgets.
+
+Scope: appearing is per tab. **Explore privately** and **Hide me** apply to every Clubhouse tab of that account in this browser; other tabs hide and say why. Another account in the same browser is never affected and is asked afresh.
+
+What "private" means: the member is not in the Clubhouse's live presence, so no other member sees them in a room or in the head counts, administrators included. It is about what members see, not about the infrastructure: like any website, the hosting keeps routine technical logs.
 
 Tests: `tests/clubhouse-yarnwall.test.mjs` (CI) and `tests/clubhouse_yarnwall_preview.py` (Chromium, local). Real schema: innovation-engine `scripts/tests/clubhouse-yarnwall` (local Supabase stack).

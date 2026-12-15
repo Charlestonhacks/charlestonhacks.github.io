@@ -64,12 +64,17 @@ export function createPresenceUI({
 
   /*
    * Remembered, explicit consent. A member chooses "Appear to members here" or
-   * "Explore privately"; only if they tick "Remember my choice on this device" is it
+   * "Explore privately"; only if they tick "Remember my choice in this browser" is it
    * kept (localStorage, per account, on this device only). A remembered "appear" makes
    * them visible when they come back, exactly as if they had pressed the button;
    * everything else (5-minute idle, background tabs, sign-out, account switch) still
-   * hides them. Nothing is stored on the server, and nobody, site staff included, sees a
-   * member who hasn't chosen to appear: the presence server returns visible members only.
+   * hides them. The choice itself is never stored on the server.
+   *
+   * Scope: "Explore privately" and "Hide me" apply to every Clubhouse tab of this account in
+   * this browser (a storage event tells the other tabs, which hide and say why). Appearing
+   * is per tab. A private member isn't in the Clubhouse's live presence, so no other member
+   * sees them there, administrators included. (Like any website, the hosting keeps routine
+   * technical logs; this is about what members see, not about the infrastructure.)
    */
   let authUser = null;
   let privateNow = false; // chose "Explore privately" this visit (not remembered)
@@ -78,9 +83,26 @@ export function createPresenceUI({
   const remembered = () => (store() && authUser ? readConsent(store(), authUser) : null);
   const remember = (choice) => { const st = store(); if (st && authUser) writeConsent(st, authUser, choice); };
   const wantsRemember = () => { const b = $('presenceRemember'); return !!(b && b.checked); };
+  const HIDE_KEY = 'ch:clubhouse:presence-hide:v1';
+  let notice = '';
+  /** Tell this account's other tabs in this browser to hide too. */
+  function hideEverywhere() {
+    const st = store(); if (!st || !authUser) return;
+    try { st.setItem(HIDE_KEY, JSON.stringify({ u: authUser, at: Date.now(), n: Math.random() })); } catch (_) { /* best effort */ }
+  }
+  win.addEventListener('storage', (e) => {
+    if (e.key !== HIDE_KEY || !e.newValue || !authUser) return;
+    let m = null; try { m = JSON.parse(e.newValue); } catch (_) { return; }
+    if (!m || m.u !== authUser) return; // another account's choice never touches this tab
+    const was = presence.state().optedIn;
+    if (was) presence.optOut();
+    privateNow = true;
+    notice = was ? 'You chose to explore privately in another tab, so this tab is hidden too.' : '';
+    render();
+  });
   function adopt(userId) {
     authUser = userId || null;
-    privateNow = false; rememberWanted = false;
+    privateNow = false; rememberWanted = false; notice = '';
     presence.setUser(authUser);
     const choice = remembered();
     if (choice === 'appear') presence.optIn(getRoom()); // their own remembered choice
@@ -114,8 +136,9 @@ export function createPresenceUI({
     if (win.navigator && win.navigator.onLine === false) presence.setOnline(false);
     $('presenceBtn').addEventListener('click', () => {
       const s = presence.state();
+      notice = '';
       if (s.optedIn && ['visible', 'starting', 'paused', 'error'].includes(s.status)) {
-        presence.optOut(); privateNow = true;
+        presence.optOut(); privateNow = true; hideEverywhere();
         if (wantsRemember()) remember('private'); else if (remembered() === 'appear') remember(null); // hiding never keeps a remembered "appear"
       } else {
         presence.optIn(getRoom()); privateNow = false;
@@ -124,7 +147,7 @@ export function createPresenceUI({
       render();
     });
     const priv = $('presencePrivate');
-    if (priv) priv.addEventListener('click', () => { privateNow = true; if (wantsRemember()) remember('private'); render(); });
+    if (priv) priv.addEventListener('click', () => { notice = ''; privateNow = true; hideEverywhere(); if (wantsRemember()) remember('private'); render(); });
     const rem = $('presenceRemember');
     if (rem) rem.addEventListener('change', () => {
       rememberWanted = rem.checked;
@@ -145,8 +168,8 @@ export function createPresenceUI({
     switch (s.status) {
       case 'off': {
         const r = remembered();
-        if (privateNow || r === 'private') return { ...base, text: `You're exploring privately${r === 'private' ? ' (remembered on this device)' : ''}. Other members can't see you.`, note: 'Nobody, site staff included, can see you in the Clubhouse until you choose to appear.' };
-        return { ...base, choose: true, text: 'How would you like to explore?', note: 'Appearing shows your profile name to members in the same room, and a head count in other rooms. It turns off after 5 minutes away, when you leave, or if you switch accounts. Exploring privately shows nothing to anyone.' };
+        if (privateNow || r === 'private') return { ...base, text: notice || `You're exploring privately${r === 'private' ? ' (remembered in this browser)' : ''}. You're not in the Clubhouse's live presence.`, note: 'Other members, administrators included, don\'t see you in the rooms or the head counts. This applies to all your Clubhouse tabs in this browser until you choose to appear.' };
+        return { ...base, choose: true, text: 'How would you like to explore?', note: 'Appearing shows your profile name to members in the same room (this tab), and a head count in other rooms. It turns off after 5 minutes away, when you leave, or if you switch accounts. Exploring privately keeps you out of live presence in all your tabs here.' };
       }
       case 'starting':
         return { ...base, text: 'Joining…', button: 'Hide me' };
@@ -203,7 +226,7 @@ export function createPresenceUI({
     const priv = $('presencePrivate'); if (priv) priv.hidden = !d.choose;
     const r = remembered();
     const rem = $('presenceRemember'); if (rem) rem.checked = !!r || rememberWanted;
-    const remText = $('presenceRememberText'); if (remText) remText.textContent = r ? `Remember my choice on this device (${r === 'appear' ? 'appear' : 'private'})` : 'Remember my choice on this device';
+    const remText = $('presenceRememberText'); if (remText) remText.textContent = r ? `Remember my choice in this browser (${r === 'appear' ? 'appear' : 'private'})` : 'Remember my choice in this browser';
   }
 
   return {

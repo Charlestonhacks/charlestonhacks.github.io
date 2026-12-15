@@ -10,6 +10,11 @@
  *
  * Text from Innovation Engine is placed with textContent. Real people are never ranked or
  * scored: alphabetical order, one yarn style. The d3 bundle is loaded only when the wall opens.
+ *
+ * Lifecycle: every opening is its own epoch. Closing, signing out or switching accounts
+ * clears the real yarn, the drawn board, the list and the details, and anything still
+ * loading for an earlier opening is dropped. Real connections are always fetched fresh on
+ * open (never shown from an earlier opening), and re-checked before any action.
  */
 import { buildWall, applyFilter, loadReal, sharedProjects, EDGE_KINDS } from './yarnwall.js';
 import { safeHttps } from './real-core.js';
@@ -26,8 +31,6 @@ export function createYarnWall({
   getClient, // () => Promise<supabase client>
   identity, // () => real.identity()
   game, // () => { characters: [{id,name}], yarn: S.yarn, room }
-  presence = () => null, // () => presenceUI
-  social = () => null, // () => socialUI
   run, // (command) => void, runs a game command
   loadD3 = () => import('./vendor/d3-yarn.js'),
 }) {
@@ -106,6 +109,7 @@ export function createYarnWall({
       real = null; realState = 'error';
     }
     render();
+    if (selected) select(selected); // details from before the fresh load are redrawn (or closed if they're gone)
   }
 
   /* ---- drawing */
@@ -242,8 +246,8 @@ export function createYarnWall({
       if (refocus) { const g = [...root.querySelectorAll('.yw-node')].find((n) => n.__data__ && n.__data__.id === was); (g || root.querySelector('.yw-close')).focus({ preventScroll: true }); }
       return;
     }
-    const n = wall.nodes.find((x) => x.id === id);
-    if (!n) { box.hidden = true; return; }
+    const n = wall && wall.nodes.find((x) => x.id === id);
+    if (!n) { selected = null; markSelected(); box.hidden = true; box.replaceChildren(); return; }
     box.hidden = false;
     const close = el('button', { type: 'button', className: 'yw-x', textContent: '✕' }); close.setAttribute('aria-label', 'Close details'); close.addEventListener('click', () => select(null, { refocus: true }));
     const act = (label, fn) => { const b = el('button', { type: 'button', className: 'yw-act', textContent: label }); b.addEventListener('click', fn); return b; };
@@ -257,16 +261,14 @@ export function createYarnWall({
     } else {
       const since = n.since ? new Date(n.since).toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '';
       const acts = el('div', { className: 'yw-acts' });
-      const s = presence() && presence().snapshot();
-      const here = s && s.available && s.status === 'visible' && (s.people || []).some((p) => !p.you && p.name === n.name);
-      if (here && social() && social().canTalk && social().canTalk()) acts.append(act(`Wave to ${n.name}`, () => { hide(); run(`wave to ${n.name.toLowerCase()}`); }));
+      // No Wave here: live presence shows names only, so the wall can't tell which person in a
+      // room is this connection. WAVE TO in the room is the member's own call.
       const projectsBox = el('div', { className: 'yw-projects' });
       acts.append(act('Projects together', () => showProjects(n, projectsBox)));
       const ie = safeHttps(IE_LINKS.people);
       if (ie) { const a = el('a', { className: 'door', href: ie, target: '_blank', rel: 'noopener noreferrer', textContent: 'Find them on Innovation Engine ↗' }); a.append(el('span', { className: 'sr', textContent: ' (opens in a new tab)' })); acts.append(a); }
       box.replaceChildren(...[close, el('h3', { textContent: `${n.name} ●` }),
         el('p', { className: 'yw-tag', textContent: `A real member. You're connected on Innovation Engine${since ? ` (since ${since})` : ''}.` }),
-        here ? el('p', { textContent: 'In this room with you right now.' }) : null,
         acts, projectsBox].filter(Boolean));
     }
     (box.querySelector('.yw-act') || close).focus({ preventScroll: true });
@@ -275,8 +277,19 @@ export function createYarnWall({
     const at = epoch;
     box.replaceChildren(el('p', { className: 'dim', textContent: 'Looking…' }));
     try {
-      const list = await sharedProjects(await getClient(), real.me.id, n.memberId);
+      // Re-check first: still your accepted connection, still visible, still you signed in.
+      const client = await getClient();
+      const fresh = await loadReal(client);
       if (at !== epoch) return;
+      const still = fresh && real && fresh.me.id === real.me.id && fresh.people.find((p) => p.id === n.memberId);
+      if (!still) {
+        real = fresh; realState = fresh ? 'ok' : 'visitor';
+        render(); select(null);
+        status('That connection isn\'t on your wall any more, so nothing was looked up.');
+        return;
+      }
+      const list = await sharedProjects(client, fresh.me.id, n.memberId);
+      if (at !== epoch || selected !== n.id) return;
       box.replaceChildren(list.length
         ? el('ul', {}, ...list.map((p) => el('li', { textContent: `${p.title} (${p.status})` })))
         : el('p', { className: 'dim', textContent: `No Innovation Engine projects together yet. The Workshop can help you start one.` }));
@@ -293,16 +306,34 @@ export function createYarnWall({
   }
 
   /* ---- open / close */
+  /** Forget everything real and everything drawn. Anything in flight for an earlier opening is dropped. */
+  function clearAll() {
+    epoch += 1;
+    real = null; realState = 'idle'; wall = null; selected = null;
+    if (sim) { sim.stop(); sim.on('tick', null).on('end', null); sim = null; }
+    if (board) board.replaceChildren();
+    if (root) {
+      const box = root.querySelector('#ywDetail'); box.hidden = true; box.replaceChildren();
+      root.querySelector('#ywList').replaceChildren();
+      root.querySelector('#ywLegend').replaceChildren();
+      status('');
+    }
+  }
   async function show() {
     if (!root) build();
+    if (!root.hidden) return;
+    clearAll();
+    const at = epoch;
     lastFocus = doc.activeElement;
     root.hidden = false;
     doc.body.classList.add('yw-open');
     status('Fetching the cork and the pushpins…');
     if (!d3) {
-      try { d3 = await loadD3(); } catch (_) { status('The Yarn Wall couldn\'t load. Type YARN in the game for the text version.'); return; }
-      board = svgEl('g', { class: 'yw-zoom' }); svg.append(board); setupZoom();
+      let mod = null;
+      try { mod = await loadD3(); } catch (_) { if (at === epoch) status('The Yarn Wall couldn\'t load. Type YARN TEXT in the game for the text version.'); return; }
+      if (!d3) { d3 = mod; board = svgEl('g', { class: 'yw-zoom' }); svg.append(board); setupZoom(); }
     }
+    if (at !== epoch || root.hidden) return; // closed (or reset) while the d3 bundle loaded
     render();
     loadRealNow();
     root.querySelector('.yw-filters button[aria-pressed="true"]').focus();
@@ -311,8 +342,7 @@ export function createYarnWall({
     if (!root || root.hidden) return;
     root.hidden = true;
     doc.body.classList.remove('yw-open');
-    if (sim) sim.stop();
-    select(null);
+    clearAll();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
@@ -321,7 +351,7 @@ export function createYarnWall({
     close: hide,
     isOpen: () => !!root && !root.hidden,
     /** Sign-out or account switch: forget the real yarn, close, drop anything in flight. */
-    reset() { epoch += 1; real = null; realState = 'idle'; selected = null; hide(); },
+    reset() { hide(); clearAll(); },
     /** The game's fictional yarn changed. */
     refresh() { if (root && !root.hidden) render(); },
   };

@@ -69,11 +69,11 @@ test('real yarn: accepted connections you are part of, hidden and disabled peopl
   const c = fakeClient({ tables: {
     community: (call) => (call.ops.some((o) => o[0] === 'maybeSingle')
       ? { data: { id: ME, name: 'Ada', image_url: null, photo_visible: false, is_disabled: false }, error: null }
-      : { data: [{ id: B, name: 'Zed', is_hidden: false }, { id: A, name: 'Alan', is_hidden: false, photo_visible: true, image_url: STORAGE_PREFIX + 'a.png' }, { id: H, name: 'Hidden', is_hidden: true }], error: null }),
+      : { data: [{ id: B, name: 'Zed', is_hidden: false }, { id: A, name: 'Alan', is_hidden: false, photo_visible: true, image_url: STORAGE_PREFIX + 'a.png' }, { id: H, name: 'Hidden', is_hidden: true }, { id: '55555555-5555-4555-8555-555555555555', name: 'Not Connected', is_hidden: false }], error: null }),
     connections: { data: [{ from_user_id: ME, to_user_id: A, status: 'accepted' }, { from_user_id: B, to_user_id: ME, status: 'accepted' }, { from_user_id: ME, to_user_id: H, status: 'accepted' }], error: null },
   } });
   const r = await loadReal(c);
-  assert.deepEqual(r.people.map((p) => p.name), ['Alan', 'Zed'], 'alphabetical, never ranked; hidden excluded even if the server returned it');
+  assert.deepEqual(r.people.map((p) => p.name), ['Alan', 'Zed'], 'alphabetical, never ranked; hidden or unconnected people excluded even if the server returned them');
   assert.equal(r.people[0].photo, STORAGE_PREFIX + 'a.png');
   const conn = c.calls.find((x) => x.table === 'connections');
   assert.deepEqual(conn.ops.find((o) => o[0] === 'eq'), ['eq', 'status', 'accepted'], 'pending requests are not yarn');

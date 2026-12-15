@@ -289,8 +289,6 @@ const yarnWall = createYarnWall({
   getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
-  presence: () => presenceUI,
-  social: () => socialUI,
   run: (c) => run(c),
 });
 function narrate() {

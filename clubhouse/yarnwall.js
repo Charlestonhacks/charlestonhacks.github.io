@@ -103,7 +103,7 @@ export async function loadReal(client) {
     const pq = await client.from('community').select('id, name, image_url, photo_visible, is_hidden, is_disabled')
       .in('id', [...since.keys()]).or('is_hidden.is.null,is_hidden.eq.false').or('is_disabled.is.null,is_disabled.eq.false');
     if (pq.error) throw pq.error;
-    people = (pq.data || []).filter((p) => !p.is_hidden && !p.is_disabled && clean(p.name, 60))
+    people = (pq.data || []).filter((p) => since.has(p.id) && !p.is_hidden && !p.is_disabled && clean(p.name, 60)) // only your accepted connections, whatever comes back
       .map((p) => ({ id: p.id, name: clean(p.name, 60), photo: portrait(p), since: since.get(p.id) }))
       .sort((a, b) => a.name.localeCompare(b.name)); // alphabetical: no ranking
   }
