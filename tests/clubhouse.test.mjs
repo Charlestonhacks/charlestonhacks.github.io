@@ -8,7 +8,7 @@ import { safeHttps, validNeed, identityFrom, nearifyLabel } from '../clubhouse/r
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z') } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {} } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
@@ -19,7 +19,7 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, pre
     ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
-  const game = createGame({ io: { print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
+  const game = createGame({ io: { ...io, print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
   const text = () => printed.map((i) => i.text || (i.parts ? i.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') : '') || '').join('\n');
   const take = () => { const s = text(); printed.length = 0; return s; };
   return { game, printed, text, take, run: (c) => game.run(c), stored: () => stored, advance: (ms) => { t += ms; }, setIdentity: (i) => { identity = i; } };
@@ -199,9 +199,11 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    // The Workshop is the one place that inserts: Innovation Engine's own join request, interest and new project (checked below).
-    if (f !== 'workshop.js') assert.ok(!src.includes('.insert('), `${f} inserts rows`);
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+    // Inserts: the Workshop (IE's join request, interest, new project) and the Guestbook (a BBS general-board entry). Checked below.
+    if (!['workshop.js', 'guestbook.js'].includes(f)) assert.ok(!src.includes('.insert('), `${f} inserts rows`);
+    // BBS messages: only the Guestbook reads or writes them.
+    if (f !== 'guestbook.js') assert.ok(!src.includes('bbs_messages'), `${f} touches BBS messages`);
+    for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
@@ -211,6 +213,10 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     // The only database call that writes is the presence pair, from one file, through an allowlist.
     if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
+  const gb = readFileSync(new URL('guestbook.js', dir), 'utf8');
+  assert.deepEqual([...gb.matchAll(/from\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['bbs_messages', 'bbs_messages', 'bbs_messages', 'bbs_messages', 'community'], 'the Guestbook reads only BBS messages and your own profile');
+  assert.equal((gb.match(/from\('bbs_messages'\)/g) || []).length, (gb.match(/from\('bbs_messages'\)\.(select\(FIELDS\)\.is\('channel_id', null\)|insert\(\{ user_id: who\.userId, username: who\.name, text: ck\.text \}\))/g) || []).length, 'every BBS query is the general board (channel_id IS NULL), and the one insert is the BBS page\'s own: you, your active name, your text');
+  assert.equal((gb.match(/\.insert\(/g) || []).length, 1);
   const ws = readFileSync(new URL('workshop.js', dir), 'utf8');
   const inserts = [...ws.matchAll(/from\('(\w+)'\)\.insert\(/g)].map((m) => m[1]).sort();
   assert.deepEqual(inserts, ['opportunity_interests', 'project_members', 'projects'], 'Workshop writes only IE join requests, interest and new projects');
@@ -289,7 +295,25 @@ test('panel commands never become a name or a game move, and the BBS needs no ga
   assert.equal(h.game.mode, 'name');
   assert.match(h.text(), /WHAT'S REAL HERE[\s\S]*EARLY ACCESS[\s\S]*Type a name first/);
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<a id="bbsLink" href="\/bbs.html"[^>]*>Lounge terminal: open the BBS/);
+  assert.ok(!/id="bbsLink"/.test(html), 'the panel no longer links ordinary members to the BBS page');
+  assert.match(html, /<button id="guestbookOpen"/);
+  assert.match(html, /<noscript>[\s\S]*?<a href="\/bbs.html">the BBS<\/a>[\s\S]*?<\/noscript>/, 'without JavaScript, the BBS page is still the way in');
+});
+
+test('with the Guestbook: the terminal opens it here, and members get no BBS links', () => {
+  const opened = [];
+  const h = harness({ io: { guestbook: { command: (t) => { if (t === 'guestbook') { opened.push(t); return 'handled'; } return null; } } } });
+  h.game.boot();
+  assert.match(h.text(), /Community conversation is kept in the Guestbook: \[\[OPEN THE GUESTBOOK\|guestbook\]\]/);
+  assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door on arrival');
+  begin(h);
+  h.run('go to lounge'); h.run('look');
+  assert.match(h.text(), /green \{terminal\} glows with the community Guestbook/);
+  h.run('x terminal'); h.run('bbs');
+  assert.equal(opened.length, 2, 'the terminal and BBS open the Guestbook');
+  ['doors', 'help', 'real'].forEach((c) => h.run(c));
+  assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door in the lounge, doors, help or REAL');
+  assert.match(h.text(), /GUESTBOOK, ENGINE/);
 });
 
 test('the BBS is reached through the lounge', () => {

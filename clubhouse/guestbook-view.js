@@ -1,0 +1,277 @@
+/**
+ * clubhouse/guestbook-view.js
+ * The Guestbook on the page: a dialog that reads and signs the BBS's general board
+ * (guestbook.js has the rules), plus GUESTBOOK / SIGN GUESTBOOK commands in the adventure.
+ *
+ * Open from anywhere (panel button, GUESTBOOK, the lobby's book): no walking or puzzles needed.
+ * Kept entries (the Guestbook) and passing room talk (SAY) are labelled differently everywhere.
+ * Everything members wrote is placed with textContent. A sign-out or account switch closes
+ * the dialog, empties it and drops anything in flight; a typed SIGN waits for POST IT,
+ * bound to the account that was asked.
+ */
+import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH } from './guestbook.js';
+import { Stale } from './workshop.js';
+
+const fmt = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+
+export function createGuestbook({
+  doc = document,
+  win = window,
+  append, // (node) => void, a line in the adventure transcript
+  identity, // () => real.identity()
+  getClient,
+  run, // (command) => void
+  data = createGuestbookData({ getClient }),
+}) {
+  let root = null; let listEl = null; let statusEl = null; let box = null; let count = null; let sendBtn = null; let olderBtn = null; let whoEl = null;
+  let epoch = 0;
+  let entries = []; let more = false; let who = null;
+  let lastFocus = null;
+  let pending = null; // frozen { text, owner, epoch } for a typed SIGN
+  let sending = false;
+
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); kids.forEach((k) => k != null && n.append(k)); return n; };
+  function line(parts, cls = '') {
+    const p = el('p', { className: ('rich gb-line ' + cls).trim() });
+    parts.forEach((x) => {
+      if (x == null) return;
+      if (typeof x === 'string') { p.append(x); return; }
+      if (x.cmd) { const b = el('button', { type: 'button', className: 'k', textContent: x.label }); b.dataset.c = x.cmd; p.append(' ', b); return; }
+      if (x.strong) p.append(el('strong', { textContent: x.strong }));
+    });
+    append(p); return p;
+  }
+  const status = (t) => { if (statusEl) { statusEl.textContent = t || ''; statusEl.hidden = !t; } };
+
+  function build() {
+    root = el('div', { id: 'guestbook', className: 'gb', hidden: true });
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'gbTitle');
+    const close = el('button', { type: 'button', className: 'gb-close', textContent: '✕' }); close.setAttribute('aria-label', 'Close the Guestbook');
+    close.addEventListener('click', hide);
+    const refresh = el('button', { type: 'button', textContent: 'Refresh' }); refresh.addEventListener('click', () => refreshNow());
+    whoEl = el('p', { className: 'gb-who' });
+    const head = el('header', { className: 'gb-head' },
+      el('div', {}, el('h2', { id: 'gbTitle', textContent: 'The Guestbook', tabIndex: -1 }),
+        el('p', { className: 'gb-sub', textContent: 'Kept for the community. The same messages as the CharlestonHacks BBS.' })),
+      refresh, close);
+    olderBtn = el('button', { type: 'button', className: 'gb-older', textContent: 'Earlier pages', hidden: true });
+    olderBtn.addEventListener('click', loadOlder);
+    listEl = el('ol', { className: 'gb-list' }); listEl.setAttribute('aria-label', 'Guestbook entries, oldest first');
+    statusEl = el('p', { className: 'gb-status' }); statusEl.setAttribute('role', 'status');
+    const pageEl = el('div', { className: 'gb-page' }, olderBtn, listEl, statusEl);
+    box = el('textarea', { id: 'gbText', rows: 3, maxLength: MAX_LENGTH + 50, placeholder: 'Write something for the community…' });
+    box.setAttribute('aria-describedby', 'gbCount gbNote');
+    count = el('span', { id: 'gbCount', className: 'gb-count' });
+    sendBtn = el('button', { type: 'submit', className: 'gb-send', textContent: 'Sign the Guestbook' });
+    const label = el('label', { htmlFor: 'gbText', className: 'sr', textContent: 'Your Guestbook entry' });
+    const note = el('p', { id: 'gbNote', className: 'gb-note', textContent: 'Kept, and readable by every signed-in member, like the BBS. For a quick word with people in your room, use SAY instead: it disappears after 10 minutes.' });
+    const form = el('form', { className: 'gb-form' }, whoEl, label, box, el('div', { className: 'gb-row' }, count, sendBtn), note);
+    form.addEventListener('submit', (e) => { e.preventDefault(); send(box.value); });
+    box.addEventListener('input', counter);
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(box.value); } });
+    // Moderation stays on the BBS page (administrators remove entries there); members don't need it.
+    const bbs = el('a', { href: '/bbs.html', target: '_blank', rel: 'noopener noreferrer', className: 'gb-mod', textContent: 'Moderation (administrators) ↗' });
+    bbs.append(el('span', { className: 'sr', textContent: ' (opens in a new tab)' }));
+    const old = el('button', { type: 'button', className: 'link', textContent: 'The old pages (the characters\' doodles)' });
+    old.addEventListener('click', () => { hide(); run('old pages'); });
+    const foot = el('footer', { className: 'gb-foot' }, old,
+      el('span', { className: 'dim', textContent: 'Something that shouldn\'t be here? Email hello@charlestonhacks.com.' }), bbs);
+    root.append(head, pageEl, form, foot);
+    doc.addEventListener('keydown', (e) => { if (root && !root.hidden && e.key === 'Escape') { e.preventDefault(); hide(); } });
+    doc.body.append(root);
+  }
+  function counter() {
+    const ck = checkEntry(box.value);
+    const left = MAX_LENGTH - (box.value.trim().length);
+    count.textContent = left < 0 ? `${-left} characters over` : `${left} left`;
+    count.classList.toggle('over', left < 0);
+    sendBtn.disabled = sending || !ck.ok || !who;
+  }
+
+  /* ---- the list */
+  function entryNode(e) {
+    const li = el('li', { className: 'gb-entry' + (e.mine ? ' gb-mine' : '') + (e.verified ? '' : ' gb-legacy') });
+    const meta = el('p', { className: 'gb-meta' }, el('strong', { textContent: e.name }),
+      e.mine ? el('span', { className: 'gb-tag', textContent: 'you' }) : null,
+      e.verified ? null : el('span', { className: 'gb-tag', textContent: 'early entry, name not verified' }),
+      el('time', { textContent: fmt(e.at), dateTime: e.at ? new Date(e.at).toISOString() : '' }));
+    li.append(meta, el('p', { className: 'gb-text', textContent: e.text }));
+    return li;
+  }
+  function draw({ keep = false, stick = true } = {}) {
+    const atBottom = listEl.parentElement.scrollHeight - listEl.parentElement.scrollTop - listEl.parentElement.clientHeight < 40;
+    const before = listEl.parentElement.scrollHeight - listEl.parentElement.scrollTop;
+    listEl.replaceChildren(...entries.map(entryNode));
+    olderBtn.hidden = !more;
+    if (keep) listEl.parentElement.scrollTop = listEl.parentElement.scrollHeight - before;
+    else if (stick || atBottom) listEl.parentElement.scrollTop = listEl.parentElement.scrollHeight;
+  }
+
+  /* ---- loading (each opening is an epoch; a sign-out or switch drops anything in flight) */
+  async function load() {
+    const at = epoch;
+    status('Turning to the latest page…');
+    try {
+      const p = await data.latest();
+      if (at !== epoch) return;
+      if (!p) { gate(); return; }
+      who = p.who; entries = p.entries; more = p.more;
+      whoEl.textContent = `Signing as ${who.name}`;
+      status(entries.length ? '' : 'No entries yet. Be the first to sign.');
+      draw(); counter();
+    } catch (e) {
+      if (e instanceof Stale || at !== epoch) return;
+      status('The Guestbook couldn\'t be opened just now. Try Refresh in a moment.');
+    }
+  }
+  async function loadOlder() {
+    if (!entries.length) return;
+    const at = epoch;
+    olderBtn.disabled = true;
+    try {
+      const p = await data.older(entries[0]);
+      if (at !== epoch) return;
+      if (!p) { gate(); return; } // no longer an active member
+      entries = merge(entries, p.entries); more = p.more;
+      draw({ keep: true });
+    } catch (e) { if (!(e instanceof Stale) && at === epoch) status('Earlier pages couldn\'t be loaded.'); } finally { if (olderBtn) olderBtn.disabled = false; }
+  }
+  /**
+   * Refresh (manual only): read the loaded span again in full, from its oldest entry to now.
+   * New entries appear, entries a moderator removed disappear, and if you are no longer an
+   * active member the book closes to you instead of showing what was loaded before.
+   */
+  let refreshing = false;
+  async function refreshNow() {
+    if (!root || root.hidden || refreshing) return;
+    if (identity().state !== 'member') { gate(); return; }
+    if (!entries.length) { load(); return; }
+    const at = epoch;
+    refreshing = true; status('Checking for changes…');
+    try {
+      const p = await data.span(entries[0]);
+      if (at !== epoch) return;
+      if (!p) { gate(); return; }
+      who = p.who;
+      const before = new Set(entries.map((e) => e.id));
+      const fresh = merge([], p.entries);
+      const added = fresh.filter((e) => !before.has(e.id)).length;
+      const removed = entries.filter((e) => !fresh.some((f) => f.id === e.id)).length;
+      entries = fresh;
+      draw({ stick: false });
+      status(added || removed ? [added ? `${added} new` : '', removed ? `${removed} removed by a moderator` : ''].filter(Boolean).join(', ') + '.' : 'Up to date.');
+      if (!p.complete) status('Up to date as far as loaded. Close and reopen for the latest page.');
+    } catch (e) {
+      if (!(e instanceof Stale) && at === epoch) status('Couldn\'t check for changes just now.');
+    } finally { if (at === epoch) refreshing = false; }
+  }
+  function gate() {
+    const st = identity().state;
+    who = null; entries = []; listEl.replaceChildren(); olderBtn.hidden = true; counter();
+    whoEl.textContent = '';
+    status(st === 'visitor' || st === 'unknown'
+      ? 'The Guestbook is for CharlestonHacks members. Sign in to read it and sign it.'
+      : st === 'checking' ? 'Checking your sign-in…'
+        : 'Reading and signing the Guestbook needs an active member profile.');
+    if (st === 'visitor' || st === 'unknown') {
+      const b = el('button', { type: 'button', textContent: 'Sign in' });
+      b.addEventListener('click', () => { hide(); run('sign in'); });
+      statusEl.append(' ', b);
+    }
+  }
+
+  async function send(text) {
+    const ck = checkEntry(text);
+    if (!ck.ok || !who || sending) { counter(); return; }
+    const at = epoch;
+    sending = true; counter(); status('Signing…');
+    let r;
+    try { r = await data.post(ck.text, { userId: who.userId, name: who.name }); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; } finally { sending = false; }
+    if (at !== epoch) return;
+    if (r.ok) {
+      box.value = ''; entries = merge(entries, [r.entry]); draw(); status(r.reconciled ? 'Signed. (The connection hiccuped, but it arrived once.)' : 'Signed. It\'s in the Guestbook.');
+    } else status(reason(r)); // the words stay in the box whenever it isn't certain they were posted
+    counter();
+  }
+  function reason(r) {
+    return ({
+      empty: 'Write something first.',
+      long: `That's ${r.over || 'a few'} characters over the ${MAX_LENGTH}-character limit.`,
+      slow_down: 'Give it a few seconds before signing again.',
+      busy: 'Still signing the last one.',
+      signin: 'Sign in with an active member account to sign the Guestbook.',
+      account: 'You\'ve switched accounts since this was written, so nothing was posted.',
+      duplicate: 'You just signed that. It\'s already in the Guestbook.',
+      unreachable: 'The Guestbook couldn\'t be reached to check first, so nothing was posted. Your words are still in the box.',
+      refused: `The BBS didn't accept it: ${r.message || 'try again'}. Nothing was posted.`,
+      unknown: 'The connection dropped before the Guestbook answered, so it may or may not have been posted. Refresh in a moment to check before signing again.',
+    })[r.why] || 'Not signed. Try again in a moment.';
+  }
+
+  /* ---- open / close */
+  function show({ compose = false } = {}) {
+    if (!root) build();
+    if (!root.hidden) { if (compose) setTimeout(() => box.focus(), 0); return; }
+    epoch += 1;
+    who = null; entries = []; more = false;
+    listEl.replaceChildren(); whoEl.textContent = ''; status(''); counter();
+    lastFocus = doc.activeElement;
+    root.hidden = false; doc.body.classList.add('gb-open');
+    if (identity().state !== 'member') gate(); else load(); // read on open; after that, Refresh (no automatic polling)
+    // Focus the heading, not a button: opened with Enter, the same keypress would otherwise "click" it.
+    root.querySelector('#gbTitle').focus({ preventScroll: true });
+    if (compose && identity().state === 'member') setTimeout(() => { if (!root.hidden) box.focus(); }, 150);
+  }
+  function hide() {
+    if (!root || root.hidden) return;
+    root.hidden = true; doc.body.classList.remove('gb-open');
+    epoch += 1; who = null; entries = []; listEl.replaceChildren(); status('');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  /* ---- typed commands in the adventure */
+  async function typedPost(text) {
+    const st = identity().state;
+    if (st !== 'member') { line([st === 'visitor' || st === 'unknown' ? 'The Guestbook is for members: sign in to sign it.' : 'Signing the Guestbook needs an active member profile.', st === 'visitor' || st === 'unknown' ? { cmd: 'sign in', label: 'SIGN IN' } : null, { cmd: 'doodle ' + text.slice(0, 100), label: 'DOODLE IN THE MARGIN INSTEAD' }]); return; }
+    const ck = checkEntry(text);
+    if (!ck.ok) { line([reason({ why: ck.why, over: ck.over })]); return; }
+    const at = epoch;
+    let me = null;
+    try { me = await data.me(); } catch (e) { if (e instanceof Stale) return; }
+    if (at !== epoch) return;
+    if (!me) { line(['Your member profile couldn\'t be checked just now. Try again in a moment.']); return; }
+    pending = Object.freeze({ text: ck.text, owner: Object.freeze({ userId: me.userId, name: me.name }), epoch });
+    line(['✎ Sign the Guestbook as ', { strong: me.name }, ': “', ck.text, '”'], 'gb-preview');
+    line(['It will be kept, and every signed-in member can read it.', { cmd: 'post it', label: 'POST IT' }, { cmd: 'cancel', label: 'CANCEL' }], 'amb');
+  }
+  async function confirm() {
+    const p = pending; pending = null;
+    if (!p || p.epoch !== epoch) { line(['Nothing is waiting to be posted.']); return; }
+    let r;
+    try { r = await data.post(p.text, p.owner); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; }
+    if (p.epoch !== epoch) return;
+    if (r.ok) line(['✎ Signed. It\'s in the Guestbook.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }], 'gb-done');
+    else if (r.why === 'unknown') line(['The connection dropped before the Guestbook answered, so it may or may not have been posted. Open the Guestbook to check before signing again.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }]);
+    else line([reason(r)]);
+  }
+
+  return {
+    open: show,
+    close: hide,
+    isOpen: () => !!root && !root.hidden,
+    hasPending: () => !!pending,
+    /** Sign-out or account switch: close, empty, drop anything in flight. */
+    reset() { hide(); pending = null; epoch += 1; data.reset(); if (box) { box.value = ''; counter(); } }, // a draft never carries over to another account
+    /** Returns 'handled' or null. 'old' and 'doodle' are left to the game (the fictional back pages). */
+    command(t, src) {
+      const c = parse(t, src, { pending: !!pending });
+      if (!c || c.cmd === 'old' || c.cmd === 'doodle') return null;
+      if (c.cmd === 'open') show();
+      else if (c.cmd === 'compose') show({ compose: true });
+      else if (c.cmd === 'post') typedPost(c.text);
+      else if (c.cmd === 'confirm') confirm();
+      else if (c.cmd === 'cancel') { pending = null; line(['Never mind. Nothing was posted.']); }
+      return 'handled';
+    },
+  };
+}

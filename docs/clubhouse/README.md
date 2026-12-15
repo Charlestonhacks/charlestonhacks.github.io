@@ -193,3 +193,25 @@ Scope: appearing is per tab. **Explore privately** and **Hide me** apply to ever
 What "private" means: the member is not in the Clubhouse's live presence, so no other member sees them in a room or in the head counts, administrators included. It is about what members see, not about the infrastructure: like any website, the hosting keeps routine technical logs.
 
 Tests: `tests/clubhouse-yarnwall.test.mjs` (CI) and `tests/clubhouse_yarnwall_preview.py` (Chromium, local). Real schema: innovation-engine `scripts/tests/clubhouse-yarnwall` (local Supabase stack).
+
+## The Guestbook (the BBS, inside the Clubhouse)
+
+The lobby's leather guestbook is now the CharlestonHacks BBS's general board. GUESTBOOK (anywhere, even at the opening questions), **Open the Guestbook** in the panel, or the lobby's book opens it. SIGN GUESTBOOK words (or SIGN words) previews an entry and POST IT signs it. Code: `clubhouse/guestbook.js` (rules, data) and `clubhouse/guestbook-view.js` (dialog, commands).
+
+- **One store:** `public.bbs_messages`, the same rows the BBS page shows. Nothing is copied, and all history stays where it is. `/bbs.html` keeps working, unchanged.
+- **Reading:** signed-in **active members** only (the Clubhouse checks this before querying). Only the general board (`channel_id IS NULL`), newest page first, with earlier pages on request. It refreshes every 30 s only while open and visible (no realtime connection). Entries written before sign-in was required (`user_id` empty) are marked "early entry, name not verified".
+- **Signing:** exactly the BBS page's insert (`user_id`, active community `username`, `text`), under the existing policy and privileges. Production lets members insert only those three columns, so entries always land on the general board. 1-500 characters, a 10-second cooldown, no doubles within two minutes, and an unclear outcome is checked before anything is claimed. Typed entries wait for POST IT, bound to the account that was asked.
+- **Kept vs passing:** the Guestbook keeps entries for every signed-in member. Room talk (SAY) reaches only the room and disappears after 10 minutes. Both say so where you use them.
+- **Moderation is unchanged:** administrators remove entries on the BBS page (existing admin-only delete policy). The Clubhouse never edits or deletes.
+- **The fictional pages:** the characters' old entries and browser-local signatures now live on the book's back pages (OLD PAGES; DOODLE words), kept separately and still saved in the browser.
+
+### Existing BBS permission issues (identified, not changed here)
+
+None of these is broadened by the Guestbook, and none blocks it. Fixes belong to the open BBS drafts (innovation-engine #545-#548, charlestonhacks #577-#578), which are **not** deployed by this change.
+
+1. **History is readable by any signed-in account,** including ones with no member profile, disabled ones and incomplete ones (`bbs_messages_member_read` is `TO authenticated USING (true)`). That includes project-channel messages (none exist today). The Guestbook shows history only to active members and only the general board, but that is a client-side choice: the server still allows it. #545 / #548 address it.
+2. **Visitors** have a table-level SELECT grant on `bbs_messages`, but no read policy, so they get nothing. The Guestbook doesn't query for visitors.
+3. **No server-side rate limit on posts.** The Guestbook adds a client cooldown and duplicate check; the BBS page has none.
+4. **Other BBS tables,** which the Guestbook doesn't touch: `bbs_channels` (anonymous visitors have full table grants; any signed-in user may create channels; the project-channel read policy compares `project_members.user_id`, a community id, with `auth.uid()`), and `bbs_online` / `bbs_presence` (their write policies are effectively open to any account with a `profiles` row).
+
+Tests: `tests/clubhouse-guestbook.test.mjs` (CI) and `tests/clubhouse_guestbook_preview.py` (Chromium, local). Real schema: innovation-engine `scripts/tests/clubhouse-guestbook` (local Supabase stack with production's `bbs_messages` policies, privileges and helpers).

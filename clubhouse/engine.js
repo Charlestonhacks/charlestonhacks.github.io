@@ -183,7 +183,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
       d: () => 'A checkerboard-tiled lobby with a long red runner. At the desk sits {HOST}, a beige CRT with a pixel face. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
-      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} is labelled "CharlestonHacks BBS: the real one."${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
+      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'}${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
@@ -205,7 +205,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     door: { n: ['door', 'front door'], at: 'porch', fixed: 1, x: 'A heavy door propped open with a brick. Nobody remembers it ever being closed.' },
     lanyard: { n: ['lanyard', 'badge'], at: 'hidden', treasure: 1, x: 'A faded conference lanyard: CHARLESTON HACKER MEET 1989. A prop, but a lovely one.' },
     host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal. It reads the real CharlestonHacks calendar and knows whether you\'re signed in. [[TALK TO HOST|talk to host]].' },
-    guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.' },
+    guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: () => (io.guestbook
+      ? 'A coffee-ringed leather guestbook. The front pages are the real community Guestbook: what members write here is kept for the community. [[OPEN THE GUESTBOOK|guestbook]] [[SIGN IT|sign guestbook]]\nThe back pages hold the characters\' old entries and margin doodles from this browser: [[READ THE OLD PAGES|old pages]]'
+      : 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.') },
     board: { n: ['bulletin board', 'board', 'calendar', 'flyers', 'events'], at: 'lobby', fixed: 1, x: () => { readEvents(); return null; } },
     box: { n: ['box', 'lost and found', 'lost + found'], at: 'lobby', fixed: 1, x: 'A cardboard box of other people\'s (fictional) stories. [[SEARCH BOX|search box]].' },
     case: { n: ['trophy case', 'case', 'trophies'], at: 'lobby', fixed: 1, x: () => { const t = TREASURES.filter((id) => where(id) === 'case'); return `A polished glass case: FOR THINGS WORTH SHOWING OFF. ${t.length ? 'Inside: ' + t.map((id) => O[id].n[0]).join(', ') + '.' : 'Empty, waiting.'} ${TREASURES.length - t.length} spaces left. Use PUT (thing) IN CASE.`; } },
@@ -271,9 +273,14 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   /* ---- real-world doors (links only, never data reads) */
   function door(id, label) { return `((${label || DOORS[id].label}|${id}))`; }
   function bbsDoor() {
-    if (S.room !== 'lounge') { out('The BBS terminal is in the lounge.', 'amb'); enter('lounge'); }
-    out('The terminal is a door to the real CharlestonHacks BBS. Everyone you meet there is a real community member, and the BBS keeps its own rules: sign-in, membership, moderation and who can read history. The Clubhouse doesn\'t read or show any of its messages.');
-    out('Open ' + door('bbs') + ' in a new tab.');
+    if (io.guestbook) { // the terminal (and BBS, from anywhere) opens the Guestbook here: the community's kept conversation
+      out('The terminal hums and opens the Guestbook: the community\'s kept conversation.', 'amb');
+      io.guestbook.command('guestbook', 'guestbook');
+    } else {
+      if (S.room !== 'lounge') { out('The BBS terminal is in the lounge.', 'amb'); enter('lounge'); }
+      out('The terminal is a door to the real CharlestonHacks BBS. Everyone you meet there is a real community member, and the BBS keeps its own rules: sign-in, membership, moderation and who can read history. The Clubhouse doesn\'t read or show any of its messages.');
+      out('Open ' + door('bbs') + ' in a new tab.');
+    }
     award('doors');
   }
   function feedback() {
@@ -396,6 +403,15 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     const raw = String(input || '').replace(/[[\]{}()<>]/g, '').trim().slice(0, 240);
     if (!raw) return;
     out('> ' + raw, 'cmd');
+    // The Guestbook needs no gameplay: GUESTBOOK / SIGN GUESTBOOK work even at the name and interest prompts.
+    if (io.guestbook && (mode === 'name' || mode === 'tags' || mode === 'sign')) {
+      const gt = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim();
+      if (/^(guestbook|read guestbook|open guestbook|sign guestbook\b|write in (the )?guestbook\b|post it$)/.test(gt)
+        && io.guestbook.command(gt, String(input || '').trim().slice(0, 400)) === 'handled') {
+        if (mode !== 'sign') out('(The question above is still waiting for your answer.)', 'amb');
+        return;
+      }
+    }
     if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
     if (mode !== 'normal') { modeInput(raw); save(); return; }
     let t = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\b(the|a|an|some|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -408,6 +424,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
 
   function exec(t, orig, src = orig) {
     let m;
+    // The Guestbook (guestbook-view.js): the BBS's general board, kept. Not the room's passing talk (SAY).
+    if (io.guestbook && io.guestbook.command(t, src) === 'handled') return false;
+    if (io.guestbook && /^(old pages|read old pages|margin|read margin|old guestbook|characters' pages|character pages)$/.test(t)) return readGuest();
+    if (io.guestbook && (m = src.match(/^\s*doodle\s*:?\s+([\s\S]+)$/i))) return sign(m[1]);
     // The Workshop (workshop-ui.js): real Innovation Engine projects, opportunities, skills, collaborators, idea cards.
     if (io.workshop && io.workshop.command(t, src) === 'handled') return false;
     // Real members (social-ui.js): SAY, WAVE (TO), MUTE/BLOCK/REPORT name. 'continue' lets the characters react too.
@@ -441,7 +461,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       if (real.identity().state === 'visitor') out('You\'re not signed in.'); else if (io.account) { out('Signing out…', 'amb'); io.account('signout'); }
       return false;
     }
-    if (['doors', 'links'].includes(t)) { out(`Real doors: ${door('bbs', 'BBS (in the lounge)')} · ${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
+    if (['doors', 'links'].includes(t)) { out(`${io.guestbook ? 'Kept conversation: [[THE GUESTBOOK|guestbook]] (here, no new tab)\nReal doors: ' : `Real doors: ${door('bbs', 'BBS (in the lounge)')} · `}${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
     if (['yarn', 'threads', 'yarn wall', 'open yarn wall', 'corkboard'].includes(t)) {
       if (io.yarnwall) { out('The Yarn Wall unrolls: red yarn for the characters, green for real connections. (YARN TEXT for a plain list.)', 'amb'); io.yarnwall.open(); return false; }
       out(yarnText()); return false;
@@ -713,8 +733,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     award('coffee'); return undefined;
   }
   const GUEST = [['came for the coffee, stayed for the soldering.', 'Theo◇'], ['Pixel sat on my laptop and fixed a bug.', 'Dev◇'], ['the grue says hi', 'Bit◇']];
-  function readGuest() { if (S.room !== 'lobby') { out('The guestbook is in the lobby.'); return false; } out('The guestbook (characters\' entries, plus yours from this browser):\n' + [...GUEST, ...S.guest.map((g) => [g, 'you'])].slice(-8).map((g) => `  "${g[0]}" — ${g[1]}`).join('\n') + '\n[[SIGN GUESTBOOK|sign guestbook]]'); return false; }
-  function sign(txt) { if (S.room !== 'lobby') { out('The guestbook is in the lobby.'); return false; } if (!txt) { mode = 'sign'; out('You pick up the pen. What do you write? It stays in this browser.'); return false; } S.guest.push(txt.slice(0, 140)); S.guest = S.guest.slice(-20); out('You sign the guestbook.'); award('sign'); return undefined; }
+  function readGuest() { if (S.room !== 'lobby') { out('The guestbook is in the lobby.'); return false; } out((io.guestbook ? 'The old pages at the back of the guestbook (the characters\' entries, which are fictional, plus doodles from this browser). The real Guestbook is at the front: GUESTBOOK.\n' : 'The guestbook (characters\' entries, plus yours from this browser):\n') + [...GUEST, ...S.guest.map((g) => [g, 'you'])].slice(-8).map((g) => `  "${g[0]}" — ${g[1]}`).join('\n') + (io.guestbook ? '\n[[DOODLE IN THE MARGIN|doodle hello]] (stays in this browser) · [[OPEN THE GUESTBOOK|guestbook]]' : '\n[[SIGN GUESTBOOK|sign guestbook]]')); return false; }
+  function sign(txt) { if (S.room !== 'lobby') { out('The guestbook is in the lobby.'); return false; } if (!txt) { mode = 'sign'; out('You pick up the pen. What do you write? It stays in this browser.'); return false; } S.guest.push(txt.slice(0, 140)); S.guest = S.guest.slice(-20); out(io.guestbook ? 'You doodle in the margin of the old pages. It stays in this browser.' : 'You sign the guestbook.'); award('sign'); return undefined; }
   function answer(txt) { if (S.room !== 'lounge') { out('The question card is in the lounge.'); return false; } if (!txt) { mode = 'answer'; out('Your answer? It stays in this browser.'); return false; } S.answers.push(txt.slice(0, 160)); const ps = here(); if (ps.length) out(`${N(pick(ps))} reads it and laughs.`); out('You pencil your answer onto the card.'); award('answer'); return undefined; }
   function joinBench(w) {
     if (S.room !== 'workshop') { out('The benches are in the workshop.'); return false; }
@@ -877,7 +897,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
-  Real:    EVENTS (lobby), NEEDS (workshop), BBS (lounge), ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Guestbook: GUESTBOOK (read, anywhere), SIGN GUESTBOOK words (kept; members) · OLD PAGES, DOODLE words (fictional)
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
            (signed-in members who chose to be visible, in the same room) · TALK RULES
@@ -904,7 +925,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
   function who() {
     const pr = presence();
     const chars = `Characters around the building (all fictional):\n${CHARACTERS.map((p) => `  ${N(p).padEnd(7)} ${rOf(p) === 'away' ? 'out' : ROOMS[rOf(p)].name}`).join('\n')}\n  Pixel◇  ${ROOMS[S.cat].name}`;
-    const bbs = `Real conversation happens on the ${door('bbs', 'BBS')}.`;
+    const bbs = io.guestbook ? 'Kept conversation is in the [[GUESTBOOK|guestbook]] (the BBS\'s board).' : `Real conversation happens on the ${door('bbs', 'BBS')}.`;
     if (!pr.available) { out(`${chars}\nReal people: the Clubhouse doesn't show who else is visiting yet. ${bbs}`); return false; }
     if (pr.status !== 'visible') { out(`${chars}\nReal members: only those who chose to be visible appear, and only to each other. Press Appear to members here in the panel to join them. ${bbs}`); return false; }
     out(chars);
@@ -926,7 +947,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
   · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)${io.workshop ? `
   · The Workshop's project board, opportunities, skills and collaborators: real Innovation Engine data for signed-in members. Asking to join, sharing interest and creating a project happen only after you CONFIRM.` : ''}
-  · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
+  · ${io.guestbook ? 'The Guestbook: the community\'s kept conversation, read and signed here by members.\n  · Doors: ' : 'Doors: the BBS (in the lounge), '}Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
   · Presence: ${presence().status === 'visible' ? 'you\'re visible' : 'you\'re not visible'}. Opt-in for members: names only to members in the same room, head counts elsewhere, nothing kept afterwards.` : ''}${talkOn() ? `
   · Talking: WAVE and SAY reach the visible members in your room. Messages are deleted after 10 minutes and never saved with your adventure. Mute, block and report are available. TALK RULES explains them.` : ''}
 Fictional:
@@ -934,7 +955,7 @@ Fictional:
   · The game cabinet's adventures and puzzles
   · Your score, guestbook lines, answers, mural paint and idea cards. These save only in this browser.
 Not here yet:
-  · ${talkOn() ? 'Talking to visitors who aren\'t signed in, and conversation history (the BBS keeps a public history)' : presence().available ? 'Talking to other real visitors inside the Clubhouse (that happens on the BBS)' : 'Seeing or talking to other real visitors inside the Clubhouse'}
+  · ${talkOn() ? `Talking to visitors who aren't signed in, and conversation history (${io.guestbook ? 'the Guestbook keeps conversation' : 'the BBS keeps a public history'})` : presence().available ? `Talking to other real visitors inside the Clubhouse (${io.guestbook ? 'kept conversation is in the Guestbook' : 'that happens on the BBS'})` : 'Seeing or talking to other real visitors inside the Clubhouse'}
   · Nearify introductions and relationship context. These stay in Nearify.`);
     return false;
   }
@@ -966,7 +987,7 @@ Not here yet:
       const nums = (v.match(/\d+/g) || []).map((n) => TAG_KEYS[+n - 1]).filter(Boolean);
       S.tags = [...new Set(nums)].slice(0, 5);
       out(S.tags.length ? `Noted: ${S.tags.map((t) => TAGS[t]).join(', ')}.` : 'No problem. You can be a mystery.');
-      out(`Everyone you'll meet in here is a character, marked ${CHARACTER_MARK}. The calendar, the community needs and the doors to the BBS, Innovation Engine and Nearify are real. Type REAL any time to check which is which.`, 'amb');
+      out(`Everyone you'll meet in here is a character, marked ${CHARACTER_MARK}. The calendar, the community needs${io.guestbook ? ', the Guestbook' : ''} and the doors to ${io.guestbook ? '' : 'the BBS, '}Innovation Engine and Nearify are real. Type REAL any time to check which is which.`, 'amb');
       look(true); S.flags.seen_porch = 1; return;
     }
     if (m === 'sign') { sign(v); return; }
@@ -1011,7 +1032,7 @@ Not here yet:
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
     out('An interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
-    out('Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
+    out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); }
     else {
       mode = 'name';
