@@ -294,7 +294,11 @@ const story = createPresenceStory();
 // Usage counts (analytics.js): only after the visitor says yes, never while exploring privately,
 // fixed events only. Created first so every feature can report what was used (never content).
 // Until presence is ready, treat the visitor as private: nothing is sent.
-const analytics = createAnalytics({ isPrivate: () => { try { return presenceUI.isPrivate(); } catch (_) { return true; } } });
+const analytics = createAnalytics({
+  isPrivate: () => { try { return presenceUI.isPrivate(); } catch (_) { return true; } },
+  // Who is using the page, compared in this browser only (never sent): a different person gets a fresh counting id.
+  who: () => { const id = real.identity(); if (!['member', 'no-profile', 'disabled', 'visitor'].includes(id.state)) return undefined; return id.state === 'visitor' ? 'visitor' : 'account:' + (id.userId || ''); },
+});
 const count = (name, params) => analytics.track(name, params);
 let returningVisit = null; // set once the saved adventure (if any) is loaded
 // WAVE / SAY between visible members in the same room (social-ui.js). Memory only: never saved.
