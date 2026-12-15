@@ -88,7 +88,7 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 ## Security and privacy boundaries
 
 - Reads only `community` (your own row, through existing RLS) and `published_community_needs`. No inserts, updates, deletes or RPCs. `tests/clubhouse.test.mjs` scans the source for these calls.
-- No analytics. The CSP allows scripts from `self` and `esm.sh` (already used by `supabaseClient.js`), and connections only to the Supabase REST API and the events worker. No WebSocket. `frame-src 'none'`.
+- Usage counts only after a visitor says yes, never while exploring privately, with no Google script ([analytics.md](analytics.md), including why its transport is undocumented). The CSP allows scripts from `self` and `esm.sh` (already used by `supabaseClient.js`), and connections only to the Supabase REST API, the events worker and `www.google-analytics.com`. No WebSocket. `frame-src 'none'`.
 - All external text is rendered with `textContent`, and links must be `https:`. Player input has markup characters stripped before display.
 - A sign-out updates the panel and removes your name from it. The session is re-checked whenever you return to the tab.
 - The homepage changes by one navigation link. The sitemap, robots.txt and every existing URL, including `/bbs.html`, are unchanged. The page keeps `noindex, nofollow` during early access (see launch decisions).
