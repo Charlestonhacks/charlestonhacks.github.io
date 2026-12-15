@@ -34,7 +34,8 @@ test('signing in keeps the adventure you were playing when the account has none'
   const p = createProgress({ storage: s });
   p.setOwner(null); p.save(st('sam', { room: 'lobby', pts: { lanyard: 1 } }));
   assert.equal(p.claimGuest(A), true);
-  assert.equal(s.m.has(GUEST_KEY), false, 'moved, not copied');
+  assert.equal(JSON.parse(s.m.get(GUEST_KEY)).cleared, true, 'moved, not copied: the guest slot is left cleared');
+  assert.equal(p.setOwner(null), null);
   const mine = p.setOwner(A);
   assert.equal(mine.room, 'lobby');
   assert.deepEqual(mine.pts, { lanyard: 1 });
@@ -191,4 +192,117 @@ test('load() swaps in another adventure (account switch or another tab)', () => 
   assert.match(g.text(), /Switched accounts\.[\s\S]*Welcome back, ada/);
   g.g.load(null, 'Signed out.');
   assert.equal(g.g.mode, 'name');
+});
+
+/* ---- release checks for #583 ---- */
+const rec = (s, k) => JSON.parse(s.m.get(k));
+const v1 = (name, room) => JSON.stringify({ ...freshState(0), name, room });
+
+test('release: an old v1 save never overwrites newer progress, even if an old tab writes it again later', () => {
+  const s = mem({ [LEGACY_KEY]: v1('first', 'lobby') });
+  const p = createProgress({ storage: s });          // migrated into the guest slot
+  p.setOwner(null); p.save(st('first', { room: 'roof' }));
+  s.m.set(LEGACY_KEY, v1('stale-old-tab', 'porch'));  // a tab still running the old release saves
+  const q = createProgress({ storage: s });
+  assert.equal(q.setOwner(null).room, 'roof', 'newer progress kept');
+  assert.equal(s.m.has(LEGACY_KEY), false);
+  assert.equal(JSON.parse(s.m.get(LEGACY_BACKUP_KEY)).name, 'first', 'the original backup is not replaced');
+});
+
+test('release: an old v1 save never brings back an adventure that was reset', () => {
+  const s = mem();
+  const p = createProgress({ storage: s });
+  p.setOwner(null); p.save(st('sam')); p.clear();
+  s.m.set(LEGACY_KEY, v1('ghost', 'porch'));
+  const q = createProgress({ storage: s });
+  assert.equal(q.setOwner(null), null);
+});
+
+test('release: signing into an account that has an adventure keeps the guest progress intact', () => {
+  const s = mem();
+  const p = createProgress({ storage: s });
+  p.setOwner(A); p.save(st('ada', { room: 'roof', score: 40 }));
+  p.setOwner(null); p.save(st('guest', { room: 'porch', score: 7, pts: { lanyard: 1 } }));
+  const before = s.m.get(GUEST_KEY);
+  assert.equal(p.claimGuest(A), false);
+  assert.equal(s.m.get(GUEST_KEY), before, 'guest record untouched, byte for byte');
+  assert.equal(p.setOwner(A).room, 'roof');
+  assert.deepEqual(p.setOwner(null).pts, { lanyard: 1 });
+});
+
+test('release: moving the guest adventure into a reset account stays newer than that account\'s old tabs', () => {
+  const s = mem();
+  const stale = createProgress({ storage: s });
+  stale.setOwner(A); for (let i = 0; i < 5; i++) stale.save(st('old-ada', { moves: i })); // rev 5, then left open
+  const p = createProgress({ storage: s });
+  p.setOwner(A); p.clear();                            // New game: rev 6 marker
+  p.setOwner(null); p.save(st('guest', { room: 'lobby' }));
+  assert.equal(p.claimGuest(A), true);
+  assert.ok(rec(s, slotKey(A)).rev > 6);
+  const r = stale.save(st('old-ada', { moves: 99 }));
+  assert.equal(r.ok, false, 'the stale tab cannot overwrite');
+  assert.equal(r.newer.name, 'guest');
+  assert.equal(p.setOwner(A).name, 'guest');
+});
+
+test('release: stale tabs cannot overwrite newer progress', () => {
+  const s = mem();
+  const a = createProgress({ storage: s }); const b = createProgress({ storage: s });
+  a.setOwner(null); a.save(st('sam', { room: 'porch' }));
+  b.setOwner(null); b.save(st('sam', { room: 'roof' }));
+  b.save(st('sam', { room: 'roof', score: 9 }));
+  const r = a.save(st('sam', { room: 'porch', score: 1 }));
+  assert.equal(r.ok, false); assert.equal(r.newer.room, 'roof');
+  assert.equal(rec(s, GUEST_KEY).state.score, 9);
+  assert.equal(a.save(st('sam', { room: 'roof', score: 10 })).ok, true, 'after catching up it saves normally');
+});
+
+test('release: stale tabs cannot resurrect an adventure that was reset', () => {
+  const s = mem();
+  const a = createProgress({ storage: s }); const b = createProgress({ storage: s });
+  a.setOwner(null); for (let i = 0; i < 4; i++) a.save(st('sam', { moves: i }));
+  b.setOwner(null); b.clear();                         // New game in tab B
+  b.save(freshState(0));                               // B's name prompt is saved
+  const r = a.save(st('sam', { moves: 50 }));          // tab A was asleep
+  assert.equal(r.ok, false);
+  assert.equal(r.newer.name, undefined, 'tab A is handed the new game, not its old one');
+  assert.equal(b.load(), null);
+  // Through the real game: A adopts the reset rather than reviving.
+  const s2 = mem(); const pa = createProgress({ storage: s2 }); const pb = createProgress({ storage: s2 });
+  pa.setOwner(null); pb.setOwner(null);
+  const lines = [];
+  const g = createGame({ io: { print: (t) => lines.push(t) }, store: { load: () => pa.load(), save: (x) => pa.save(x), clear: () => pa.clear() }, real: real(), now: () => 0, random: () => 0.5, clockHour: () => 10 });
+  g.boot(); ['sam', 'skip', 'n'].forEach((c) => g.run(c));
+  assert.equal(pa.load().name, 'sam');
+  pb.load(); pb.clear();
+  g.run('n');
+  assert.equal(pa.load(), null, 'the reset stays reset');
+  assert.ok(!g.state.name, 'the stale tab shows the new game');
+});
+
+test('release: newer() lets a tab that comes back into view catch up before its next move', () => {
+  const s = mem();
+  const a = createProgress({ storage: s }); const b = createProgress({ storage: s });
+  a.setOwner(null); a.save(st('sam', { room: 'porch' }));
+  assert.equal(a.newer(), null);
+  b.setOwner(null); b.save(st('sam', { room: 'roof' }));
+  assert.equal(a.newer().state.room, 'roof');
+  assert.equal(a.newer(), null);
+  b.clear();
+  assert.deepEqual(a.newer(), { state: null });
+});
+
+test('release: accounts stay isolated through claims, resets and switches', () => {
+  const s = mem();
+  const p = createProgress({ storage: s });
+  p.setOwner(A); p.save(st('ada', { room: 'roof' }));
+  p.setOwner(B); assert.equal(p.load(), null, 'Ben sees nothing of Ada');
+  p.setOwner(null); p.save(st('guest'));
+  assert.equal(p.claimGuest(B), true);
+  assert.equal(p.setOwner(B).name, 'guest');
+  p.clear();
+  assert.equal(p.setOwner(A).room, 'roof', 'Ben\'s reset leaves Ada alone');
+  assert.equal(p.claimGuest('not-a-uuid'), false);
+  const keys = [...s.m.keys()].filter((k) => k.startsWith('ch:clubhouse'));
+  assert.deepEqual(keys.sort(), [GUEST_KEY, slotKey(A), slotKey(B)].sort());
 });

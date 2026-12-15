@@ -16,8 +16,13 @@
  * save from another tab: the caller is handed the newer adventure instead,
  * and other open tabs catch up through the browser's storage event.
  *
- * The pre-release key ch:clubhouse:v1 is migrated once into the guest slot
- * (and kept as ch:clubhouse:v1:backup).
+ * Nothing is ever deleted outright. New game, and moving the guest adventure
+ * into an account, leave a "cleared" marker with a higher revision, so a tab
+ * still holding the old adventure can't write it back, and an old pre-release
+ * save can't reappear in its place.
+ *
+ * The pre-release key ch:clubhouse:v1 is migrated once into the guest slot,
+ * only if that slot has never been used (and kept as ch:clubhouse:v1:backup).
  */
 
 export const LEGACY_KEY = 'ch:clubhouse:v1';
@@ -37,6 +42,7 @@ function parse(raw) {
   return null;
 }
 const meaningful = (s) => !!(s && typeof s === 'object' && s.name);
+const stateOf = (r) => (r && meaningful(r.state) ? r.state : null);
 
 /** The signed-in user id Supabase keeps in this browser, read without waiting for the network. */
 export function storedUserId(storage, key = 'supabase.auth.token') {
@@ -70,12 +76,21 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
     if (legacy === null) return;
     let state = null;
     try { state = JSON.parse(legacy); } catch (_) { /* unreadable */ }
-    if (meaningful(state) && !parse(get(GUEST_KEY))) {
+    // Any v2 record (an adventure, or a cleared marker) is newer than v1: never replaced.
+    if (meaningful(state) && get(GUEST_KEY) === null) {
       if (!put(GUEST_KEY, JSON.stringify({ v: 2, rev: 1, savedAt: now(), state }))) return;
     }
-    put(LEGACY_BACKUP_KEY, legacy);
+    if (get(LEGACY_BACKUP_KEY) === null) put(LEGACY_BACKUP_KEY, legacy); // keep the first copy
     del(LEGACY_KEY);
   })();
+
+  /** Replace a slot with a cleared marker one revision past anything seen there. */
+  const retire = (k, atLeast = 0) => {
+    const stored = parse(get(k));
+    const next = Math.max(stored ? stored.rev : 0, atLeast) + 1;
+    if (!put(k, JSON.stringify({ v: 2, rev: next, savedAt: now(), cleared: true, state: {} }))) { del(k); return 0; }
+    return next;
+  };
 
   const api = {
     available,
@@ -87,7 +102,7 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
       owner = next && UUID.test(next) ? next.toLowerCase() : null;
       const r = parse(get(slotKey(owner)));
       rev = r ? r.rev : 0;
-      return r ? r.state : null;
+      return stateOf(r);
     },
 
     /**
@@ -100,15 +115,24 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
       const guest = parse(get(GUEST_KEY));
       if (mine && meaningful(mine.state)) return false;
       if (!guest || !meaningful(guest.state)) return false;
-      if (!put(slotKey(userId), JSON.stringify({ v: 2, rev: 1, savedAt: now(), state: guest.state }))) return false;
-      del(GUEST_KEY);
+      const next = (mine ? mine.rev : 0) + 1; // past any cleared marker in the account's slot
+      if (!put(slotKey(userId), JSON.stringify({ v: 2, rev: next, savedAt: now(), state: guest.state }))) return false;
+      retire(GUEST_KEY, guest.rev);
       return true;
     },
 
     load() {
       const r = parse(get(slotKey(owner)));
       rev = r ? r.rev : 0;
-      return r ? r.state : null;
+      return stateOf(r);
+    },
+
+    /** If another tab saved since this page last read or wrote, take it: { state } (state may be null). */
+    newer() {
+      const r = parse(get(slotKey(owner)));
+      if (!r || r.rev <= rev) return null;
+      rev = r.rev;
+      return { state: stateOf(r) };
     },
 
     /**
@@ -118,15 +142,15 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
     save(state) {
       const k = slotKey(owner);
       const stored = parse(get(k));
-      if (stored && stored.rev > rev) { rev = stored.rev; return { ok: false, newer: stored.state }; }
+      if (stored && stored.rev > rev) { rev = stored.rev; return { ok: false, newer: stateOf(stored) || {} }; }
       const next = (stored ? stored.rev : rev) + 1;
       if (!put(k, JSON.stringify({ v: 2, rev: next, savedAt: now(), state }))) return { ok: false, failed: true };
       rev = next;
       return { ok: true };
     },
 
-    /** New game: forget this slot only. */
-    clear() { del(slotKey(owner)); rev = 0; },
+    /** New game: forget this slot only, leaving a marker no older tab can write over. */
+    clear() { rev = retire(slotKey(owner), rev); },
 
     /** Call cb(state|null) when another tab changes this slot. Returns a function to stop listening. */
     watch(target, cb) {
@@ -137,7 +161,7 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
         const r = parse(get(slotKey(owner)));
         if (r ? r.rev <= rev : rev === 0) return;
         rev = r ? r.rev : 0;
-        cb(r ? r.state : null);
+        cb(stateOf(r));
       };
       target.addEventListener('storage', listener);
       return () => target.removeEventListener('storage', listener);

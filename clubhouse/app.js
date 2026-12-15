@@ -215,7 +215,9 @@ let offeredName = false;
 function followAccount() {
   const id = real.identity();
   if (!['member', 'no-profile', 'disabled', 'visitor'].includes(id.state)) return;
-  const next = id.state === 'visitor' ? null : (id.userId || null);
+  switchSlot(id.state === 'visitor' ? null : (id.userId || null));
+}
+function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
@@ -280,7 +282,13 @@ const game = createGame({
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
 
-function run(text) { sound('key'); game.run(text); renderSide(); }
+function run(text) {
+  sound('key');
+  // A tab left open (asleep, or it missed an update) catches up first, so the move
+  // isn't applied to an old adventure or typed into a new game by mistake.
+  if (catchUp()) { note('(That move was not made. Type it again if you still want it.)'); return; }
+  game.run(text); renderSide();
+}
 const history = []; let hi = 0;
 cmd.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { const v = cmd.value; cmd.value = ''; if (v.trim()) { history.push(v); hi = history.length; } run(v); }
@@ -302,8 +310,23 @@ document.addEventListener('keydown', (e) => {
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
 $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });
 // Save when the page is hidden or closed (phones often close tabs without warning).
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.flush(); });
+function catchUp() {
+  const n = progress.newer();
+  if (!n) return false;
+  game.load(n.state, n.state ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.');
+  renderSide();
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.flush(); else catchUp(); });
 window.addEventListener('pagehide', () => game.flush());
+window.addEventListener('pageshow', (e) => { if (e.persisted) catchUp(); }); // back/forward cache
+// Signed in, out or as someone else in another tab: change save slot here at once, so this
+// tab never keeps showing (or saving) one account's adventure while another is signed in.
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'supabase.auth.token' && e.key !== null) return;
+  switchSlot(storedUserId(window.localStorage));
+  renderSide();
+});
 // Another tab saved this adventure: catch up instead of overwriting it later.
 progress.watch(window, (saved) => { game.load(saved, saved ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.'); renderSide(); });
 function togglePanel(open) {

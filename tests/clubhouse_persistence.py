@@ -23,6 +23,7 @@ ADA = 'aaaaaaaa-0000-4000-8000-00000000000a'
 BEN = 'bbbbbbbb-0000-4000-8000-00000000000b'
 FAKE = {'session': None, 'tables': {'published_community_needs': []},
         'users': {'code-google': {'id': ADA}, 'code-github': {'id': BEN}},
+        'presence': {'rooms': {}},
         'profiles': {ADA: {'name': 'Ada Test', 'is_disabled': False}, BEN: {'name': 'Ben Test', 'is_disabled': False}}}
 FAILS = []
 
@@ -196,12 +197,74 @@ def blocked(pw):
         check('Lobby' in page.inner_text('#stRoom'), 'the game still plays when it cannot save')
 
 
+DEAF = "window.addEventListener('storage', (e) => e.stopImmediatePropagation(), true);"  # a tab that misses events (asleep, frozen)
+
+
+def release_checks(pw):
+    # Stale tab after New game: even if it missed every event, it can't bring the old adventure back.
+    profile = Path(tempfile.mkdtemp(prefix='clubhouse-profile-'))
+    with Browser(pw, profile, False) as b:
+        stale = b.open()
+        stale.add_init_script(DEAF)  # runs before the app's own listeners on the next load
+        stale.reload(); stale.wait_for_timeout(1000)
+        cmds(stale, ['sam', 'skip', 'look under mat', 'take lanyard', 'n'])
+        other = b.ctx.new_page(); other.goto(BASE + '/clubhouse/'); other.wait_for_timeout(1000)
+        cmds(other, ['new game', 'yes'])
+        check('What should the characters call you' in cp.out_text(other), 'New game in one tab')
+        cmds(stale, ['put lanyard in case'])
+        stale.wait_for_timeout(300)
+        check('new game was started in another tab' in cp.out_text(stale).lower() and 'That move was not made' in cp.out_text(stale), 'the stale tab is told, follows the new game and drops the old move')
+        stored = json.loads(stale.evaluate("localStorage.getItem('ch:clubhouse:v2:guest')"))
+        check(not stored['state'].get('name') and stored['state'].get('moves', 0) == 0, f"nothing from the old adventure was written: {stored['state'].get('name')!r}")
+        stale.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        stale.close(run_before_unload=True)  # its pagehide flush runs too
+    with Browser(pw, profile, False) as b:
+        page = b.open()
+        check('Welcome back' not in cp.out_text(page) and 'What should the characters call you' in cp.out_text(page), 'after reopening, the reset adventure stays reset')
+
+    # Another tab switches accounts: this tab changes slot at once.
+    profile = Path(tempfile.mkdtemp(prefix='clubhouse-profile-'))
+    with Browser(pw, profile, False) as b:
+        one = b.open()
+        cmds(one, ['ada', 'skip'])
+        sign_in(one, 'google', False)
+        cmds(one, ['n', 'n', 'u'])
+        check('Roof' in one.inner_text('#stRoom'), 'Ada on the roof in tab one')
+        two = b.ctx.new_page(); two.goto(BASE + '/clubhouse/'); two.wait_for_timeout(1200)
+        sign_out(two, False)
+        one.wait_for_timeout(500)
+        check('Roof' not in one.inner_text('#stRoom'), 'signing out in another tab puts Ada\'s adventure away here too')
+        sign_in(two, 'github', False)
+        one.wait_for_timeout(500)
+        check('Roof' not in one.inner_text('#stRoom'), 'Ben signing in in another tab never shows Ada\'s adventure here')
+        cmds(one, ['look'])
+        ada = json.loads(one.evaluate(f"localStorage.getItem('ch:clubhouse:v2:member:{ADA}')"))
+        check(ada['state']['room'] == 'roof', 'Ada\'s saved adventure is untouched by the other account')
+
+    # Presence stays off after reopening, even if it was on before.
+    profile = Path(tempfile.mkdtemp(prefix='clubhouse-profile-'))
+    with Browser(pw, profile, False) as b:
+        page = b.open()
+        cmds(page, ['ada', 'skip'])
+        sign_in(page, 'google', False)
+        page.wait_for_timeout(500)
+        page.click('#presenceBtn'); page.wait_for_timeout(500)
+        check(page.get_attribute('#presenceBtn', 'aria-pressed') == 'true', 'presence turned on for this visit')
+    with Browser(pw, profile, False) as b:
+        page = b.open()
+        page.wait_for_timeout(800)
+        check(page.text_content('#who') == 'Signed in as Ada Test', 'still signed in after reopening')
+        check(page.get_attribute('#presenceBtn', 'aria-pressed') == 'false' and page.inner_text('#presenceBtn') == 'Appear to members here', 'presence is off again after reopening')
+        check(page.evaluate('window.__rpc') is None, 'nothing is sent to presence after reopening')
+
+
 def main():
     with sync_playwright() as pw:
         run(pw, mobile=False)
         run(pw, mobile=True)
         two_tabs(pw)
         blocked(pw)
+        release_checks(pw)
     print(f'\n{len(FAILS)} failure(s)')
     sys.exit(1 if FAILS else 0)
 
