@@ -84,7 +84,8 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
         profile = data || null;
       }
       if (run !== identityRun) return; // a newer session change won
-      identity = identityFrom(user, profile);
+      // userId only chooses which saved adventure this browser shows (progress.js); it is never displayed or sent.
+      identity = { ...identityFrom(user, profile), userId: (user && user.id) || null };
     } catch (_) {
       if (run !== identityRun) return;
       identity = { state: 'unknown', name: '' };

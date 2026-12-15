@@ -11,7 +11,18 @@ python3 -m http.server 3000      # from the repo root
 open http://localhost:3000/clubhouse/
 ```
 
-Your adventure saves to `localStorage` under `ch:clubhouse:v1` in your browser. RESTART clears it.
+Your adventure saves in this browser's `localStorage` (see [Saved progress](#saved-progress)). **New game…** under the map, or typing NEW GAME, asks before clearing it.
+
+## Saved progress
+
+- **What is kept.** Room, score, moves, inventory, where every item is (so treasures in the trophy case), puzzle flags, guestbook lines, answers, mural and idea cards: the whole game state, as one record.
+- **When.** After every command that changes something, after timed events, and again when the tab is hidden or closed (`visibilitychange`, `pagehide`), so closing the browser or swiping away the app on a phone keeps the last move.
+- **Where.** One slot per person in this browser: `ch:clubhouse:v2:guest` for play while signed out, and `ch:clubhouse:v2:member:<user id>` per signed-in account. Records are `{v: 2, rev, savedAt, state}`. Nothing is sent to a server and there are no new tables.
+- **Signing in** carries the adventure you were playing into your account's slot, unless that account already has one, in which case its own adventure comes back and the guest one stays in the guest slot. **Signing out** puts the member's adventure away and returns to the guest slot; signing in again brings it back. Another account on the same browser only ever loads its own slot. This is separation on a shared device, not secrecy: anyone with the device's browser profile can read `localStorage`.
+- **Several tabs.** Each save carries a revision. A tab never overwrites a newer save from another tab; it catches up instead and says so, and open tabs follow each other's progress through the `storage` event.
+- **Recovery.** A pre-v2 save (`ch:clubhouse:v1`) is moved into the guest slot on first load, with the original kept as `ch:clubhouse:v1:backup`. A damaged record is ignored field by field rather than crashing the game.
+- **When it can't save.** Private browsing on some browsers, blocked site data, or "clear cookies and site data when you quit" will lose progress. If writing fails the note under the map says so instead of failing silently; the game still plays.
+- **Presence is unaffected** and still off by default.
 
 ## What is real, fictional, and not here yet
 
@@ -67,6 +78,8 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 
 - `node --test tests/clubhouse.test.mjs`: engine, validators and homepage navigation with synthetic fixtures. Covers the full playthrough, the game cabinet, the Zork scan, the fiction marker on every character line, feed-down behavior, door allowlist, input sanitizing, persistence and the no-write source scan. Runs in Site PR checks.
 - `python3 tests/clubhouse_preview.py --axe path/to/axe.min.js`: Chromium against port 3000 with every outside request intercepted and an in-page Supabase fake. Covers visitor, member, sign-out, disabled and services-down states, desktop and iPhone-sized viewports, persistence under the real CSP, and axe WCAG 2.1 A/AA. Not run in CI.
+- `node --test tests/clubhouse-progress.test.mjs`: save slots, guest claim on sign-in, account isolation, legacy recovery, revision checks, blocked storage, full restore and New game. Runs in Site PR checks.
+- `python3 tests/clubhouse_persistence.py`: real browser closure. Each step quits the whole Chromium process with a persistent on-disk profile and starts it again, desktop and iPhone-sized: guest progress (room, score, inventory, a treasure in the case, guestbook) survives; sign-in keeps it; sign-out hides it across a restart; a second account never sees it; New game asks first; two tabs stay consistent; blocked storage is explained. Not run in CI.
 
 Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live production reads. The sandbox used for development could not reach Supabase or the events worker.
 
