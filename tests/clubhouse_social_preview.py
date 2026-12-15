@@ -115,7 +115,7 @@ def main():
         line.locator('.msg-menu button', has_text='Report and block').click(); page.wait_for_timeout(300)
         rep = calls(page, 'clubhouse_social_report')
         check(len(rep) == 1 and rep[0]['args']['p_reason'] == 'spam' and rep[0]['args']['p_receipt'] == 'c' * 32 and rep[0]['args']['p_block'] is True, f'report sends the message id, its receipt, the reason: {rep}')
-        check('reported to the CharlestonHacks admins' in text(page) and page.locator(f'#out p.real-say[data-msg="{doug}"]').count() == 0, 'thanks, and the blocked member\'s line is gone')
+        check('reported to the CharlestonHacks moderators' in text(page) and page.locator(f'#out p.real-say[data-msg="{doug}"]').count() == 0, 'thanks, and the blocked member\'s line is gone')
 
         desc = page.evaluate("window.__from('Descartes', { text: 'cogito' })"); page.wait_for_timeout(3600)
         d = page.locator('#out p.real-say', has_text='cogito').last

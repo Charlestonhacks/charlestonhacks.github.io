@@ -179,7 +179,7 @@ export function createSocialUI({
     const m = social.message(id);
     if (!m || !m.receipt) { say(reasonText('not_found')); return; }
     const r = await call('clubhouse_social_report', { p_message: id, p_receipt: m.receipt, p_reason: reason, p_note: null, p_block: !!block });
-    if (r.ok) say(`Thanks. ${name}'s message was reported to the CharlestonHacks admins. They aren't told who reported it.${block ? ' You\'ve also blocked them.' : ''}`);
+    if (r.ok) say(`Thanks. ${name}'s message was reported to the CharlestonHacks moderators. They aren't told who reported it.${block ? ' You\'ve also blocked them.' : ''}`);
     else say(reasonText(r.reason) + (r.blocked ? ` ${name} is blocked.` : ''));
     if (r.blocked || (r.ok && block)) hideFrom(name);
   }
