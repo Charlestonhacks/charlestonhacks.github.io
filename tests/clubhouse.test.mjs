@@ -199,7 +199,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.insert(', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+    // The Workshop is the one place that inserts: Innovation Engine's own join request, interest and new project (checked below).
+    if (f !== 'workshop.js') assert.ok(!src.includes('.insert('), `${f} inserts rows`);
+    for (const banned of ['bbs_messages', 'bbs_online', 'bbs_presence', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'gtag', 'googletagmanager', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
@@ -209,6 +211,11 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     // The only database call that writes is the presence pair, from one file, through an allowlist.
     if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
+  const ws = readFileSync(new URL('workshop.js', dir), 'utf8');
+  const inserts = [...ws.matchAll(/from\('(\w+)'\)\.insert\(/g)].map((m) => m[1]).sort();
+  assert.deepEqual(inserts, ['opportunity_interests', 'project_members', 'projects'], 'Workshop writes only IE join requests, interest and new projects');
+  assert.equal((ws.match(/\.insert\(/g) || []).length, 3);
+  assert.match(ws, /insert\(\{ project_id: project\.id, user_id: mine\.id, role: 'pending' \}\)/, 'a join is always a pending request for yourself');
   const ui = readFileSync(new URL('presence-ui.js', dir), 'utf8');
   assert.equal((ui.match(/\.rpc\(/g) || []).length, 1);
   assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS\]\);/);

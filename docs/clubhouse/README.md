@@ -158,3 +158,17 @@ Visitors can sign in without leaving the Clubhouse experience: "Sign in" in the 
 - **Return address.** Sign-in returns to `https://charlestonhacks.com/clubhouse/` itself. That exact URL is on Supabase Auth's redirect allowlist, added with the owner's authorization on 14 Dec 2026, with no wildcard and no other Auth change. The Clubhouse exchanges the one-time code, removes it from the address bar and carries on. The room and progress are in localStorage and are untouched; presence stays off until the member turns it on.
 - **Sign-out** ends this browser's session (`scope: local`, as on the BBS and the portal), after presence leaves.
 - **Other flows.** The BBS and the member portal keep their own flows unchanged; both return to `/bbs.html`.
+
+## The Workshop (Innovation Engine in the Clubhouse)
+
+In the workshop, the pneumatic tube and the cork project board connect the adventure to real Innovation Engine data for signed-in members:
+PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, JOIN n, INTERESTED n and NEW PROJECT (an idea card you can DESCRIBE, give SKILLS NEEDED, PITCH to the room and MAKE IT REAL).
+Code: `clubhouse/workshop.js` (commands, rules, data) and `clubhouse/workshop-ui.js` (page).
+
+- Same Supabase project, tables, row-level security and triggers as Innovation Engine. No new tables, functions or storage.
+- Reads: `projects` (open/active), `project_members`, `opportunities` (open, public, not expired), `opportunity_interests` (your own), `community` (your profile; visible members' names and skills only).
+- Writes, each only after CONFIRM: a `pending` join request for yourself (`project_members`), your interest (`opportunity_interests`), a new project with you as creator (`projects`; the database adds you to the team, assigns the general theme and opens the usual project channel).
+- Visitors see the public pegboard and a sign-in prompt; no members-only table is read.
+- Innovation Engine text is drawn with textContent only. Workshop lists, the idea card and any pending confirmation are cleared on sign-out or account switch. The idea card lives only in the tab until MAKE IT REAL.
+
+Tests: `tests/clubhouse-workshop.test.mjs` (CI) and `tests/clubhouse_workshop_preview.py` (Chromium, local).
