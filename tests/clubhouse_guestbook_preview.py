@@ -82,6 +82,11 @@ def main():
         page.evaluate("window.__fake.ws.bbs_messages.push({ id: 77, user_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', username: 'Linus', text: 'Late to the party', created_at: new Date(Date.now() + 1000).toISOString() })")
         page.click('#guestbook .gb-head button:has-text("Refresh")'); page.wait_for_timeout(500)
         check('Late to the party' in page.inner_text('#guestbook'), 'Refresh brings in new entries')
+        # A moderator removes an entry that is on screen: gone after Refresh.
+        page.evaluate("window.__fake.ws.bbs_messages = window.__fake.ws.bbs_messages.filter((m) => m.id !== 2)")
+        page.click('#guestbook .gb-head button:has-text("Refresh")'); page.wait_for_timeout(500)
+        t = page.inner_text('#guestbook')
+        check('See you at' not in t and '1 removed by a moderator' in t, f'a removed entry disappears on Refresh ({page.inner_text("#guestbook .gb-status")!r})')
         if shots:
             page.screenshot(path=str(shots / 'guestbook-desktop.png'))
         page.keyboard.press('Escape'); page.wait_for_timeout(100)
@@ -121,6 +126,47 @@ def main():
         cp.type_cmds(page, ['post it']); page.wait_for_timeout(300)
         check(len(writes(page)) == 2, 'a SIGN typed before the switch is never posted')
         check(not errors and not outside, f'member: no errors {errors} {outside}')
+        ctx.close()
+
+        # No automatic polling: an hour passes with the book open, no new reads.
+        ctx, page, errors, outside = cp.page_for(b, MEMBER)
+        page.clock.install(); page.reload(); page.wait_for_timeout(800)
+        cp.type_cmds(page, ['guestbook']); gb_open(page)
+        n0 = len([c for c in page.evaluate('window.__ws') if c['table'] == 'bbs_messages'])
+        page.clock.fast_forward(3_600_000); page.wait_for_timeout(300)
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(300)
+        n1 = len([c for c in page.evaluate('window.__ws') if c['table'] == 'bbs_messages'])
+        check(n0 >= 1 and n1 == n0, f'no automatic polling ({n1 - n0} reads in an hour, none on returning to the tab)')
+        ctx.close()
+
+        # Membership revoked while the book is open: Refresh closes it to you.
+        ctx, page, errors, outside = cp.page_for(b, MEMBER)
+        cp.type_cmds(page, ['ada', 'skip', 'guestbook']); gb_open(page)
+        page.evaluate("window.__fake.tables.community = { id: '%s', name: 'Ada Test', is_disabled: true }" % wp.ME)
+        page.click('#guestbook .gb-head button:has-text("Refresh")'); page.wait_for_timeout(600)
+        check(page.locator('#guestbook .gb-entry').count() == 0 and 'active member profile' in page.inner_text('#guestbook .gb-status'), 'revoked membership: Refresh shows nothing that was loaded')
+        page.keyboard.press('Escape')
+        page.evaluate("window.__fake.tables.community = { id: '%s', name: 'Ada Test', is_disabled: false }" % wp.ME)
+        # An unclear outcome stays unclear, and the words stay in the box.
+        page.click('#guestbookOpen'); gb_open(page)
+        page.evaluate("window.__fake.ws.refuse = { bbs_messages: { message: 'Failed to fetch' } }")
+        page.fill('#gbText', 'Did this arrive?'); page.click('.gb-send'); page.wait_for_timeout(600)
+        st = page.inner_text('#guestbook .gb-status')
+        check('may or may not have been posted' in st and "didn't arrive" not in st and page.input_value('#gbText') == 'Did this arrive?', f'an unclear post is reported as unclear ({st!r})')
+        page.evaluate("window.__fake.ws.refuse = null")
+        page.keyboard.press('Escape')
+        # A post in flight when the account switches: nothing is shown to the new account.
+        page.wait_for_timeout(10200)
+        page.click('#guestbookOpen'); gb_open(page)
+        page.evaluate("window.__fake.ws.delay = { bbs_messages: 900 }")
+        page.fill('#gbText', 'In flight'); page.click('.gb-send'); page.wait_for_timeout(150)
+        page.evaluate("window.__fake.tables.community = { id: '77777777-7777-4777-8777-777777777777', name: 'Ben Test', is_disabled: false }; window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })")
+        page.wait_for_timeout(1500)
+        check(page.locator('#guestbook').is_hidden() and 'In flight' not in cp.out_text(page), 'an in-flight post never shows up for the next account')
+        page.evaluate("window.__fake.ws.delay = {}")
+        page.click('#guestbookOpen'); gb_open(page)
+        t = page.inner_text('#guestbook'); check('Signing as Ben Test' in t and page.input_value('#gbText') == '', f'the next account starts with an empty book and box ({t[:300]!r} box={page.input_value("#gbText")!r})')
+        check(not errors and not outside, f'isolation: no errors {errors} {outside}')
         ctx.close()
 
         # Phone

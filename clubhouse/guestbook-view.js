@@ -9,7 +9,7 @@
  * the dialog, empties it and drops anything in flight; a typed SIGN waits for POST IT,
  * bound to the account that was asked.
  */
-import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH, POLL_MS } from './guestbook.js';
+import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH } from './guestbook.js';
 import { Stale } from './workshop.js';
 
 const fmt = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -26,7 +26,7 @@ export function createGuestbook({
   let root = null; let listEl = null; let statusEl = null; let box = null; let count = null; let sendBtn = null; let olderBtn = null; let whoEl = null;
   let epoch = 0;
   let entries = []; let more = false; let who = null;
-  let poll = null; let lastFocus = null;
+  let lastFocus = null;
   let pending = null; // frozen { text, owner, epoch } for a typed SIGN
   let sending = false;
 
@@ -48,7 +48,7 @@ export function createGuestbook({
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'gbTitle');
     const close = el('button', { type: 'button', className: 'gb-close', textContent: '✕' }); close.setAttribute('aria-label', 'Close the Guestbook');
     close.addEventListener('click', hide);
-    const refresh = el('button', { type: 'button', textContent: 'Refresh' }); refresh.addEventListener('click', () => catchUp(true));
+    const refresh = el('button', { type: 'button', textContent: 'Refresh' }); refresh.addEventListener('click', () => refreshNow());
     whoEl = el('p', { className: 'gb-who' });
     const head = el('header', { className: 'gb-head' },
       el('div', {}, el('h2', { id: 'gbTitle', textContent: 'The Guestbook', tabIndex: -1 }),
@@ -77,7 +77,6 @@ export function createGuestbook({
       el('span', { className: 'dim', textContent: 'Something that shouldn\'t be here? Administrators remove entries on the BBS page, or email hello@charlestonhacks.com.' }));
     root.append(head, pageEl, form, foot);
     doc.addEventListener('keydown', (e) => { if (root && !root.hidden && e.key === 'Escape') { e.preventDefault(); hide(); } });
-    doc.addEventListener('visibilitychange', () => { if (root && !root.hidden && !doc.hidden) catchUp(false); });
     doc.body.append(root);
   }
   function counter() {
@@ -129,24 +128,41 @@ export function createGuestbook({
     const at = epoch;
     olderBtn.disabled = true;
     try {
-      const p = await data.older(new Date(entries[0].at).toISOString());
-      if (at !== epoch || !p) return;
+      const p = await data.older(entries[0]);
+      if (at !== epoch) return;
+      if (!p) { gate(); return; } // no longer an active member
       entries = merge(entries, p.entries); more = p.more;
       draw({ keep: true });
     } catch (e) { if (!(e instanceof Stale) && at === epoch) status('Earlier pages couldn\'t be loaded.'); } finally { if (olderBtn) olderBtn.disabled = false; }
   }
-  async function catchUp(announce) {
-    if (!who || !root || root.hidden) return;
+  /**
+   * Refresh (manual only): read the loaded span again in full, from its oldest entry to now.
+   * New entries appear, entries a moderator removed disappear, and if you are no longer an
+   * active member the book closes to you instead of showing what was loaded before.
+   */
+  let refreshing = false;
+  async function refreshNow() {
+    if (!root || root.hidden || refreshing) return;
+    if (identity().state !== 'member') { gate(); return; }
+    if (!entries.length) { load(); return; }
     const at = epoch;
-    const last = entries[entries.length - 1];
+    refreshing = true; status('Checking for changes…');
     try {
-      const p = last ? await data.newer(new Date(last.at).toISOString()) : await data.latest();
-      if (at !== epoch || !p) return;
-      const n = entries.length;
-      entries = merge(entries, p.entries);
-      if (entries.length !== n) draw({ stick: false });
-      if (announce) status(entries.length === n ? 'Up to date.' : '');
-    } catch (e) { if (!(e instanceof Stale) && at === epoch && announce) status('Couldn\'t check for new entries just now.'); }
+      const p = await data.span(entries[0]);
+      if (at !== epoch) return;
+      if (!p) { gate(); return; }
+      who = p.who;
+      const before = new Set(entries.map((e) => e.id));
+      const fresh = merge([], p.entries);
+      const added = fresh.filter((e) => !before.has(e.id)).length;
+      const removed = entries.filter((e) => !fresh.some((f) => f.id === e.id)).length;
+      entries = fresh;
+      draw({ stick: false });
+      status(added || removed ? [added ? `${added} new` : '', removed ? `${removed} removed by a moderator` : ''].filter(Boolean).join(', ') + '.' : 'Up to date.');
+      if (!p.complete) status('Up to date as far as loaded. Close and reopen for the latest page.');
+    } catch (e) {
+      if (!(e instanceof Stale) && at === epoch) status('Couldn\'t check for changes just now.');
+    } finally { if (at === epoch) refreshing = false; }
   }
   function gate() {
     const st = identity().state;
@@ -173,7 +189,7 @@ export function createGuestbook({
     if (at !== epoch) return;
     if (r.ok) {
       box.value = ''; entries = merge(entries, [r.entry]); draw(); status(r.reconciled ? 'Signed. (The connection hiccuped, but it arrived once.)' : 'Signed. It\'s in the Guestbook and on the BBS.');
-    } else status(reason(r));
+    } else status(reason(r)); // the words stay in the box whenever it isn't certain they were posted
     counter();
   }
   function reason(r) {
@@ -187,8 +203,7 @@ export function createGuestbook({
       duplicate: 'You just signed that. It\'s already in the Guestbook.',
       unreachable: 'The Guestbook couldn\'t be reached to check first, so nothing was posted. Your words are still in the box.',
       refused: `The BBS didn't accept it: ${r.message || 'try again'}. Nothing was posted.`,
-      not_sent: 'The connection dropped, and the Guestbook shows it didn\'t arrive. Your words are still in the box.',
-      unknown: 'The connection dropped before the Guestbook answered. Refresh to check before signing again.',
+      unknown: 'The connection dropped before the Guestbook answered, so it may or may not have been posted. Refresh in a moment to check before signing again.',
     })[r.why] || 'Not signed. Try again in a moment.';
   }
 
@@ -201,9 +216,7 @@ export function createGuestbook({
     listEl.replaceChildren(); whoEl.textContent = ''; status(''); counter();
     lastFocus = doc.activeElement;
     root.hidden = false; doc.body.classList.add('gb-open');
-    if (identity().state !== 'member') gate(); else load();
-    clearInterval(poll);
-    poll = setInterval(() => { if (!doc.hidden) catchUp(false); }, POLL_MS);
+    if (identity().state !== 'member') gate(); else load(); // read on open; after that, Refresh (no automatic polling)
     // Focus the heading, not a button: opened with Enter, the same keypress would otherwise "click" it.
     root.querySelector('#gbTitle').focus({ preventScroll: true });
     if (compose && identity().state === 'member') setTimeout(() => { if (!root.hidden) box.focus(); }, 150);
@@ -211,7 +224,6 @@ export function createGuestbook({
   function hide() {
     if (!root || root.hidden) return;
     root.hidden = true; doc.body.classList.remove('gb-open');
-    clearInterval(poll); poll = null;
     epoch += 1; who = null; entries = []; listEl.replaceChildren(); status('');
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
@@ -238,6 +250,7 @@ export function createGuestbook({
     try { r = await data.post(p.text, p.owner); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; }
     if (p.epoch !== epoch) return;
     if (r.ok) line(['✎ Signed. It\'s in the Guestbook (and on the BBS).', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }], 'gb-done');
+    else if (r.why === 'unknown') line(['The connection dropped before the Guestbook answered, so it may or may not have been posted. Open the Guestbook to check before signing again.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }]);
     else line([reason(r)]);
   }
 
@@ -247,7 +260,7 @@ export function createGuestbook({
     isOpen: () => !!root && !root.hidden,
     hasPending: () => !!pending,
     /** Sign-out or account switch: close, empty, drop anything in flight. */
-    reset() { hide(); pending = null; epoch += 1; data.reset(); },
+    reset() { hide(); pending = null; epoch += 1; data.reset(); if (box) { box.value = ''; counter(); } }, // a draft never carries over to another account
     /** Returns 'handled' or null. 'old' and 'doodle' are left to the game (the fictional back pages). */
     command(t, src) {
       const c = parse(t, src, { pending: !!pending });

@@ -44,9 +44,13 @@ BUILDER = r"""
             if (op === 'gte') rows = rows.filter((r) => r[k] >= v);
             if (op === 'gt') rows = rows.filter((r) => r[k] > v);
             if (op === 'lt') rows = rows.filter((r) => r[k] < v);
+            if (op === 'or') { // the Guestbook's (created_at, id) cursor
+              const m = k.match(/^created_at\.(lt|gt)\."([^"]+)",and\(created_at\.eq\."[^"]+",id\.(lt|gt|gte)\.(\d+)\)$/);
+              if (m) rows = rows.filter((r) => (m[1] === 'lt' ? r.created_at < m[2] : r.created_at > m[2]) || (r.created_at === m[2] && (m[3] === 'lt' ? r.id < +m[4] : m[3] === 'gt' ? r.id > +m[4] : r.id >= +m[4])));
+            }
           }
           const ord = call.ops.find((o) => o[0] === 'order');
-          if (ord) rows.sort((x, y) => (x[ord[1]] < y[ord[1]] ? -1 : x[ord[1]] > y[ord[1]] ? 1 : 0) * (ord[2] && ord[2].ascending === false ? -1 : 1));
+          if (ord) rows.sort((x, y) => ((x[ord[1]] < y[ord[1]] ? -1 : x[ord[1]] > y[ord[1]] ? 1 : 0) || x.id - y.id) * (ord[2] && ord[2].ascending === false ? -1 : 1));
           const lim = call.ops.find((o) => o[0] === 'limit');
           return { data: lim ? rows.slice(0, lim[1]) : rows, error: null };
         }

@@ -19,7 +19,6 @@ import { Stale, definite } from './workshop.js';
 
 export const MAX_LENGTH = 500; // the BBS limit (policy and bbs.js)
 export const PAGE = 50;
-export const POLL_MS = 30_000; // while the Guestbook is open and the tab is visible
 export const COOLDOWN_MS = 10_000;
 const FIELDS = 'id, user_id, username, text, created_at';
 
@@ -42,6 +41,7 @@ export function shapeEntry(row, myUserId = null) {
   const at = Date.parse(row.created_at || '');
   return {
     id: Number(row.id),
+    ts: String(row.created_at || ''), // the database's own timestamp (microseconds): the pagination cursor
     name: strip(row.username).replace(/\s+/g, ' ').trim().slice(0, 60) || 'Guest',
     text: strip(row.text).slice(0, MAX_LENGTH * 2),
     at: Number.isFinite(at) ? at : null,
@@ -50,12 +50,19 @@ export function shapeEntry(row, myUserId = null) {
   };
 }
 
-/** Merges entries by id, oldest first. */
+/** The Guestbook's total order: created_at, then id (two entries can share a timestamp). */
+export function compare(a, b) { return (a.at || 0) - (b.at || 0) || (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0) || a.id - b.id; }
+/** Merges entries by id, in order. */
 export function merge(list, more) {
   const byId = new Map(list.map((e) => [e.id, e]));
   more.forEach((e) => { if (e) byId.set(e.id, e); });
-  return [...byId.values()].sort((a, b) => (a.at || 0) - (b.at || 0) || a.id - b.id);
+  return [...byId.values()].sort(compare);
 }
+/** PostgREST filters for "strictly before" / "strictly after" a (timestamp, id) cursor. */
+const q = (ts) => `"${String(ts).replace(/"/g, '')}"`;
+export const before = (e) => `created_at.lt.${q(e.ts)},and(created_at.eq.${q(e.ts)},id.lt.${e.id})`;
+export const after = (e) => `created_at.gt.${q(e.ts)},and(created_at.eq.${q(e.ts)},id.gt.${e.id})`;
+export const from = (e) => `created_at.gt.${q(e.ts)},and(created_at.eq.${q(e.ts)},id.gte.${e.id})`;
 
 /**
  * Commands. `t` is the engine's normalized text, `src` what was typed. null = not ours.
@@ -107,14 +114,29 @@ export function createGuestbookData({ getClient, now = () => Date.now() }) {
     if (r.error) throw r.error;
     return { who, entries: (r.data || []).map((row) => shapeEntry(row, who.userId)).filter(Boolean) };
   }
+  const desc = (qq) => qq.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(PAGE);
+  const asc = (qq) => qq.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(PAGE);
   /** The newest page, oldest first. */
-  const latest = () => page((q) => q.order('created_at', { ascending: false }).limit(PAGE))
+  const latest = () => page(desc).then((p) => p && { ...p, entries: p.entries.reverse(), more: p.entries.length === PAGE });
+  /** The page strictly before an entry (by time, then id), oldest first. */
+  const older = (oldest) => page((qq) => desc(qq.or(before(oldest))))
     .then((p) => p && { ...p, entries: p.entries.reverse(), more: p.entries.length === PAGE });
-  /** The page before an entry's time, oldest first. */
-  const older = (beforeIso) => page((q) => q.lt('created_at', beforeIso).order('created_at', { ascending: false }).limit(PAGE))
-    .then((p) => p && { ...p, entries: p.entries.reverse(), more: p.entries.length === PAGE });
-  /** Anything since an entry's time (same-time entries are merged by id). */
-  const newer = (sinceIso) => page((q) => q.gte('created_at', sinceIso).order('created_at', { ascending: true }).limit(PAGE));
+  /**
+   * Everything from an entry (inclusive) to now, read again in full: what Refresh shows.
+   * Entries a moderator removed are simply absent, new ones are included, nothing is skipped
+   * at a shared timestamp. Pages through until done (the window is what was already loaded, plus new).
+   */
+  async function span(oldest) {
+    let cursor = null; let who = null; let all = [];
+    for (let i = 0; i < 40; i += 1) {
+      const p = await page((qq) => asc(qq.or(cursor ? after(cursor) : from(oldest))));
+      if (!p) return null;
+      who = p.who; all = all.concat(p.entries);
+      if (p.entries.length < PAGE) return { who, entries: all, complete: true };
+      cursor = p.entries[p.entries.length - 1];
+    }
+    return { who, entries: all, complete: false };
+  }
 
   /** Signs the Guestbook as the account that was asked, once, with an unclear outcome checked first. */
   async function post(text, owner) {
@@ -150,9 +172,12 @@ export function createGuestbookData({ getClient, now = () => Date.now() }) {
       } catch (_) { found = null; }
       fence(g);
       if (found) { lastPost = now(); return { ok: true, reconciled: true, entry: shapeEntry(found, who.userId) }; }
-      return { ok: false, why: found === false ? 'not_sent' : 'unknown' };
+      // Not found yet is not "not sent": the write may still land. Say we don't know, and the two-minute
+      // duplicate check stops a hasty second copy if it did.
+      lastPost = now();
+      return { ok: false, why: 'unknown' };
     } finally { writing = false; }
   }
 
-  return { me, latest, older, newer, post, busy: () => writing, reset: () => { gen += 1; } };
+  return { me, latest, older, span, post, busy: () => writing, reset: () => { gen += 1; } };
 }
