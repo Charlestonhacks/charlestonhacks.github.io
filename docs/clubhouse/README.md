@@ -215,3 +215,14 @@ None of these is broadened by the Guestbook, and none blocks it. Fixes belong to
 4. **Other BBS tables,** which the Guestbook doesn't touch: `bbs_channels` (anonymous visitors have full table grants; any signed-in user may create channels; the project-channel read policy compares `project_members.user_id`, a community id, with `auth.uid()`), and `bbs_online` / `bbs_presence` (their write policies are effectively open to any account with a `profiles` row).
 
 Tests: `tests/clubhouse-guestbook.test.mjs` (CI) and `tests/clubhouse_guestbook_preview.py` (Chromium, local). Real schema: innovation-engine `scripts/tests/clubhouse-guestbook` (local Supabase stack with production's `bbs_messages` policies, privileges and helpers).
+
+## The Lantern Hour (Phase 4, solo prototype)
+
+Design: [coop-phase4.md](coop-phase4.md). A small, voluntary cooperative experience behind the lounge **bookshelf** (or **LANTERN HOUR** from anywhere). The rest of the Clubhouse stays lit, and nothing happens unless someone chooses it.
+
+- **What it is.** Each lantern lights one corner of the Back Room, sealed since 1987. People SHOW what they find, TRY things, TAKE and GIVE things across the dark, and use a fuse PANEL that can't power everything (an overload just pops a fuse). They say READY when they like what they've made.
+- **Endings.** Several equally good outcomes (Ghost Cinema, Listening Room, Midnight Kitchen, Night Sky Nook, 1987 Dance Floor, Tinker Annex, hybrids, or the Quiet Room). The ending describes the room, never the people.
+- **Solo.** Two fictional companions◇ hold the other lanterns. They suggest and react but never decide; the room opens only when the player is READY.
+- **No score, no timer, no rankings.** The adventure score is untouched. QUIT any time: the room waits, saved in this browser. An optional postcard is kept in this browser only and names only the fictional companions.
+- **Code.** `clubhouse/lantern.js` is pure and seat-generic (the same rules can serve people later). Tests: `tests/clubhouse-lantern.test.mjs` and `tests/clubhouse_lantern_preview.py`.
+- **Counts.** With consent, only `coop_activity` `{activity: lantern_hour_solo, step: start | finish}`.

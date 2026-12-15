@@ -42,7 +42,7 @@ export const EVENTS = Object.freeze({
   yarn_wall_open: { via: VIA },
   workshop_action: { action: ['projects', 'needs_help', 'opportunities', 'skills', 'collaborate', 'idea_card', 'join_request', 'interest', 'project_created'] },
   // Phase 4: cooperative games. Activity ids are added here as games ship.
-  coop_activity: { activity: [], step: ['start', 'finish'] },
+  coop_activity: { activity: ['lantern_hour_solo'], step: ['start', 'finish'] },
 });
 
 /**

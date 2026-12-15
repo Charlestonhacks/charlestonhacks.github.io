@@ -173,7 +173,7 @@ function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
   const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
-  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : [];
   $('#chips').replaceChildren(...list.map((c) => {
     const b = document.createElement('button'); b.type = 'button';
     if (typeof c === 'object') { // Workshop chips: a command, or text to finish typing
@@ -390,7 +390,8 @@ $('#signinTop').addEventListener('click', showSignIn);
 const game = createGame({
   io: { print, sound, effect, social: socialUI, workshop: workshopUI,
     yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
-    guestbook, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+    guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
+    account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
 });// First visit or returning: whether this browser already had an adventure when the page opened.
