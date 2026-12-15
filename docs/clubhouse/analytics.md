@@ -40,3 +40,53 @@ So the Clubhouse uses the one route that meets all of these at once: no exposed 
 3. **Keep the current transport** as an accepted, documented risk with the periodic check above.
 
 **Recommendation:** option 1 if adding a Clubhouse-only stream is acceptable, because it is the supported path that keeps the privacy guarantees. Otherwise option 3, with the monthly check. Not option 2 for now: it adds a server path for a small benefit.
+
+## Chosen direction: a separate Clubhouse web data stream (operator decision 15 Dec 2026)
+
+Receipt of the current transport was confirmed in Realtime: one `clubhouse_visit` and two `clubhouse_room`. Before the implementation changes, here is what can and can't be controlled per stream.
+
+### What can be controlled for the new stream alone
+
+| Setting | Where | Per stream? |
+|---|---|---|
+| Enhanced measurement (scroll, outbound clicks, site search, forms, video, downloads, history page views) | Data stream → Enhanced measurement | **Yes.** Each web stream has its own switch and options. |
+| Automatic event detection by the Google tag | Data stream → Configure tag settings → Manage automatic event detection | **Yes.** Each stream has its own Google tag. |
+| Allow user-provided data capabilities (including "Automatically detect user-provided data") | Data stream → Configure tag settings | **Yes, per tag.** Collection needs both this and the property switch, so turning it off on the Clubhouse tag stops it there. |
+| Google signals and ads personalization in the page | `gtag('config', ID, { allow_google_signals: false, allow_ad_personalization_signals: false })` | **Yes, per tag, in code.** Documented config fields. |
+| Cookies separate from the rest of the site | `cookie_prefix` (and `cookie_path`) | **Yes, in code.** So the Clubhouse never shares the site's `_ga` id. |
+
+### Property-wide (cannot be set for the Clubhouse alone)
+
+- **Google signals data collection** is a property switch (Admin → Data collection). It stays as it is. The Clubhouse tag opts out in code with `allow_google_signals: false`.
+- **User-provided data collection, and its "collect automatically detected" option,** are property settings. They stay as they are; the Clubhouse tag doesn't allow the capability.
+- **Granular location and device data,** data retention, ads personalization by region, reporting identity, attribution, data filters (internal traffic), key events (matched by event name across all streams), custom dimensions, product links and account data-sharing settings.
+- **Counting across streams:** someone who uses both the site and the Clubhouse appears as **two users** in property totals, because the cookies are deliberately separate. Reports combine streams unless filtered by *Stream name*.
+- **Google's script runs on the page** after a yes. It is Google's code, loaded only after consent, and the CSP must allow `www.googletagmanager.com` again. It sets prefixed first-party cookies; the Clubhouse deletes them on Turn off and on an account change.
+- **Core events gtag always sends:** `first_visit`, `session_start` and `user_engagement`. `page_view` can be held back with `send_page_view: false`.
+
+### Exact Admin steps (Editor role on the property)
+
+1. **Admin → Data collection and modification → Data streams → Add stream → Web.**
+   - Website URL: `https://charlestonhacks.com`. Stream name: `Clubhouse`.
+   - Before **Create stream**, open the Enhanced measurement settings and switch Enhanced measurement **off**. Then create the stream.
+2. In the new **Clubhouse** stream, confirm **Enhanced measurement** shows **off**.
+3. In the same stream: **Configure tag settings → Show all.**
+   - **Manage automatic event detection:** switch every event type off.
+   - **Allow user-provided data capabilities:** leave **off**.
+   - **Define internal traffic** and **List unwanted referrals:** leave empty.
+   - Don't use **Combine with another Google tag**, and add no other destinations.
+4. **Change nothing** under the existing stream, Data collection (Google signals, user-provided data), retention, links or data sharing.
+5. Send the new stream's **Measurement ID** (`G-…`). It's public, not a secret.
+
+### Verification before the code changes
+
+- Load the new stream's `gtag/js?id=G-…` in the cloud browser and confirm:
+  - its automatic-events entry has every `enable…` value set to false;
+  - the user-provided data entry is disabled;
+  - there are no Enhanced measurement listeners.
+- The same check on `G-6NDKG07DY6` should show the existing stream unchanged.
+- Then the code PR switches `analytics.js` to gtag.js for the new ID, after consent only, with:
+  - `send_page_view: false`, `allow_google_signals: false`, `allow_ad_personalization_signals: false`
+  - a clean `page_location`, empty `page_referrer`, and a `cookie_prefix`
+  - prefixed cookies deleted on Turn off and on an account change.
+- Same allow-list and the same browser tests, extended to fail on any request that isn't an allow-listed event or a core event.
