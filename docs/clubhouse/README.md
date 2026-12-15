@@ -26,6 +26,18 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 - **When it can't save.** Private browsing on some browsers, blocked site data, or "clear cookies and site data when you quit" will lose progress. If writing fails the note under the map says so instead of failing silently; the game still plays.
 - **Presence is unaffected** and still off by default.
 
+## Real members in the adventure
+
+When a signed-in member has chosen **Appear to members here**, other members the server shows in the *same room* appear in the adventure text as well as the panel (`clubhouse/presence-story.js`):
+
+- **LOOK** lists them after the characters: `Doug Hamilton● is here.` (a single line for four or more). Real members are marked with a green **●**; characters keep **◇**. Screen readers hear "(real member)". Names are plain text, never buttons or links, and get no invented activity.
+- **Entering a room** (or turning visibility on) adds `Real members here: …` once the server confirms you're in that room. Until then nothing is said, so the old room's people are never reported as leaving.
+- **Arrivals and departures** are told in plain words: `Descartes● is here now.`, `Doug Hamilton● is no longer here.` A departure never names a destination, even when another room's head count rises. It is told only after a second check confirms it, so stepping out and straight back says nothing; each name gets at most one line per 20 seconds, and LOOK always shows the current list.
+- **Connection trouble** (failed, paused or offline checks) is never a departure. LOOK says it is reconnecting rather than showing stale names. On reconnecting, nothing is said if the room is unchanged, otherwise one neutral `Reconnected. Real members here now: …`.
+- **Nothing extra is fetched.** It reads the snapshots the existing presence controller already produces (the 10-second refresh and the sync sent when you change rooms). No new requests, timers or database changes.
+- **Never saved.** This lives in memory only; saved adventures contain no other members.
+- Visibility stays opt-in and off by default, names stay room-scoped by the server, and the panel and map are unchanged.
+
 ## What is real, fictional, and not here yet
 
 | | What | Source |
@@ -81,6 +93,8 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 - `node --test tests/clubhouse.test.mjs`: engine, validators and homepage navigation with synthetic fixtures. Covers the full playthrough, the game cabinet, the Zork scan, the fiction marker on every character line, feed-down behavior, door allowlist, input sanitizing, persistence and the no-write source scan. Runs in Site PR checks.
 - `python3 tests/clubhouse_preview.py --axe path/to/axe.min.js`: Chromium against port 3000 with every outside request intercepted and an in-page Supabase fake. Covers visitor, member, sign-out, disabled and services-down states, desktop and iPhone-sized viewports, persistence under the real CSP, and axe WCAG 2.1 A/AA. Not run in CI.
 - `node --test tests/clubhouse-progress.test.mjs`: save slots, guest claim on sign-in, account isolation, legacy recovery, revision checks, blocked storage, full restore and New game. Runs in Site PR checks.
+- `node --test tests/clubhouse-presence-story.test.mjs`: real members in LOOK, entering, arrivals, confirmed departures, no destinations, outages, room changes, cooldown, duplicate names, nothing saved, no polling of its own. Runs in Site PR checks.
+- `python3 tests/clubhouse_presence_adventure.py`: the same in Chromium against the fake presence server with real 10-second refreshes (about two minutes), desktop and iPhone-sized. Not run in CI.
 - `python3 tests/clubhouse_persistence.py`: real browser closure. Each step quits the whole Chromium process with a persistent on-disk profile and starts it again, desktop and iPhone-sized: guest progress (room, score, inventory, a treasure in the case, guestbook) survives; sign-in keeps it; sign-out hides it across a restart; a second account never sees it; New game asks first; two tabs stay consistent; blocked storage is explained. Not run in CI.
 
 Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live production reads. The sandbox used for development could not reach Supabase or the events worker.

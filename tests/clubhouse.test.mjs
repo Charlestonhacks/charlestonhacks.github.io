@@ -302,7 +302,7 @@ test('WHO names real members only from the presence snapshot, and only for your 
   h.run('who');
   const s = h.take();
   assert.match(s, /Characters around the building \(all fictional\)/);
-  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben b\./);
+  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben b●\./);
   assert.match(s, /Other rooms \(head counts only\): The Roof: 3\./);
   h.run('real');
   assert.match(h.take(), /Presence: you're visible\. Opt-in for members: names only to members in the same room/);
