@@ -172,3 +172,24 @@ Code: `clubhouse/workshop.js` (commands, rules, data) and `clubhouse/workshop-ui
 - Innovation Engine text is drawn with textContent only. Workshop lists, the idea card and any pending confirmation are cleared on sign-out or account switch. The idea card lives only in the tab until MAKE IT REAL.
 
 Tests: `tests/clubhouse-workshop.test.mjs` (CI) and `tests/clubhouse_workshop_preview.py` (Chromium, local).
+
+## The Yarn Wall
+
+YARN (anywhere), the lounge's yarn wall, or **Open the Yarn Wall** in the panel opens a corkboard of polaroids joined by yarn. Code: `clubhouse/yarnwall.js` (data, rules, consent storage) and `clubhouse/yarnwall-view.js` (corkboard). The graph mechanics come from Innovation Engine's network graph (`assets/js/unified-network/api.js`): force simulation (link, charge, centre, collision), d3.zoom pan and pinch, dragging that reheats the layout, and the same orientation recovery. It uses the same d3 v7 modules, self-hosted in `clubhouse/vendor/d3-yarn.js` and loaded only when the wall opens.
+
+- **Red yarn, fictional ◇:** friendships with the characters from your saved adventure. Part of the game; it can thicken.
+- **Green yarn, real ●:** your *accepted* Innovation Engine connections, read under IE's existing policies (members can only read connections they are part of). Real yarn has no weight, score or rank, and people are listed alphabetically. Pending requests are not shown. Hidden or disabled people are never pinned, for anyone, admins included. A portrait is shown only with photo consent (`photo_visible`) and only from the project's public storage; otherwise initials are shown.
+- **Real polaroids are actionable:** Projects together (re-checks the connection first; shared IE teams, pending excluded) and Find them on Innovation Engine. There's no Wave on the wall: live presence shows names only, so the wall can't be sure which person in a room is this connection.
+- **Lifecycle:** each opening fetches real connections fresh. Closing, signing out or switching accounts clears the real yarn, the board, the list and the details, and drops anything still loading.
+- **Reserved yarn kinds,** not enabled and each needing its own consent design first: shared adventures both people acknowledge (gold), Nearify relationships a member chooses to bring (blue), and project collaborations (violet). See `EDGE_KINDS` in `yarnwall.js`.
+- **Nothing is created:** the wall reads only. It never writes, infers or suggests relationships.
+
+## Remembered presence choice
+
+Members choose **Appear to members here** or **Explore privately**. Only if they tick **Remember my choice in this browser** (never pre-ticked) is the choice kept: this browser's localStorage, per account, never on the server. A remembered "appear" makes them visible on return exactly as if they had pressed the button. Idle (5 minutes), background tabs, refusals, sign-out and account switches behave as before. Hiding with Remember ticked remembers "private", and unticking forgets.
+
+Scope: appearing is per tab. **Explore privately** and **Hide me** apply to every Clubhouse tab of that account in this browser; other tabs hide and say why. Another account in the same browser is never affected and is asked afresh.
+
+What "private" means: the member is not in the Clubhouse's live presence, so no other member sees them in a room or in the head counts, administrators included. It is about what members see, not about the infrastructure: like any website, the hosting keeps routine technical logs.
+
+Tests: `tests/clubhouse-yarnwall.test.mjs` (CI) and `tests/clubhouse_yarnwall_preview.py` (Chromium, local). Real schema: innovation-engine `scripts/tests/clubhouse-yarnwall` (local Supabase stack).

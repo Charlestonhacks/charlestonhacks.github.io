@@ -214,7 +214,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     trapdoor: { n: ['trap door', 'trapdoor', 'hatch'], at: 'lounge', fixed: 1, hide: () => !S.flags.rug, x: () => (S.flags.trap ? 'Open. A ladder leads down into the dark.' : 'A wooden trap door with an iron ring. Closed.') },
     kettle: { n: ['kettle', 'espresso machine', 'counter', 'menu'], at: 'lounge', fixed: 1, x: 'A chrome espresso machine with two pressure gauges like eyes. Everything is free, and imaginary. [[ORDER|order]].' },
     jukebox: { n: ['jukebox', 'music'], at: 'lounge', fixed: 1, x: 'It composes as it plays, so nobody hears the same song twice. [[PLAY JUKEBOX|play jukebox]].' },
-    yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => yarnText() },
+    yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open(); return 'You step up to the corkboard.'; } return yarnText(); } },
     card: { n: ['question card', 'card', 'question', 'table'], at: 'lounge', fixed: 1, x: () => cardText() },
     terminal: { n: ['terminal', 'bbs', 'green terminal'], at: 'lounge', fixed: 1, x: () => { bbsDoor(); return null; } },
     benches: { n: ['workbench', 'workbenches', 'bench', 'benches'], at: 'workshop', fixed: 1, x: () => benchText() },
@@ -366,7 +366,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function exits() { out('Exits: ' + exitList().map((k) => `[[${DIRNAME[k]}|${k}]]`).join(', '), 'amb'); }
   function yarnText() {
     const mine = Object.entries(S.yarn).sort((a, b) => b[1].w - a[1].w);
-    return 'A corkboard of polaroids of the Clubhouse characters, joined with yarn. Red yarn shows how well you know each character. This is part of the game: it tracks fictional friendships in this browser, not real relationships.\n' +
+    return 'A corkboard of polaroids of the Clubhouse characters, joined with yarn. Red yarn shows how well you know each character: part of the game, kept in this browser. Real connections get green yarn on the Yarn Wall (YARN), and are never scored.\n' +
       (mine.length ? mine.map(([id, t]) => `  ${N(byId(id)).padEnd(6)} ${'█'.repeat(Math.min(t.w, 12))}  last: ${t.n[0]}`).join('\n') : '  No red yarn yet.');
   }
   const TOPICS = [
@@ -442,7 +442,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       return false;
     }
     if (['doors', 'links'].includes(t)) { out(`Real doors: ${door('bbs', 'BBS (in the lounge)')} · ${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
-    if (t === 'yarn' || t === 'threads') { out(yarnText()); return false; }
+    if (['yarn', 'threads', 'yarn wall', 'open yarn wall', 'corkboard'].includes(t)) {
+      if (io.yarnwall) { out('The Yarn Wall unrolls: red yarn for the characters, green for real connections. (YARN TEXT for a plain list.)', 'amb'); io.yarnwall.open(); return false; }
+      out(yarnText()); return false;
+    }
+    if (t === 'yarn text' || t === 'yarn list') { out(yarnText()); return false; }
     if (t === 'verbose') { S.verbose = true; out('Full room descriptions.'); return false; }
     if (t === 'brief') { S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
     if (['restart', 'new game', 'reset', 'reset progress', 'start over'].includes(t)) { askRestart(); return false; }
