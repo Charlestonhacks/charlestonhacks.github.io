@@ -98,12 +98,15 @@ export function createSocialUI({
     return r.data || { ok: false };
   }
 
+  // Resolves { ok, reason } once the server has answered, so callers never claim delivery early.
   async function send(kind, text, target) {
-    if (!available()) { say(whyNot()); return; }
-    const r = await call('clubhouse_social_send', { p_kind: kind, p_text: kind === 'say' ? text : null, p_target: target || null });
-    if (!r.ok) { say(reasonText(r.reason)); return; }
+    if (!available()) { say(whyNot()); return { ok: false, reason: 'not_available' }; }
+    let r;
+    try { r = await call('clubhouse_social_send', { p_kind: kind, p_text: kind === 'say' ? text : null, p_target: target || null }); } catch (_) { r = { ok: false, reason: 'network' }; }
+    if (!r.ok) { say(reasonText(r.reason)); return { ok: false, reason: r.reason || 'refused' }; }
     social.sent();
     presence().syncNow(); // your line appears when the server confirms it
+    return { ok: true };
   }
 
   function whyNot() {
@@ -211,6 +214,12 @@ export function createSocialUI({
     reset: () => social.reset(),
     available,
     canTalk: () => available() && others().length > 0,
+    /** SAY, awaited: resolves { ok, reason } after the server answers (the Workshop's PITCH). */
+    sayNow: (text) => {
+      const t = cleanText(text);
+      if (!t || t.length > SAY_MAX) return Promise.resolve({ ok: false, reason: 'invalid_text' });
+      return send('say', t, null);
+    },
 
     /**
      * Game hook. Returns 'handled' (done), 'continue' (also let the game

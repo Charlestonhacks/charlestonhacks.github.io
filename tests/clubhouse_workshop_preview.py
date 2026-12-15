@@ -32,12 +32,12 @@ BUILDER = r"""
         if (F.fail) return { data: null, error: new Error('down') };
         const ins = call.ops.find((o) => o[0] === 'insert');
         if (ins) { (window.__writes = window.__writes || []).push({ table, row: ins[1] }); return (W.refuse && W.refuse[table]) ? { data: null, error: W.refuse[table] } : { data: { id: '77777777-7777-4777-8777-777777777777', title: ins[1].title }, error: null }; }
-        if (call.ops.some((o) => o[0] === 'maybeSingle')) return { data: table === 'community' ? (F.tables.community ?? null) : null, error: null };
+        if (call.ops.some((o) => o[0] === 'maybeSingle')) { const u = (F.session && F.session.user && F.session.user.id) || ''; return { data: table === 'community' ? ((F.profiles && F.profiles[u]) || F.tables.community || null) : null, error: null }; }
         if (table === 'community') return { data: W.people || [], error: null };
         return { data: (W[table] ?? F.tables[table] ?? []), error: null };
       };
       const chain = new Proxy({}, { get(_, k) {
-        if (k === 'then') return (res, rej) => Promise.resolve(answer()).then(res, rej);
+        if (k === 'then') return (res, rej) => new Promise((ok) => setTimeout(ok, (W.delay && W.delay[table]) || 0)).then(answer).then(res, rej);
         return (...a) => { call.ops.push([k, ...a]); return chain; };
       } });
       return chain;
@@ -183,6 +183,61 @@ def main():
         cp.type_cmds(page, ['projects']); page.wait_for_timeout(400)
         cp.type_cmds(page, ['join 1', 'confirm']); page.wait_for_timeout(400)
         check('Innovation Engine said no: You can ask to join' in cp.out_text(page), 'server refusal shown in plain words')
+        ctx.close()
+
+        # Stale buttons, server changes between ask and confirm, a delayed account switch, pitch feedback
+        ctx, page, errors, outside = cp.page_for(b, MEMBER)
+        go_workshop(page)
+        cp.type_cmds(page, ['projects']); page.wait_for_timeout(400)
+        old_join = page.locator('#out button.k[data-c^="join "]').first
+        check(old_join.get_attribute('data-c') == 'join ' + P1, f'buttons carry the project id: {old_join.get_attribute("data-c")}')
+        # The board changes (Tide Alarm closes; a new project takes #1) and is listed again.
+        page.evaluate(f"window.__fake.ws.projects = window.__fake.ws.projects.filter((p) => p.id !== '{P1}').concat([{{ id: '{P1.replace('2', 'a')}', title: 'Newcomer', description: 'New.', required_skills: ['React'], status: 'active', creator_id: '{GRACE}', created_at: '2026-12-14' }}])")
+        cp.type_cmds(page, ['projects']); page.wait_for_timeout(400)
+        old_join.click(); page.wait_for_timeout(400)
+        t = cp.out_text(page)
+        check("isn't on the board any more" in t and not writes(page), 'an old ASK TO JOIN button never hits the new #1')
+        # Ask, then the project closes before CONFIRM: re-checked, nothing sent.
+        cp.type_cmds(page, ['join 1']); page.wait_for_timeout(400)
+        page.evaluate("window.__fake.ws.projects = window.__fake.ws.projects.filter((p) => p.title !== 'Newcomer')")
+        cp.type_cmds(page, ['confirm']); page.wait_for_timeout(500)
+        t = cp.out_text(page); check("isn't open on the board any more, so nothing was sent" in t and not writes(page), 'CONFIRM re-checks Innovation Engine first' + ('' if "isn't open on the board any more" in t else ': ' + t[-500:]))
+        # Editing the card withdraws a waiting MAKE IT REAL.
+        cp.type_cmds(page, ['new project Card', 'describe A card long enough to create.', 'create project']); page.wait_for_timeout(300)
+        cp.type_cmds(page, ['describe A different description now.']); page.wait_for_timeout(100)
+        check('was withdrawn' in cp.out_text(page), 'editing the card withdraws the waiting confirmation')
+        cp.type_cmds(page, ['confirm']); page.wait_for_timeout(300)
+        check(not writes(page), 'nothing created from the withdrawn confirmation')
+        cp.type_cmds(page, ['discard draft'])
+        # Delayed account switch: the old account's board never lands in the new account's window.
+        page.evaluate("window.__fake.ws.delay = { projects: 700 }; window.__fake.profiles = { '00000000-0000-4000-8000-000000000009': { id: '99999999-9999-4999-8999-999999999999', name: 'Ben Test', skills: '', is_disabled: false } }")
+        cp.type_cmds(page, ['projects']); page.wait_for_timeout(100)
+        page.evaluate("window.__fake.tables.community = null; window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })")
+        page.wait_for_timeout(1300)
+        check(page.locator('#out .ws').count() == 0, f'a board requested before the switch never appears after it ({page.locator("#out .ws").count()} lines)')
+        check(not writes(page), 'nothing written across the switch')
+        check(not errors and not outside, f'stale/switch: no errors {errors} {outside}')
+        ctx.close()
+
+        # Pitch: success only after the server accepts; a refusal says it didn't go out.
+        talk = json.loads(json.dumps(MEMBER)); talk['presence'] = {'social': True, 'rooms': {'workshop': ['Descartes']}}
+        ctx, page, errors, outside = cp.page_for(b, talk)
+        go_workshop(page)
+        page.click('#presenceBtn'); page.wait_for_timeout(900)
+        cp.type_cmds(page, ['collaborate']); page.wait_for_timeout(500)
+        say_btn = page.locator('#out button.k[data-fill="say "]')
+        check(say_btn.count() >= 1, 'with no idea card, the room button is SAY…, not PITCH')
+        say_btn.last.click(); check(page.input_value('#cmd') == 'say ', 'SAY… fills the command line')
+        page.fill('#cmd', '')
+        cp.type_cmds(page, ['new project Tide Talk', 'describe A pitch long enough to share.'])
+        page.evaluate("window.__socialCall = () => ({ data: { ok: false, reason: 'slow_down' }, error: null })")
+        cp.type_cmds(page, ['share idea']); page.wait_for_timeout(500)
+        t = cp.out_text(page)
+        check("The pitch didn't go out" in t and 'Pitched to the room' not in t, 'a refused pitch is not claimed as delivered')
+        page.evaluate("window.__socialCall = (fn, args) => { window.__pitched = args; return { data: { ok: true, id: 1 }, error: null }; }")
+        cp.type_cmds(page, ['share idea']); page.wait_for_timeout(500)
+        check('Pitched to the room' in cp.out_text(page) and 'Tide Talk' in (page.evaluate('window.__pitched') or {}).get('p_text', ''), 'an accepted pitch is confirmed')
+        check(not errors and not outside, f'pitch: no errors {errors} {outside}')
         ctx.close()
 
         # Phone

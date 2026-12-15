@@ -48,6 +48,8 @@ export function skillList(value, max = LIMITS.skills) {
   }
   return outList;
 }
+/** Project titles compare without case or extra spaces (duplicate check). */
+export function titleKey(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 /** "Node.js", "node js" and "NodeJS" compare equal. */
 export function skillKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9+#]/g, ''); }
 /** The skills in `wanted` that `have` covers. */
@@ -125,13 +127,17 @@ export function checkDraft(d) {
   const description = clean(d && d.description, LIMITS.description);
   if (!title) return { ok: false, why: 'title' };
   if (description.length < 10) return { ok: false, why: 'description' };
-  return { ok: true, payload: { title, description, required_skills: skillList(d.skills || []), status: 'active' } };
+  return { ok: true, payload: { title, description, required_skills: skillList(d.skills || d.required_skills || []), status: 'active' } };
 }
 
 /**
  * Commands. `t` is the engine's normalized text (lower case, articles removed),
  * `src` what was typed. Returns null when it isn't a Workshop command.
  */
+// A target is a list number typed by hand (#2) or the item's own id (what buttons carry,
+// so an old button can never point at a newer list).
+const TARGET = '(#?\\d{1,2}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
+const target = (v) => (UUID.test(v) ? { id: v.toLowerCase() } : { n: +v.replace('#', '') });
 export function parse(t, src = t, { draft = false, pending = false } = {}) {
   const raw = String(src || '').trim();
   const rest = (re) => { const m = raw.match(re); return m ? m[1].trim() : ''; };
@@ -140,21 +146,21 @@ export function parse(t, src = t, { draft = false, pending = false } = {}) {
   if (pending && /^(cancel|no|n|never mind|nevermind)$/.test(t)) return { cmd: 'cancel' };
   if (/^(projects|list projects|show projects|browse projects|project board|read project board|examine project board)$/.test(t)) return { cmd: 'projects' };
   if ((m = t.match(/^projects (?:for |with |needing )?(.+)$/))) return { cmd: 'projects', skill: rest(/^\s*projects\s+(?:for\s+|with\s+|needing\s+)?(.+)$/i) || m[1] };
-  if ((m = t.match(/^(?:project|details|detail|project details)\s*#?(\d{1,2})$/))) return { cmd: 'project', n: +m[1] };
+  if ((m = t.match(new RegExp(`^(?:project|details|detail|project details)\\s*${TARGET}$`)))) return { cmd: 'project', ...target(m[1]) };
   if (/^(needs help|need help|help wanted|who needs help|projects that need help|find work|what needs help)$/.test(t)) return { cmd: 'helpwanted' };
   if (/^(opportunities|opps|list opportunities|show opportunities|browse opportunities)$/.test(t)) return { cmd: 'opportunities' };
-  if ((m = t.match(/^(?:opportunity|opp)\s*#?(\d{1,2})$/))) return { cmd: 'opportunity', n: +m[1] };
+  if ((m = t.match(new RegExp(`^(?:opportunity|opp)\\s*${TARGET}$`)))) return { cmd: 'opportunity', ...target(m[1]) };
   if (/^(skills|skill|skill map|what skills|skills wanted|in demand)$/.test(t)) return { cmd: 'skills' };
   if (/^(my skills)$/.test(t)) return { cmd: 'myskills' };
   if (draft && (m = raw.match(/^\s*(?:skills needed|needs skills|needs|looking for|wanted)\s*:?\s+(.+)$/i))) return { cmd: 'draftskills', text: m[1] };
   if ((m = t.match(/^(?:skill|skills) (.+)$/))) return { cmd: 'skills', skill: rest(/^\s*skills?\s+(.+)$/i) || m[1] };
   if ((m = t.match(/^(?:collaborate|collaborators|find collaborators|team up|teammates)(?: (?:on |with |for )?(.+))?$/))) {
     const arg = (m[1] || '').trim();
-    if (/^#?\d{1,2}$/.test(arg)) return { cmd: 'collaborate', n: +arg.replace('#', '') };
+    if (new RegExp(`^${TARGET}$`).test(arg)) return { cmd: 'collaborate', ...target(arg) };
     return { cmd: 'collaborate', skill: arg ? rest(/^\s*\S+(?:\s+collaborators)?\s+(?:on\s+|with\s+|for\s+)?(.+)$/i) || arg : '' };
   }
-  if ((m = t.match(/^(?:join|ask to join|request to join|join project)\s*#?(\d{1,2})$/))) return { cmd: 'join', n: +m[1] };
-  if ((m = t.match(/^(?:interested|interested in|express interest|express interest in)\s*#?(\d{1,2})$/))) return { cmd: 'interest', n: +m[1] };
+  if ((m = t.match(new RegExp(`^(?:join|ask to join|request to join|join project)\\s*${TARGET}$`)))) return { cmd: 'join', ...target(m[1]) };
+  if ((m = t.match(new RegExp(`^(?:interested|interested in|express interest|express interest in)\\s*${TARGET}$`)))) return { cmd: 'interest', ...target(m[1]) };
   if ((m = t.match(/^(?:new project|start project|start new project|create new project)(?: (.+))?$/))) return { cmd: 'new', title: m[1] ? rest(/^\s*\S+\s+(?:new\s+)?project\s+(.+)$/i) : '' };
   if (/^(create project|create it|publish project|make it real|build it)$/.test(t)) return { cmd: 'create' };
   if (/^(draft|show draft|project draft|idea card|read draft)$/.test(t)) return { cmd: 'draft' };
@@ -168,45 +174,78 @@ export function parse(t, src = t, { draft = false, pending = false } = {}) {
 
 /* ---------------- data (existing tables, existing permissions) */
 
+/** Thrown when an account switch or reset happened while a request was in flight. Callers drop the result. */
+export class Stale extends Error { constructor() { super('stale'); this.name = 'Stale'; } }
+
+/**
+ * A write error is DEFINITE when Postgres or PostgREST answered (an error code):
+ * the row was not written. Anything else (no answer, a dropped connection) is
+ * AMBIGUOUS: the write may have happened, so it is reconciled before anything is claimed.
+ */
+export function definite(error) {
+  if (!error) return true;
+  const code = typeof error.code === 'string' ? error.code : '';
+  return /^([0-9A-Z]{5}|PGRST\d+)$/.test(code);
+}
+
 export function createWorkshopData({ getClient, now = () => Date.now() }) {
+  let gen = 0; // bumped by reset(): anything started before it is discarded
   let me = null; let meFor = null;
   let board = null; let boardAt = 0;
-  let people = null; let peopleAt = 0;
+  let writing = false;
 
+  const fence = (g) => { if (g !== gen) throw new Stale(); };
   async function sb() { return getClient(); }
 
-  /** Your community profile (id, name, skills). null for visitors and members without one. */
-  async function profile() {
+  /** Your community profile (id, name, skills), checked against the current session every time. */
+  async function profile(g = gen) {
     const c = await sb();
     const { data } = await c.auth.getSession();
+    fence(g);
     const user = data && data.session && data.session.user;
-    if (!user) { me = null; meFor = null; return null; }
+    if (!user) { me = null; meFor = null; board = null; return null; }
     if (me && meFor === user.id) return me;
     const r = await c.from('community').select('id, name, skills, is_disabled').eq('user_id', user.id).maybeSingle();
+    fence(g);
     if (r.error) throw r.error;
-    me = r.data && !r.data.is_disabled ? { id: r.data.id, name: oneLine(r.data.name, 60) || 'member', skills: skillList(r.data.skills) } : null;
-    meFor = user.id; board = null; people = null;
+    me = r.data && !r.data.is_disabled ? { id: r.data.id, userId: user.id, name: oneLine(r.data.name, 60) || 'member', skills: skillList(r.data.skills) } : null;
+    meFor = user.id; board = null;
     return me;
+  }
+  /** The account a confirmation was made under must still be the one signed in. */
+  async function owned(owner, g) {
+    const mine = await profile(g);
+    if (!mine) return { ok: false, why: 'signin' };
+    if (!owner || owner.communityId !== mine.id || owner.userId !== mine.userId) return { ok: false, why: 'account' };
+    return { ok: true, mine };
   }
 
   async function loadBoard(force = false) {
-    if (!force && board && now() - boardAt < CACHE_MS) return board;
-    const c = await sb(); const mine = await profile();
+    const g = gen;
+    const mine = await profile(g);
     if (!mine) return null;
+    if (!force && board && board.me.id === mine.id && now() - boardAt < CACHE_MS) return board;
+    const c = await sb();
     const nowIso = new Date(now()).toISOString();
     const [pr, op] = await Promise.all([
       c.from('projects').select('id, title, name, description, required_skills, skills_needed, status, creator_id, created_at').in('status', ['open', 'active']).order('created_at', { ascending: false }).limit(40),
       c.from('opportunities').select('id, title, opportunity_type, summary, description, skills, status, is_public, application_deadline, commitment, location, location_type').eq('status', 'open').eq('is_public', true).or(`application_deadline.is.null,application_deadline.gt.${nowIso}`).order('created_at', { ascending: false }).limit(20),
     ]);
+    fence(g);
     if (pr.error) throw pr.error;
     let projects = (pr.data || []).map(shapeProject).filter(Boolean);
     const ids = projects.map((p) => p.id);
     const creatorIds = [...new Set(projects.map((p) => p.creatorId).filter(Boolean))];
     const [mem, who, intr] = await Promise.all([
-      ids.length ? c.from('project_members').select('project_id, user_id, role, left_at').in('project_id', ids) : { data: [] },
-      creatorIds.length ? c.from('community').select('id, name').in('id', creatorIds).or('is_hidden.is.null,is_hidden.eq.false') : { data: [] },
-      c.from('opportunity_interests').select('opportunity_id').eq('community_id', mine.id),
+      ids.length ? c.from('project_members').select('project_id, user_id, role, left_at').in('project_id', ids) : { data: [], error: null },
+      creatorIds.length ? c.from('community').select('id, name').in('id', creatorIds).or('is_hidden.is.null,is_hidden.eq.false').or('is_disabled.is.null,is_disabled.eq.false') : { data: [], error: null },
+      op.error ? { data: [], error: null } : c.from('opportunity_interests').select('opportunity_id').eq('community_id', mine.id),
     ]);
+    fence(g);
+    // A partial failure is not "nobody": team, request and interest states would be wrong, so the whole board fails.
+    if (mem.error) throw mem.error;
+    if (who.error) throw who.error;
+    if (intr.error) throw intr.error;
     const names = new Map((who.data || []).map((x) => [x.id, oneLine(x.name, 60)]));
     const rows = mem.data || [];
     projects = projects.map((p) => {
@@ -229,48 +268,95 @@ export function createWorkshopData({ getClient, now = () => Date.now() }) {
     return board;
   }
 
-  /** Visible, active members and their skills (the same rule IE discover.js uses). */
+  /**
+   * Visible, active members and their skills, fetched fresh every time (so a member
+   * who hides or is disabled drops out at once). Same visibility rule as IE discover.js.
+   */
   async function loadPeople() {
-    if (people && now() - peopleAt < PEOPLE_CACHE_MS) return people;
-    const c = await sb(); const mine = await profile();
+    const g = gen;
+    const mine = await profile(g);
     if (!mine) return null;
-    const r = await c.from('community').select('id, name, skills, is_disabled').or('is_hidden.is.null,is_hidden.eq.false').not('skills', 'is', null).limit(1000);
+    const c = await sb();
+    const r = await c.from('community').select('id, name, skills, is_disabled, is_hidden').or('is_hidden.is.null,is_hidden.eq.false').or('is_disabled.is.null,is_disabled.eq.false').not('skills', 'is', null).limit(1000);
+    fence(g);
     if (r.error) throw r.error;
-    people = (r.data || []).filter((p) => !p.is_disabled && p.id !== mine.id)
+    return (r.data || []).filter((p) => !p.is_disabled && !p.is_hidden && p.id !== mine.id)
       .map((p) => ({ id: p.id, name: oneLine(p.name, 60), skills: skillList(p.skills, 40) }))
       .filter((p) => p.name && p.skills.length);
-    peopleAt = now();
-    return people;
   }
 
-  async function askToJoin(project) {
-    const c = await sb(); const mine = await profile();
-    if (!mine) return { ok: false, why: 'signin' };
-    const { error } = await c.from('project_members').insert({ project_id: project.id, user_id: mine.id, role: 'pending' });
-    if (error && error.code !== '23505') return { ok: false, why: 'refused', message: error.message };
-    board = null;
-    return { ok: true };
+  /** One write at a time, for the confirmed account only, with ambiguous outcomes reconciled. */
+  async function write(owner, run, reconcile) {
+    if (writing) return { ok: false, why: 'busy' };
+    writing = true;
+    const g = gen;
+    try {
+      const own = await owned(owner, g);
+      if (!own.ok) return own;
+      let res;
+      try { res = await run(own.mine); } catch (e) { res = { error: e }; }
+      fence(g);
+      if (res && res.dup) return { ok: false, why: 'duplicate', project: res.dup };
+      if (res && res.unreachable) return { ok: false, why: 'unreachable' };
+      if (!res.error) { board = null; return { ok: true, data: res.data }; }
+      if (definite(res.error)) return res.error.code === '23505' ? (board = null, { ok: true, already: true }) : { ok: false, why: 'refused', message: res.error.message };
+      // No clear answer: look before claiming anything.
+      let found = null;
+      try { found = await reconcile(own.mine); } catch (_) { found = null; }
+      fence(g);
+      board = null;
+      if (found === true || (found && typeof found === 'object')) return { ok: true, reconciled: true, data: found === true ? null : found };
+      if (found === false) return { ok: false, why: 'not_sent' };
+      return { ok: false, why: 'unknown' };
+    } finally { writing = false; }
   }
 
-  async function expressInterest(opportunity) {
-    const c = await sb(); const mine = await profile();
-    if (!mine) return { ok: false, why: 'signin' };
-    const { error } = await c.from('opportunity_interests').insert({ opportunity_id: opportunity.id, community_id: mine.id });
-    if (error && error.code !== '23505') return { ok: false, why: 'refused', message: error.message };
-    board = null;
-    return { ok: true };
+  function askToJoin(project, owner) {
+    return write(owner,
+      (mine) => sb().then((c) => c.from('project_members').insert({ project_id: project.id, user_id: mine.id, role: 'pending' })),
+      async (mine) => { const c = await sb(); const r = await c.from('project_members').select('id').eq('project_id', project.id).eq('user_id', mine.id).limit(1); if (r.error) return null; return (r.data || []).length > 0; });
   }
 
-  async function createProject(draft) {
-    const check = checkDraft(draft);
+  function expressInterest(opportunity, owner) {
+    return write(owner,
+      (mine) => sb().then((c) => c.from('opportunity_interests').insert({ opportunity_id: opportunity.id, community_id: mine.id })),
+      async (mine) => { const c = await sb(); const r = await c.from('opportunity_interests').select('id').eq('opportunity_id', opportunity.id).eq('community_id', mine.id).limit(1); if (r.error) return null; return (r.data || []).length > 0; });
+  }
+
+  /** Your own open or active project with the same title, if any (prevents duplicates). */
+  async function sameTitle(mine, title) {
+    const c = await sb();
+    const r = await c.from('projects').select('id, title, status, created_at').eq('creator_id', mine.id).in('status', ['open', 'active']).order('created_at', { ascending: false }).limit(100);
+    if (r.error) throw r.error;
+    return (r.data || []).find((p) => titleKey(p.title) === titleKey(title)) || null;
+  }
+
+  async function createProject(payload, owner) {
+    const check = checkDraft(payload);
     if (!check.ok) return check;
-    const c = await sb(); const mine = await profile();
-    if (!mine) return { ok: false, why: 'signin' };
-    const { data, error } = await c.from('projects').insert({ ...check.payload, creator_id: mine.id }).select('id, title').single();
-    if (error) return { ok: false, why: 'refused', message: error.message };
-    board = null;
-    return { ok: true, project: { id: data.id, title: data.title } };
+    const started = now();
+    const r = await write(owner,
+      async (mine) => {
+        // Inside the one-at-a-time write: is it already there (an earlier attempt that did land, or a second click)?
+        let dup;
+        try { dup = await sameTitle(mine, check.payload.title); } catch (_) { return { unreachable: true }; }
+        if (dup) return { dup: { id: dup.id, title: dup.title } };
+        const c = await sb();
+        return c.from('projects').insert({ ...check.payload, creator_id: mine.id }).select('id, title').single();
+      },
+      async (mine) => {
+        const hit = await sameTitle(mine, check.payload.title).catch(() => undefined);
+        if (hit === undefined) return null;
+        return hit && Date.parse(hit.created_at) >= started - 120_000 ? { id: hit.id, title: hit.title } : false;
+      });
+    if (r.ok) return { ok: true, reconciled: !!r.reconciled, project: r.data ? { id: r.data.id, title: r.data.title } : null };
+    return r;
   }
 
-  return { profile, loadBoard, loadPeople, askToJoin, expressInterest, createProject, reset: () => { me = null; meFor = null; board = null; people = null; } };
+  return {
+    profile, loadBoard, loadPeople, askToJoin, expressInterest, createProject,
+    busy: () => writing,
+    generation: () => gen,
+    reset: () => { gen += 1; me = null; meFor = null; board = null; },
+  };
 }

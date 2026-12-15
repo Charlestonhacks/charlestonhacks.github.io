@@ -4,12 +4,16 @@
  * COLLABORATE, JOIN, INTERESTED and the NEW PROJECT idea card, with buttons
  * sized for touch. Data and rules live in workshop.js.
  *
- * Everything that came from Innovation Engine (titles, names, skills,
- * descriptions) is placed with textContent, never as markup. Writes happen
- * only after the member confirms (CONFIRM), through Innovation Engine's own
- * tables and rules. The idea card stays in this tab's memory until CREATE.
+ * Safety rules this file keeps:
+ *  - Innovation Engine text is placed with textContent, never as markup.
+ *  - Buttons carry the item's id, never a list number, so an old button can't hit a newer list.
+ *  - Every async continuation checks the account epoch; a sign-out or account switch
+ *    (reset) discards anything still in flight.
+ *  - A confirmation is frozen when asked, bound to the account that was asked, re-checked
+ *    against fresh Innovation Engine data before it is sent, and withdrawn if the idea card changes.
+ *  - One write at a time; an unclear outcome is checked before anything is claimed.
  */
-import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, createWorkshopData, IE_LINKS, LIMITS } from './workshop.js';
+import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js';
 import { safeHttps } from './real-core.js';
 
 const TUBE = [
@@ -19,6 +23,7 @@ const TUBE = [
   'Somewhere in the walls, a canister races toward you. Thunk.',
 ];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === 'object') freeze(v); }); return Object.freeze(o); };
 
 export function createWorkshopUI({
   doc = document,
@@ -32,39 +37,48 @@ export function createWorkshopUI({
   onChange = () => {},
   data = createWorkshopData({ getClient }),
 }) {
+  let epoch = 0; // bumped on reset (sign-out, account switch)
   let draft = null; // { title, description, skills[] }
-  let pending = null; // { kind: 'join'|'interest'|'create', ... }
-  let shown = { projects: [], opportunities: [] }; // what the numbers refer to
+  let draftRev = 0;
+  let pending = null; // frozen { kind, id, payload, owner, epoch, rev }
+  let shown = { projects: [], opportunities: [] }; // what typed numbers refer to
   let busy = false;
+  let confirming = false;
 
   /* ---- drawing (textContent only) */
-  function line(parts, cls = '') {
+  function line(parts, cls = '', at = epoch) {
+    if (at !== epoch) return null; // a result from before a sign-out or switch: drop it
     const p = doc.createElement('p');
     p.className = ('rich ws ' + cls).trim();
+    let first = true;
     parts.forEach((x) => {
-      if (x == null || x === false) return;
-      if (typeof x === 'string') { p.appendChild(doc.createTextNode(x)); return; }
-      if (x.cmd) {
-        const b = doc.createElement('button'); b.type = 'button'; b.className = 'k'; b.dataset.c = x.cmd; b.textContent = x.label;
+      if (x == null || x === false || x === '') return;
+      if (typeof x === 'string') { p.appendChild(doc.createTextNode(x)); first = false; return; }
+      if (x.cmd || x.fill) {
+        if (!first && !/\s$/.test(p.textContent)) p.appendChild(doc.createTextNode(' '));
+        const b = doc.createElement('button'); b.type = 'button'; b.className = 'k';
+        if (x.cmd) b.dataset.c = x.cmd; else b.dataset.fill = x.fill;
+        b.textContent = x.label;
         if (x.aria) b.setAttribute('aria-label', x.aria);
-        p.appendChild(b); return;
+        p.appendChild(b); first = false; return;
       }
       if (x.href) {
+        if (!first && !/\s$/.test(p.textContent)) p.appendChild(doc.createTextNode(' '));
         const href = safeHttps(x.href); if (!href) { p.appendChild(doc.createTextNode(x.label)); return; }
         const a = doc.createElement('a'); a.className = 'door'; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = x.label + ' ↗';
         const sr = doc.createElement('span'); sr.className = 'sr'; sr.textContent = ' (opens in a new tab)'; a.appendChild(sr);
-        p.appendChild(a); return;
+        p.appendChild(a); first = false; return;
       }
-      if (x.strong) { const s = doc.createElement('strong'); s.textContent = x.strong; p.appendChild(s); return; }
-      if (x.dim) { const s = doc.createElement('span'); s.className = 'dim'; s.textContent = x.dim; p.appendChild(s); }
+      if (x.strong) { const s = doc.createElement('strong'); s.textContent = x.strong; p.appendChild(s); first = false; return; }
+      if (x.dim) { const s = doc.createElement('span'); s.className = 'dim'; s.textContent = x.dim; p.appendChild(s); first = false; }
     });
     append(p);
     return p;
   }
-  const say = (text, cls = '') => line([text], cls);
-  const head = (text) => line([text], 'room');
-  const quiet = (text) => line([text], 'amb');
+  const say = (text, cls = '', at = epoch) => line([text], cls, at);
+  const head = (text, at = epoch) => line([text], 'room', at);
+  const quiet = (text, at = epoch) => line([text], 'amb', at);
 
   function signedOut() {
     const st = identity().state;
@@ -73,194 +87,258 @@ export function createWorkshopUI({
     say(st === 'visitor' || st === 'unknown'
       ? 'The tube only opens for signed-in members: Innovation Engine shows its projects, people and opportunities to members.'
       : 'The tube needs an active member profile. You can finish yours on Innovation Engine.');
-    line([st === 'visitor' || st === 'unknown' ? { cmd: 'sign in', label: 'SIGN IN' } : null, ' ', { cmd: 'needs', label: 'READ THE PUBLIC PEGBOARD' }, ' ', { href: IE_LINKS.home, label: 'Innovation Engine' }]);
+    line([st === 'visitor' || st === 'unknown' ? { cmd: 'sign in', label: 'SIGN IN' } : null, { cmd: 'needs', label: 'READ THE PUBLIC PEGBOARD' }, { href: IE_LINKS.home, label: 'Innovation Engine' }]);
     return true;
   }
 
+  /** Loads the board, then runs fn(board, at) unless the account changed meanwhile. */
   async function withBoard(fn, { force = false } = {}) {
     if (signedOut()) return;
     if (busy) { quiet('(The tube is still busy with your last request.)'); return; }
     busy = true;
+    const at = epoch;
     quiet(pick(TUBE));
     try {
       const board = await data.loadBoard(force);
-      if (!board) { signedOut() || say('Your member profile couldn\'t be found, so the tube stays shut.'); return; }
-      await fn(board);
-    } catch (_) {
-      say('The canister came back empty: Innovation Engine couldn\'t be reached just now.');
-      line([{ cmd: 'projects', label: 'TRY AGAIN' }, ' ', { href: IE_LINKS.projects, label: 'Open Innovation Engine' }]);
-    } finally { busy = false; onChange(); }
+      if (at !== epoch) return;
+      if (!board) { if (!signedOut()) say('Your member profile couldn\'t be found, so the tube stays shut.'); return; }
+      await fn(board, at);
+    } catch (e) {
+      if (e instanceof Stale || at !== epoch) return;
+      say('The canister came back empty: Innovation Engine couldn\'t be reached just now.', '', at);
+      line([{ cmd: 'projects', label: 'TRY AGAIN' }, { href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
+    } finally { if (at === epoch) busy = false; onChange(); }
+  }
+
+  /** An item by the id a button carries, or by the number of the list on screen. */
+  function find(kind, b, { id, n }) {
+    const list = kind === 'projects' ? b.projects : b.opportunities;
+    if (id) return list.find((x) => x.id === id) || null;
+    const item = shown[kind][n - 1];
+    return item ? list.find((x) => x.id === item.id) || null : null;
+  }
+  function missing(kind, { id, n }, at) {
+    if (!id && shown[kind][n - 1]) id = shown[kind][n - 1].id; // #n was on screen but has since closed
+    say(id ? `That ${kind === 'projects' ? 'project' : 'opportunity'} isn't on the board any more. It may have closed.`
+      : kind === 'projects' ? `There's no #${n} on the board. Type PROJECTS to pin up the list.` : `There's no #${n} here. Type OPPORTUNITIES to see the list.`, '', at);
   }
 
   /* ---- projects */
-  function projectLine(p, i) {
+  function projectLine(p, i, at) {
     const tags = [p.yours ? 'yours' : '', p.member && !p.yours ? 'you\'re on the team' : '', p.requested ? 'you asked to join' : '', p.status === 'open' ? 'open' : ''].filter(Boolean);
     const bits = [p.yours ? 'by you' : p.creator ? `by ${p.creator}` : '', `team of ${p.team || 1}`, p.skills.length ? `looking for ${p.skills.join(', ')}` : ''].filter(Boolean).join(' · ');
     line([`#${i + 1} `, { strong: p.title }, tags.length ? ` (${tags.join(', ')})` : '', '\n  ', { dim: bits },
       p.matches && p.matches.length ? `\n  ✓ you bring ${p.matches.join(', ')}` : '', '\n  ',
-      { cmd: `project ${i + 1}`, label: 'DETAILS', aria: `Details for ${p.title}` }, ' ',
-      p.skills.length ? { cmd: `collaborate ${i + 1}`, label: 'COLLABORATORS', aria: `Possible collaborators for ${p.title}` } : null, ' ',
-      !p.yours && !p.member && !p.requested ? { cmd: `join ${i + 1}`, label: 'ASK TO JOIN', aria: `Ask to join ${p.title}` } : null]);
+      { cmd: `project ${p.id}`, label: 'DETAILS', aria: `Details for ${p.title}` },
+      p.skills.length ? { cmd: `collaborate ${p.id}`, label: 'COLLABORATORS', aria: `Possible collaborators for ${p.title}` } : null,
+      !p.yours && !p.member && !p.requested ? { cmd: `join ${p.id}`, label: 'ASK TO JOIN', aria: `Ask to join ${p.title}` } : null], '', at);
   }
-  function listProjects(list, { title, empty }) {
-    shown.projects = list.slice(0, LIMITS.list);
-    head(title);
-    if (!shown.projects.length) { say(empty); line([{ href: IE_LINKS.projects, label: 'All projects on Innovation Engine' }]); return; }
-    shown.projects.forEach(projectLine);
-    quiet('Real projects from Innovation Engine. Asking to join sends the creator a request; they decide.');
-    line([{ cmd: 'needs help', label: 'NEEDS HELP' }, ' ', { cmd: 'skills', label: 'SKILLS' }, ' ', { cmd: 'new project', label: 'NEW PROJECT' }, ' ', { href: IE_LINKS.projects, label: 'All on Innovation Engine' }]);
+  function listProjects(list, { title, empty }, at) {
+    shown.projects = list.slice(0, LIMITS.list).map((p) => ({ id: p.id }));
+    head(title, at);
+    if (!shown.projects.length) { say(empty, '', at); line([{ href: IE_LINKS.projects, label: 'All projects on Innovation Engine' }], '', at); return; }
+    list.slice(0, LIMITS.list).forEach((p, i) => projectLine(p, i, at));
+    quiet('Real projects from Innovation Engine. Asking to join sends the creator a request; they decide.', at);
+    line([{ cmd: 'needs help', label: 'NEEDS HELP' }, { cmd: 'skills', label: 'SKILLS' }, { cmd: 'new project', label: 'NEW PROJECT' }, { href: IE_LINKS.projects, label: 'All on Innovation Engine' }], '', at);
   }
-  const projects = (skill) => withBoard((b) => {
+  const projects = (skill) => withBoard((b, at) => {
     if (skill) {
       const k = skillKey(skill);
-      listProjects(b.projects.filter((p) => p.skills.some((s) => skillKey(s) === k || skillKey(s).includes(k))), { title: `THE PROJECT BOARD · looking for ${skillList([skill])[0] || skill}`, empty: 'No active project lists that skill right now.' });
-    } else listProjects(b.projects, { title: 'THE PROJECT BOARD · real projects on Innovation Engine', empty: 'The board is bare: no active projects right now. Be the first: NEW PROJECT.' });
-  });
-  const helpWanted = () => withBoard((b) => {
-    const list = b.projects.filter((p) => p.skills.length && !p.yours && !p.member);
-    listProjects(list, { title: 'HELP WANTED · projects asking for skills', empty: 'No project is asking for specific skills right now.' });
-    if (!b.me.skills.length) quiet('Add skills to your Innovation Engine profile and the board will put your best matches first.');
-  });
-  function byNumber(kind, n) {
-    const item = shown[kind][n - 1];
-    if (!item) say(kind === 'projects' ? `There's no #${n} on the board. Type PROJECTS to pin up the list.` : `There's no #${n} here. Type OPPORTUNITIES to see the list.`);
-    return item || null;
-  }
-  const details = (n) => withBoard(() => {
-    const p = byNumber('projects', n); if (!p) return;
-    head(p.title);
-    if (p.description) say(p.description);
-    line([{ dim: [p.creator ? `Started by ${p.creator}` : 'Started by a member', `team of ${p.team || 1}`, p.status].join(' · ') }]);
-    if (p.skills.length) line(['Looking for: ', p.skills.join(', '), p.matches.length ? ` (you bring ${p.matches.join(', ')})` : '']);
-    line([p.skills.length ? { cmd: `collaborate ${n}`, label: 'COLLABORATORS' } : null, ' ',
-      !p.yours && !p.member && !p.requested ? { cmd: `join ${n}`, label: 'ASK TO JOIN' } : { dim: p.yours ? 'You started this one.' : p.member ? 'You\'re on this team.' : 'Your request is with the creator.' }, ' ',
-      { href: IE_LINKS.projects, label: 'Open on Innovation Engine' }]);
+      listProjects(b.projects.filter((p) => p.skills.some((s) => skillKey(s) === k || skillKey(s).includes(k))), { title: `THE PROJECT BOARD · looking for ${skillList([skill])[0] || skill}`, empty: 'No active project lists that skill right now.' }, at);
+    } else listProjects(b.projects, { title: 'THE PROJECT BOARD · real projects on Innovation Engine', empty: 'The board is bare: no active projects right now. Be the first: NEW PROJECT.' }, at);
+  }, { force: true }); // a list someone asked for is always fresh
+  const helpWanted = () => withBoard((b, at) => {
+    listProjects(b.projects.filter((p) => p.skills.length && !p.yours && !p.member), { title: 'HELP WANTED · projects asking for skills', empty: 'No project is asking for specific skills right now.' }, at);
+    if (!b.me.skills.length) quiet('Add skills to your Innovation Engine profile and the board will put your best matches first.', at);
+  }, { force: true });
+  const details = (ref) => withBoard((b, at) => {
+    const p = find('projects', b, ref); if (!p) { missing('projects', ref, at); return; }
+    head(p.title, at);
+    if (p.description) say(p.description, '', at);
+    line([{ dim: [p.yours ? 'Started by you' : p.creator ? `Started by ${p.creator}` : 'Started by a member', `team of ${p.team || 1}`, p.status].join(' · ') }], '', at);
+    if (p.skills.length) line(['Looking for: ', p.skills.join(', '), p.matches.length ? ` (you bring ${p.matches.join(', ')})` : ''], '', at);
+    line([p.skills.length ? { cmd: `collaborate ${p.id}`, label: 'COLLABORATORS' } : null,
+      !p.yours && !p.member && !p.requested ? { cmd: `join ${p.id}`, label: 'ASK TO JOIN' } : { dim: p.yours ? 'You started this one.' : p.member ? 'You\'re on this team.' : 'Your request is with the creator.' },
+      { href: IE_LINKS.projects, label: 'Open on Innovation Engine' }], '', at);
   });
 
   /* ---- opportunities */
-  const opportunities = () => withBoard((b) => {
-    shown.opportunities = b.opportunities.slice(0, LIMITS.list);
-    head('OPPORTUNITIES · open on Innovation Engine');
-    if (!b.oppsOk) say('The opportunities drawer is stuck: they couldn\'t be loaded just now.');
-    else if (!shown.opportunities.length) say('No open opportunities are posted right now.');
-    shown.opportunities.forEach((o, i) => {
+  const opportunities = () => withBoard((b, at) => {
+    shown.opportunities = b.opportunities.slice(0, LIMITS.list).map((o) => ({ id: o.id }));
+    head('OPPORTUNITIES · open on Innovation Engine', at);
+    if (!b.oppsOk) say('The opportunities drawer is stuck: they couldn\'t be loaded just now.', '', at);
+    else if (!shown.opportunities.length) say('No open opportunities are posted right now.', '', at);
+    b.opportunities.slice(0, LIMITS.list).forEach((o, i) => {
       const bits = [o.type, o.commitment, o.location, o.deadline ? `apply by ${new Date(o.deadline).toLocaleDateString()}` : ''].filter(Boolean).join(' · ');
       const mine = overlap(o.skills, b.me.skills);
-      line([`#${i + 1} `, { strong: o.title }, bits ? ['\n  ', bits].join('') : '', o.summary ? `\n  ${o.summary}` : '',
+      line([`#${i + 1} `, { strong: o.title }, bits ? `\n  ${bits}` : '', o.summary ? `\n  ${o.summary}` : '',
         o.skills.length ? `\n  Skills: ${o.skills.join(', ')}` : '', mine.length ? `\n  ✓ you bring ${mine.join(', ')}` : '', '\n  ',
-        o.interested ? { dim: 'You\'ve shared your interest.' } : { cmd: `interested ${i + 1}`, label: 'I\'M INTERESTED', aria: `Share your interest in ${o.title}` }]);
+        o.interested ? { dim: 'You\'ve shared your interest.' } : { cmd: `interested ${o.id}`, label: 'I\'M INTERESTED', aria: `Share your interest in ${o.title}` }], '', at);
     });
     const n = needsCount();
-    line([n ? { cmd: 'needs', label: `PEGBOARD NEEDS (${n})` } : null, ' ', { href: IE_LINKS.opportunities, label: 'All on Innovation Engine' }]);
-    quiet('Sharing interest lets the poster know, through Innovation Engine. Nothing else about you is sent.');
-  });
+    line([n ? { cmd: 'needs', label: `PEGBOARD NEEDS (${n})` } : null, { href: IE_LINKS.opportunities, label: 'All on Innovation Engine' }], '', at);
+    quiet('Sharing interest lets the poster know, through Innovation Engine. Nothing else about you is sent.', at);
+  }, { force: true });
 
   /* ---- skills */
-  const skills = (skill) => withBoard(async (b) => {
+  const skills = (skill) => withBoard(async (b, at) => {
     if (!skill) {
       const demand = skillDemand(b.projects, b.opportunities).slice(0, 12);
-      head('THE SKILL RACK · what projects and opportunities are asking for');
-      if (!demand.length) { say('Nobody has listed skills they need right now.'); return; }
+      head('THE SKILL RACK · what projects and opportunities are asking for', at);
+      if (!demand.length) { say('Nobody has listed skills they need right now.', '', at); return; }
       const have = new Set(b.me.skills.map(skillKey));
-      const p = line([]);
-      demand.forEach((d) => {
-        const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'k'; btn.dataset.c = `skills ${d.name}`;
-        btn.textContent = `${have.has(skillKey(d.name)) ? '✓ ' : ''}${d.name} ×${d.count}`;
-        p.append(btn, doc.createTextNode(' '));
-      });
-      quiet(b.me.skills.length ? `✓ marks skills on your profile (${b.me.skills.join(', ')}).` : 'Your Innovation Engine profile lists no skills yet. Adding some lets the board match you.');
+      line(demand.map((d) => ({ cmd: `skills ${d.name}`, label: `${have.has(skillKey(d.name)) ? '✓ ' : ''}${d.name} ×${d.count}` })), '', at);
+      quiet(b.me.skills.length ? `✓ marks skills on your profile (${b.me.skills.join(', ')}).` : 'Your Innovation Engine profile lists no skills yet. Adding some lets the board match you.', at);
       return;
     }
     const k = skillKey(skill); const name = skillList([skill])[0] || skill;
     const ps = b.projects.filter((p) => p.skills.some((s) => skillKey(s) === k));
     const os = b.opportunities.filter((o) => o.skills.some((s) => skillKey(s) === k));
-    head(`SKILL · ${name}`);
-    say(`${ps.length} active project${ps.length === 1 ? '' : 's'} and ${os.length} opportunit${os.length === 1 ? 'y' : 'ies'} ask for it.`);
+    head(`SKILL · ${name}`, at);
+    say(`${ps.length} active project${ps.length === 1 ? '' : 's'} and ${os.length} opportunit${os.length === 1 ? 'y' : 'ies'} ask for it.`, '', at);
     let count = null;
-    try { const people = await data.loadPeople(); count = people ? people.filter((p) => p.skills.some((s) => skillKey(s) === k)).length : null; } catch (_) { /* optional */ }
-    if (count !== null) say(`${count} visible member${count === 1 ? '' : 's'} list${count === 1 ? 's' : ''} it on their profile.`);
-    line([ps.length ? { cmd: `projects ${name}`, label: 'THOSE PROJECTS' } : null, ' ', count ? { cmd: `collaborate ${name}`, label: 'WHO HAS IT' } : null, ' ', { cmd: 'skills', label: 'ALL SKILLS' }]);
+    try { const people = await data.loadPeople(); count = people ? people.filter((p) => p.skills.some((s) => skillKey(s) === k)).length : null; } catch (e) { if (e instanceof Stale) return; }
+    if (count !== null) say(`${count} visible member${count === 1 ? '' : 's'} list${count === 1 ? 's' : ''} it on their profile.`, '', at);
+    else say('The member directory couldn\'t be reached, so there\'s no count of who has it right now.', '', at);
+    line([ps.length ? { cmd: `projects ${name}`, label: 'THOSE PROJECTS' } : null, count ? { cmd: `collaborate ${name}`, label: 'WHO HAS IT' } : null, { cmd: 'skills', label: 'ALL SKILLS' }], '', at);
   });
 
-  /* ---- collaborators */
-  const collaborate = ({ n, skill }) => withBoard(async (b) => {
+  /* ---- collaborators (fresh directory every time) */
+  const collaborate = (ref) => withBoard(async (b, at) => {
     let wanted = []; let label = ''; let exclude = new Set();
-    if (n) { const p = byNumber('projects', n); if (!p) return; wanted = p.skills; label = p.title; exclude = new Set(p.teamIds || []); }
-    else if (skill) { wanted = skillList(skill.split(/,| and /)); label = wanted.join(', '); }
+    if (ref.id || ref.n) { const p = find('projects', b, ref); if (!p) { missing('projects', ref, at); return; } wanted = p.skills; label = p.title; exclude = new Set(p.teamIds || []); }
+    else if (ref.skill) { wanted = skillList(ref.skill.split(/,| and /)); label = wanted.join(', '); }
     else if (draft && draft.skills.length) { wanted = draft.skills; label = `your idea card (${draft.title || 'untitled'})`; }
     if (!wanted.length) {
-      head('COLLABORATE');
-      say('Who are you looking for? Pick a project from the board, name a skill, or start an idea card with the skills it needs.');
-      line([{ cmd: 'projects', label: 'PROJECTS' }, ' ', { cmd: 'skills', label: 'SKILLS' }, ' ', { cmd: 'new project', label: 'NEW PROJECT' }]);
-      here(); return;
+      head('COLLABORATE', at);
+      say('Who are you looking for? Pick a project from the board, name a skill, or start an idea card with the skills it needs.', '', at);
+      line([{ cmd: 'projects', label: 'PROJECTS' }, { cmd: 'skills', label: 'SKILLS' }, { cmd: 'new project', label: 'NEW PROJECT' }], '', at);
+      here(at); return;
     }
     let people = null;
-    try { people = await data.loadPeople(); } catch (_) { people = null; }
-    head(`COLLABORATORS · ${label}`);
-    if (!people) { say('The member directory couldn\'t be reached just now.'); return; }
+    try { people = await data.loadPeople(); } catch (e) { if (e instanceof Stale) return; people = null; }
+    if (at !== epoch) return;
+    head(`COLLABORATORS · ${label}`, at);
+    if (!people) { say('The member directory couldn\'t be reached just now, so no names are shown.', '', at); return; }
     const found = findCollaborators(people, wanted, { exclude });
-    if (!found.length) say(`Nobody visible lists ${wanted.join(', ')} yet. Opening the project on Innovation Engine is how new people find it.`);
-    found.forEach((f) => line(['• ', { strong: f.name }, ` · ${f.matches.join(', ')}`]));
-    if (found.length) quiet('Members who chose to be visible on Innovation Engine, matched by the skills on their profiles. Reach out there: connecting and messaging keep their own consent rules.');
-    line([{ href: IE_LINKS.people, label: 'People on Innovation Engine' }]);
-    here();
+    if (!found.length) say(`Nobody visible lists ${wanted.join(', ')} yet. Opening the project on Innovation Engine is how new people find it.`, '', at);
+    found.forEach((f) => line(['• ', { strong: f.name }, ` · ${f.matches.join(', ')}`], '', at));
+    if (found.length) quiet('Members who chose to be visible on Innovation Engine, matched by the skills on their profiles. Reach out there: connecting and messaging keep their own consent rules.', at);
+    line([{ href: IE_LINKS.people, label: 'People on Innovation Engine' }], '', at);
+    here(at);
   });
-  function here() {
+  function here(at) {
     const s = presence() && presence().snapshot();
     const names = s && s.available && s.status === 'visible' ? (s.people || []).filter((p) => !p.you).map((p) => p.name) : [];
-    if (names.length) line([`Real members in this room right now: ${names.join(', ')}. `, social() && social().canTalk && social().canTalk() ? { cmd: 'share idea', label: draft ? 'PITCH YOUR IDEA CARD' : 'SAY…' } : null].filter(Boolean));
+    if (!names.length) return;
+    const talk = social() && social().canTalk && social().canTalk();
+    line([`Real members in this room right now: ${names.join(', ')}.`,
+      talk ? (draft ? { cmd: 'share idea', label: 'PITCH YOUR IDEA CARD' } : { fill: 'say ', label: 'SAY…' }) : null], '', at);
   }
 
-  /* ---- writes: always CONFIRM first */
-  function ask(kind, item, text) {
-    pending = { kind, item };
-    say(text);
-    line([{ cmd: 'confirm', label: 'CONFIRM' }, ' ', { cmd: 'cancel', label: 'CANCEL' }]);
+  /* ---- writes: frozen, account-bound, re-checked, one at a time */
+  function ask(kind, item, text, at) {
+    if (at !== epoch) return;
+    pending = freeze({ kind, id: item.id || null, payload: item.payload || null, title: item.title || '', creator: item.creator || '', owner: item.owner, epoch, rev: draftRev });
+    say(text, '', at);
+    line([{ cmd: 'confirm', label: 'CONFIRM' }, { cmd: 'cancel', label: 'CANCEL' }], '', at);
     onChange();
   }
-  const join = (n) => withBoard(() => {
-    const p = byNumber('projects', n); if (!p) return;
-    if (p.yours || p.member) { say(p.yours ? 'That one\'s yours already.' : 'You\'re already on that team.'); return; }
-    if (p.requested) { say('Your request is already with the creator.'); return; }
-    ask('join', p, `Ask to join “${p.title}”? Innovation Engine notifies ${p.creator || 'the creator'}, who decides who joins. Your name and profile are what they'll see.`);
-  });
-  const interest = (n) => withBoard(() => {
-    const o = byNumber('opportunities', n); if (!o) return;
-    if (o.interested) { say('You\'ve already shared your interest in that one.'); return; }
-    ask('interest', o, `Share your interest in “${o.title}”? The poster sees it on Innovation Engine, with your member profile.`);
-  });
-  async function confirm() {
-    const p = pending; pending = null; onChange();
-    if (!p) { say('Nothing is waiting to be confirmed.'); return; }
-    if (signedOut()) return;
-    quiet('The canister shoots off up the tube…');
-    try {
-      if (p.kind === 'join') {
-        const r = await data.askToJoin(p.item);
-        if (r.ok) { say(`Sent. ${p.item.creator || 'The creator'} will see your request on Innovation Engine. Want to say hi first? Their project page has the details.`); line([{ href: IE_LINKS.projects, label: 'Open Innovation Engine' }]); }
-        else say(r.why === 'signin' ? 'Sign in first, then try again.' : `Innovation Engine said no: ${r.message || 'the request wasn\'t accepted'}.`);
-      } else if (p.kind === 'interest') {
-        const r = await data.expressInterest(p.item);
-        say(r.ok ? 'Done. The poster can see your interest on Innovation Engine.' : r.why === 'signin' ? 'Sign in first, then try again.' : `Innovation Engine said no: ${r.message || 'it wasn\'t accepted'}.`);
-      } else if (p.kind === 'create') {
-        const r = await data.createProject(p.item);
-        if (r.ok) {
-          const title = draft ? draft.title : r.project.title;
-          draft = null;
-          head('★ IT\'S REAL ★');
-          say(`“${title}” is now a project on Innovation Engine, with you as its creator. It's on the board for every member to find.`);
-          line([{ cmd: 'collaborate', label: 'FIND COLLABORATORS' }, ' ', { cmd: 'projects', label: 'SEE THE BOARD' }, ' ', { href: IE_LINKS.projects, label: 'Manage it on Innovation Engine' }]);
-          quiet('Teams, requests and changes are managed on Innovation Engine.');
-        } else if (r.why === 'title' || r.why === 'description') showDraft();
-        else say(r.why === 'signin' ? 'Sign in first, then try again.' : `Innovation Engine said no: ${r.message || 'the project wasn\'t created'}. Your idea card is still here.`);
-      }
-    } catch (_) {
-      say('The tube jammed: Innovation Engine couldn\'t be reached. Nothing was sent. Try again in a moment.');
+  const ownerOf = (b) => ({ communityId: b.me.id, userId: b.me.userId });
+  const join = (ref) => withBoard((b, at) => {
+    const p = find('projects', b, ref); if (!p) { missing('projects', ref, at); return; }
+    if (p.yours || p.member) { say(p.yours ? 'That one\'s yours already.' : 'You\'re already on that team.', '', at); return; }
+    if (p.requested) { say('Your request is already with the creator.', '', at); return; }
+    ask('join', { id: p.id, title: p.title, creator: p.creator, owner: ownerOf(b) }, `Ask to join “${p.title}”? Innovation Engine notifies ${p.creator || 'the creator'}, who decides who joins. Your name and profile are what they'll see.`, at);
+  }, { force: true });
+  const interest = (ref) => withBoard((b, at) => {
+    const o = find('opportunities', b, ref); if (!o) { missing('opportunities', ref, at); return; }
+    if (o.interested) { say('You\'ve already shared your interest in that one.', '', at); return; }
+    ask('interest', { id: o.id, title: o.title, owner: ownerOf(b) }, `Share your interest in “${o.title}”? The poster sees it on Innovation Engine, with your member profile.`, at);
+  }, { force: true });
+
+  /** Fresh check that what was confirmed is still possible, for the same account. */
+  function stillValid(p, b) {
+    if (b.me.id !== p.owner.communityId || b.me.userId !== p.owner.userId) return 'You\'ve switched accounts since you were asked, so nothing was sent.';
+    if (p.kind === 'join') {
+      const x = b.projects.find((q) => q.id === p.id);
+      if (!x) return `“${p.title}” isn't open on the board any more, so nothing was sent.`;
+      if (x.yours || x.member) return 'You\'re already on that team, so nothing was sent.';
+      if (x.requested) return 'Your request was already with the creator.';
     }
-    onChange();
+    if (p.kind === 'interest') {
+      const x = b.opportunities.find((q) => q.id === p.id);
+      if (!x) return `“${p.title}” isn't open any more, so nothing was sent.`;
+      if (x.interested) return 'You\'d already shared your interest.';
+    }
+    if (p.kind === 'create' && p.rev !== draftRev) return 'The idea card changed after you were asked, so nothing was sent. MAKE IT REAL again to confirm the new version.';
+    return null;
+  }
+
+  async function confirm() {
+    const p = pending;
+    if (!p) { say('Nothing is waiting to be confirmed.'); return; }
+    if (confirming || data.busy()) { quiet('(Still sending the last one. One at a time.)'); return; }
+    if (p.epoch !== epoch) { pending = null; say('That confirmation belonged to an earlier sign-in, so nothing was sent.'); onChange(); return; }
+    if (signedOut()) return;
+    confirming = true; pending = null; onChange();
+    const at = epoch;
+    quiet('The canister shoots off up the tube…', at);
+    try {
+      const b = await data.loadBoard(true);
+      if (at !== epoch) return;
+      if (!b) { say('Sign in first, then try again. Nothing was sent.', '', at); return; }
+      const why = stillValid(p, b);
+      if (why) { say(why, '', at); return; }
+      let r;
+      if (p.kind === 'join') r = await data.askToJoin({ id: p.id }, p.owner);
+      else if (p.kind === 'interest') r = await data.expressInterest({ id: p.id }, p.owner);
+      else r = await data.createProject(p.payload, p.owner);
+      if (at !== epoch) return;
+      report(p, r, at);
+    } catch (e) {
+      if (e instanceof Stale || at !== epoch) return;
+      say('Innovation Engine couldn\'t be reached to check this first, so nothing was sent. Try again in a moment.', '', at);
+    } finally {
+      if (at === epoch) confirming = false;
+      onChange();
+    }
+  }
+  function report(p, r, at) {
+    const unclear = 'The connection dropped before Innovation Engine answered, and checking didn\'t settle it. Look on the board (PROJECTS) before trying again.';
+    if (!r.ok) {
+      if (r.why === 'signin') return say('Sign in first, then try again. Nothing was sent.', '', at);
+      if (r.why === 'account') return say('You\'ve switched accounts since you were asked, so nothing was sent.', '', at);
+      if (r.why === 'busy') return quiet('(Still sending the last one. One at a time.)', at);
+      if (r.why === 'refused') return say(`Innovation Engine said no: ${r.message || 'it wasn\'t accepted'}. Nothing was changed.`, '', at);
+      if (r.why === 'not_sent') return say('The connection dropped, and Innovation Engine shows it didn\'t arrive. Nothing was sent; you can try again.', '', at);
+      if (r.why === 'unreachable') return say('Innovation Engine couldn\'t be reached to check for duplicates, so nothing was sent. Try again in a moment.', '', at);
+      if (r.why === 'duplicate') {
+        draft = null; draftRev += 1;
+        say(`You already have a project called “${r.project.title}”, so no second copy was made.`, '', at);
+        return line([{ cmd: 'projects', label: 'SEE THE BOARD' }, { href: IE_LINKS.projects, label: 'Manage it on Innovation Engine' }], '', at);
+      }
+      if (r.why === 'title' || r.why === 'description') return showDraft();
+      return say(unclear, '', at);
+    }
+    if (p.kind === 'join') {
+      say(r.already ? 'Your request was already with the creator.' : `Sent. ${p.creator || 'The creator'} will see your request on Innovation Engine.`, '', at);
+      return line([{ href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
+    }
+    if (p.kind === 'interest') return say(r.already ? 'You\'d already shared your interest.' : 'Done. The poster can see your interest on Innovation Engine.', '', at);
+    draft = null; draftRev += 1;
+    head('★ IT\'S REAL ★', at);
+    say(`“${p.payload.title}” is now a project on Innovation Engine, with you as its creator. It's on the board for every member to find.${r.reconciled ? ' (The connection hiccuped, but Innovation Engine confirms it arrived once.)' : ''}`, '', at);
+    line([{ cmd: 'projects', label: 'SEE THE BOARD' }, { href: IE_LINKS.projects, label: 'Manage it on Innovation Engine' }], '', at);
+    quiet('Teams, requests and changes are managed on Innovation Engine.', at);
+    return null;
   }
 
   /* ---- the idea card (memory only, until CREATE) */
+  function edited() {
+    draftRev += 1;
+    if (pending && pending.kind === 'create') { pending = null; quiet('(The card changed, so the waiting MAKE IT REAL was withdrawn.)'); }
+  }
   function showDraft() {
     if (!draft) { say('No idea card on the bench. Type NEW PROJECT to start one.'); return; }
     const c = checkDraft(draft);
@@ -268,34 +346,55 @@ export function createWorkshopUI({
     line(['Title: ', draft.title ? { strong: draft.title } : { dim: '(none yet: TITLE …)' }]);
     line(['What it is: ', draft.description ? draft.description : { dim: '(DESCRIBE what you want to build, at least a sentence)' }]);
     line(['Looking for: ', draft.skills.length ? draft.skills.join(', ') : { dim: '(optional: SKILLS NEEDED design, React, …)' }]);
-    line([{ cmd: 'share idea', label: 'PITCH TO THE ROOM' }, ' ', draft.skills.length ? { cmd: 'collaborate', label: 'FIND COLLABORATORS' } : null, ' ',
-      c.ok ? { cmd: 'create project', label: 'MAKE IT REAL' } : null, ' ', { cmd: 'discard draft', label: 'DISCARD' }]);
+    line([{ cmd: 'share idea', label: 'PITCH TO THE ROOM' }, draft.skills.length ? { cmd: 'collaborate', label: 'FIND COLLABORATORS' } : null,
+      c.ok ? { cmd: 'create project', label: 'MAKE IT REAL' } : null, { cmd: 'discard draft', label: 'DISCARD' }]);
     quiet(c.ok ? 'MAKE IT REAL creates it on Innovation Engine (you\'ll confirm first). Until then the card lives only in this tab.' : 'The card lives only in this tab until you make it real.');
   }
   function newProject(title) {
     if (signedOut()) return;
     const t = (title || '').trim() || lastIdea() || '';
     if (draft && !title) { say('You already have an idea card on the bench.'); showDraft(); return; }
+    edited();
     draft = { title: t.replace(/\s+/g, ' ').slice(0, LIMITS.title), description: '', skills: [] };
     say(pick(['You clear a space on the workbench and pin up a fresh index card.', 'A blank index card slides out of the Spark Machine, as if it knew.', 'You grab a marker that mostly works and a fresh card.']));
     showDraft(); onChange();
   }
-  function pitch() {
-    const s = social();
-    const text = draft ? `💡 Idea: ${draft.title || 'untitled'}${draft.description ? ' — ' + draft.description : ''}${draft.skills.length ? ` (looking for ${draft.skills.join(', ')})` : ''}` : '';
+  async function pitch() {
     if (!draft) { say('There\'s no idea card to pitch. NEW PROJECT starts one; SAY works for anything else.'); return; }
-    if (!s || !s.canTalk || !s.canTalk()) {
+    const s = social();
+    if (!s || !s.canTalk || !s.canTalk() || !s.sayNow) {
       say('Pitching reaches real members in this room while you\'re visible and talk is on. Nobody\'s here to hear it right now, so the card stays on your bench.');
       return;
     }
-    s.command('say', 'say ' + text.slice(0, 280));
-    quiet('Pitched to the room. Build on it together with SAY, then MAKE IT REAL when it\'s ready. Whoever makes it real is the creator; add teammates on Innovation Engine.');
+    const text = `💡 Idea: ${draft.title || 'untitled'}${draft.description ? ' — ' + draft.description : ''}${draft.skills.length ? ` (looking for ${draft.skills.join(', ')})` : ''}`;
+    const at = epoch;
+    let r;
+    try { r = await s.sayNow(text.length > 280 ? text.slice(0, 279) + '…' : text); } catch (_) { r = { ok: false }; }
+    if (at !== epoch) return;
+    // Only claim delivery once the server has accepted it (social-ui already explained any refusal).
+    if (r && r.ok) quiet('Pitched to the room. Build on it together with SAY, then MAKE IT REAL when it\'s ready. Whoever makes it real is the creator; add teammates on Innovation Engine.', at);
+    else quiet('The pitch didn\'t go out, so nobody heard it. Your card is still on the bench.', at);
+  }
+
+  async function create() {
+    if (signedOut()) return;
+    if (!draft) { say('There\'s no idea card yet. NEW PROJECT starts one.'); return; }
+    const ck = checkDraft(draft);
+    if (!ck.ok) { say(ck.why === 'title' ? 'The card needs a title first: TITLE your project name.' : 'The card needs a description first: DESCRIBE what you want to build.'); showDraft(); return; }
+    const at = epoch; const rev = draftRev;
+    let mine = null;
+    try { mine = await data.profile(); } catch (e) { if (e instanceof Stale) return; }
+    if (at !== epoch || rev !== draftRev) return;
+    if (!mine) { say('Your member profile couldn\'t be checked just now. Try again in a moment.'); return; }
+    ask('create', { payload: ck.payload, owner: { communityId: mine.id, userId: mine.userId } },
+      `Create “${ck.payload.title}” on Innovation Engine, with you as its creator? Every signed-in member will be able to see it and ask to join. Innovation Engine also opens its usual discussion channel for it.`, at);
   }
 
   return {
     hasDraft: () => !!draft,
     isPending: () => !!pending,
-    reset() { draft = null; pending = null; shown = { projects: [], opportunities: [] }; data.reset(); onChange(); },
+    /** Sign-out or account switch: drop everything, including results still on their way. */
+    reset() { epoch += 1; draft = null; draftRev += 1; pending = null; shown = { projects: [], opportunities: [] }; busy = false; confirming = false; data.reset(); onChange(); },
     /** Chips for the mobile controls. */
     chips(room) {
       if (pending) return [{ c: 'confirm', label: 'CONFIRM' }, { c: 'cancel', label: 'CANCEL' }];
@@ -305,42 +404,35 @@ export function createWorkshopUI({
     },
     menu() {
       head('THE PNEUMATIC TUBE · Innovation Engine, from right here');
-      line([{ cmd: 'projects', label: 'PROJECTS' }, ' ', { cmd: 'needs help', label: 'NEEDS HELP' }, ' ', { cmd: 'opportunities', label: 'OPPORTUNITIES' }, ' ', { cmd: 'skills', label: 'SKILLS' }, ' ', { cmd: 'collaborate', label: 'COLLABORATE' }, ' ', { cmd: 'new project', label: 'NEW PROJECT' }]);
+      line([{ cmd: 'projects', label: 'PROJECTS' }, { cmd: 'needs help', label: 'NEEDS HELP' }, { cmd: 'opportunities', label: 'OPPORTUNITIES' }, { cmd: 'skills', label: 'SKILLS' }, { cmd: 'collaborate', label: 'COLLABORATE' }, { cmd: 'new project', label: 'NEW PROJECT' }]);
       quiet('Real projects, people and opportunities from Innovation Engine, for signed-in members. Nothing is sent unless you CONFIRM.');
     },
     /** Returns 'handled' or null (not a Workshop command). */
     command(t, src) {
       const c = parse(t, src, { draft: !!draft, pending: !!pending });
       if (!c) return null;
+      const ref = { id: c.id, n: c.n, skill: c.skill };
       switch (c.cmd) {
         case 'confirm': confirm(); break;
         case 'cancel': pending = null; say('Never mind. Nothing was sent.'); onChange(); break;
         case 'menu': this.menu(); break;
         case 'projects': projects(c.skill); break;
         case 'helpwanted': helpWanted(); break;
-        case 'project': details(c.n); break;
-        case 'opportunities': opportunities(); break;
-        case 'opportunity': opportunities(); break;
+        case 'project': details(ref); break;
+        case 'opportunities': case 'opportunity': opportunities(); break;
         case 'skills': skills(c.skill); break;
-        case 'myskills': withBoard((b) => say(b.me.skills.length ? `Your Innovation Engine profile lists: ${b.me.skills.join(', ')}.` : 'Your Innovation Engine profile lists no skills yet.')); break;
-        case 'collaborate': collaborate(c); break;
-        case 'join': join(c.n); break;
-        case 'interest': interest(c.n); break;
+        case 'myskills': withBoard((b, at) => say(b.me.skills.length ? `Your Innovation Engine profile lists: ${b.me.skills.join(', ')}.` : 'Your Innovation Engine profile lists no skills yet.', '', at)); break;
+        case 'collaborate': collaborate(ref); break;
+        case 'join': join(ref); break;
+        case 'interest': interest(ref); break;
         case 'new': newProject(c.title); break;
         case 'draft': showDraft(); break;
-        case 'describe': if (draft) { draft.description = c.text.replace(/\s+/g, ' ').trim().slice(0, LIMITS.description); showDraft(); } break;
-        case 'title': if (draft) { draft.title = c.text.replace(/\s+/g, ' ').trim().slice(0, LIMITS.title); showDraft(); } break;
-        case 'draftskills': if (draft) { draft.skills = skillList(c.text); showDraft(); } break;
+        case 'describe': if (draft) { edited(); draft.description = c.text.replace(/\s+/g, ' ').trim().slice(0, LIMITS.description); showDraft(); } break;
+        case 'title': if (draft) { edited(); draft.title = c.text.replace(/\s+/g, ' ').trim().slice(0, LIMITS.title); showDraft(); } break;
+        case 'draftskills': if (draft) { edited(); draft.skills = skillList(c.text); showDraft(); } break;
         case 'share': pitch(); break;
-        case 'discard': draft = null; pending = null; say('You tear up the idea card. (Nothing was sent anywhere.)'); onChange(); break;
-        case 'create': {
-          if (signedOut()) break;
-          if (!draft) { say('There\'s no idea card yet. NEW PROJECT starts one.'); break; }
-          const ck = checkDraft(draft);
-          if (!ck.ok) { say(ck.why === 'title' ? 'The card needs a title first: TITLE your project name.' : 'The card needs a description first: DESCRIBE what you want to build.'); showDraft(); break; }
-          ask('create', { ...draft }, `Create “${ck.payload.title}” on Innovation Engine, with you as its creator? Every signed-in member will be able to see it and ask to join. Innovation Engine also opens its usual discussion channel for it.`);
-          break;
-        }
+        case 'discard': edited(); draft = null; pending = null; say('You tear up the idea card. (Nothing was sent anywhere.)'); onChange(); break;
+        case 'create': create(); break;
         default: return null;
       }
       return 'handled';
