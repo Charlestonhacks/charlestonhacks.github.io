@@ -8,6 +8,7 @@ import { createReal, safeHttps } from './real.js';
 import { createPresenceUI } from './presence-ui.js';
 import { createPresenceStory } from './presence-story.js';
 import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
+import { createWorkshopUI } from './workshop-ui.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -146,9 +147,15 @@ function renderSide() {
 function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
-  const list = game.mode === 'normal' ? [...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
+  const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : [];
   $('#chips').replaceChildren(...list.map((c) => {
     const b = document.createElement('button'); b.type = 'button';
+    if (typeof c === 'object') { // Workshop chips: a command, or text to finish typing
+      b.className = 'chip-ws'; b.textContent = c.label;
+      if (c.fill) b.dataset.fill = c.fill; else b.dataset.c = c.c;
+      return b;
+    }
     if (c === 'SAY…') { b.className = 'chip-real'; b.dataset.say = '1'; b.textContent = 'SAY…'; b.setAttribute('aria-label', 'Say something to the real members here'); return b; }
     b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c;
     if (c === 'WAVE' && talk) { b.className = 'chip-real'; b.setAttribute('aria-label', 'Wave to everyone here, real members included'); }
@@ -231,6 +238,9 @@ function followAccount() {
 function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
   clearRealLog(); // another person's view of who was here doesn't carry over
+  // Members-only Innovation Engine lists, idea card and pending confirmations don't carry over either.
+  out.querySelectorAll('.ws').forEach((p) => p.remove());
+  workshopUI.reset();
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -259,6 +269,17 @@ const socialUI = createSocialUI({
   out, append, note,
   presence: () => presenceUI,
   identity: () => real.identity(),
+  onChange: () => renderSide(),
+});
+// The Workshop: real Innovation Engine projects, opportunities, skills and collaborators (workshop-ui.js).
+const workshopUI = createWorkshopUI({
+  append,
+  identity: () => real.identity(),
+  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
+  presence: () => presenceUI,
+  social: () => socialUI,
+  lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
+  needsCount: () => real.needs().items.length,
   onChange: () => renderSide(),
 });
 function narrate() {
@@ -314,7 +335,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
 });
@@ -334,6 +355,8 @@ cmd.addEventListener('keydown', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (e.target.closest('button[data-say]')) { cmd.value = 'say '; cmd.focus(); cmd.setSelectionRange(4, 4); return; }
+  const fill = e.target.closest('button[data-fill]');
+  if (fill) { cmd.value = fill.dataset.fill; cmd.focus(); cmd.setSelectionRange(cmd.value.length, cmd.value.length); return; }
   const b = e.target.closest('button[data-c]');
   if (!b) return;
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);

@@ -185,7 +185,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
       d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} is labelled "CharlestonHacks BBS: the real one."${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
-      d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. A brass {pneumatic tube} on the wall is labelled INNOVATION ENGINE. West is the lobby; north is the sandbox.' },
+      d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
       d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
@@ -223,6 +223,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     spark: { n: ['spark machine', 'slot machine', 'lever', 'spark'], at: 'workshop', fixed: 1, x: 'Three reels and a lever. PULL FOR AN IDEA. The ideas are random; what you do with them is real. [[PULL LEVER|pull lever]].' },
     pegboard: { n: ['pegboard', 'index cards', 'cards', 'needs'], at: 'workshop', fixed: 1, x: () => { readNeeds(); return where('screwdriver') === 'workshop' || where('worklight') === 'workshop' ? `Among the tools hang ${[where('screwdriver') === 'workshop' ? 'a yellow {screwdriver}' : '', where('worklight') === 'workshop' ? 'a rechargeable {work light}' : ''].filter(Boolean).join(' and ')}.` : null; } },
     tube: { n: ['pneumatic tube', 'tube', 'innovation engine', 'engine'], at: 'workshop', fixed: 1, x: () => { engineDoor(); return null; } },
+    projectboard: { n: ['project board', 'cork board', 'corkboard'], at: 'workshop', fixed: 1, x: () => { if (io.workshop) io.workshop.command('projects', 'projects'); else engineDoor(); return null; } },
     screwdriver: { n: ['screwdriver'], at: 'workshop', quiet: 1, x: 'A yellow-handled flathead.' },
     worklight: { n: ['work light', 'light', 'lamp', 'flashlight'], at: 'workshop', quiet: 1, x: () => 'A chunky rechargeable work light, currently ' + (S.flags.lit ? 'on.' : 'off.') },
     mural: { n: ['mural', 'wall', 'pixels'], at: 'sandbox', fixed: 1, x: () => { io.print({ kind: 'mural', rows: S.mural.slice() }); return 'One wall, every pixel shared with whoever plays in this browser. [[PAINT MURAL TEAL|paint mural teal]], or try pink, yellow, blue, green, red, violet, white.'; } },
@@ -284,8 +285,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function engineDoor() {
     out('The brass tube hisses. It runs straight to the real Innovation Engine, where projects, collaborators and team formation live under their own sign-in and permissions.');
-    out(`${door('ieProjects', 'Browse projects')} · ${door('ieOpportunities', 'Opportunities')} · ${door('ie', 'Open Innovation Engine')}`);
-    out('Got an idea? Type PROPOSE and then your idea, or pull the Spark Machine lever. Nothing reaches Innovation Engine until you choose to take it there.', 'amb');
+    if (io.workshop) io.workshop.menu();
+    else out(`${door('ieProjects', 'Browse projects')} · ${door('ieOpportunities', 'Opportunities')} · ${door('ie', 'Open Innovation Engine')}`);
+    out('Got an idea? NEW PROJECT starts an idea card, or pull the Spark Machine lever. Nothing reaches Innovation Engine until you confirm.', 'amb');
     award('doors');
   }
   function nearifyDoor() {
@@ -406,6 +408,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
 
   function exec(t, orig, src = orig) {
     let m;
+    // The Workshop (workshop-ui.js): real Innovation Engine projects, opportunities, skills, collaborators, idea cards.
+    if (io.workshop && io.workshop.command(t, src) === 'handled') return false;
     // Real members (social-ui.js): SAY, WAVE (TO), MUTE/BLOCK/REPORT name. 'continue' lets the characters react too.
     if (io.social) {
       const r = io.social.command(t, src, { isCharacterHere: (w) => { const p = findChar(w); return !!(p && rOf(p) === S.room); } });
@@ -740,6 +744,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!idea) { out('There\'s no idea card yet. PROPOSE one, or pull the Spark Machine lever.'); return false; }
     out('To make it a real project, open Innovation Engine and create it there. You\'ll sign in with your CharlestonHacks account, and Innovation Engine handles teams and permissions. The Clubhouse sends nothing by itself.');
     rich([{ text: 'Copy idea and open Innovation Engine ↗', action: 'idea', value: idea, href: DOORS.ieProjects.href }]);
+    if (io.workshop) out('Or develop it right here: [[NEW PROJECT|new project]] puts it on an idea card you can pitch to the room and make real.', 'amb');
     return false;
   }
   function paintMural(color) {
@@ -869,6 +874,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
   Real:    EVENTS (lobby), NEEDS (workshop), BBS (lounge), ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
            (signed-in members who chose to be visible, in the same room) · TALK RULES
   Sandbox: GAMES at the cabinet · Early access: FEEDBACK
@@ -914,7 +920,8 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     out(`Real and live:
   · Your sign-in: ${({ member: 'signed in as ' + id.name, checking: 'checking…', 'no-profile': 'signed in, no active member profile', disabled: 'signed in, member features unavailable', unknown: 'couldn\'t be checked right now' })[id.state] || 'visiting, not signed in'} (read-only)
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
-  · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)
+  · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)${io.workshop ? `
+  · The Workshop's project board, opportunities, skills and collaborators: real Innovation Engine data for signed-in members. Asking to join, sharing interest and creating a project happen only after you CONFIRM.` : ''}
   · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
   · Presence: ${presence().status === 'visible' ? 'you\'re visible' : 'you\'re not visible'}. Opt-in for members: names only to members in the same room, head counts elsewhere, nothing kept afterwards.` : ''}${talkOn() ? `
   · Talking: WAVE and SAY reach the visible members in your room. Messages are deleted after 10 minutes and never saved with your adventure. Mute, block and report are available. TALK RULES explains them.` : ''}
