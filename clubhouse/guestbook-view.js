@@ -21,6 +21,7 @@ export function createGuestbook({
   identity, // () => real.identity()
   getClient,
   run, // (command) => void
+  onEvent = () => {}, // (name, params) => void: usage counts (analytics.js), never content
   data = createGuestbookData({ getClient }),
 }) {
   let root = null; let listEl = null; let statusEl = null; let box = null; let count = null; let sendBtn = null; let olderBtn = null; let whoEl = null;
@@ -188,6 +189,7 @@ export function createGuestbook({
     try { r = await data.post(ck.text, { userId: who.userId, name: who.name }); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; } finally { sending = false; }
     if (at !== epoch) return;
     if (r.ok) {
+      onEvent('guestbook_post');
       box.value = ''; entries = merge(entries, [r.entry]); draw(); status(r.reconciled ? 'Signed. (The connection hiccuped, but it arrived once.)' : 'Signed. It\'s in the Guestbook and on the BBS.');
     } else status(reason(r)); // the words stay in the box whenever it isn't certain they were posted
     counter();
@@ -208,9 +210,10 @@ export function createGuestbook({
   }
 
   /* ---- open / close */
-  function show({ compose = false } = {}) {
+  function show({ compose = false, via = 'command' } = {}) {
     if (!root) build();
     if (!root.hidden) { if (compose) setTimeout(() => box.focus(), 0); return; }
+    onEvent('guestbook_open', { via });
     epoch += 1;
     who = null; entries = []; more = false;
     listEl.replaceChildren(); whoEl.textContent = ''; status(''); counter();
@@ -249,6 +252,7 @@ export function createGuestbook({
     let r;
     try { r = await data.post(p.text, p.owner); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; }
     if (p.epoch !== epoch) return;
+    if (r.ok) onEvent('guestbook_post');
     if (r.ok) line(['✎ Signed. It\'s in the Guestbook (and on the BBS).', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }], 'gb-done');
     else if (r.why === 'unknown') line(['The connection dropped before the Guestbook answered, so it may or may not have been posted. Open the Guestbook to check before signing again.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }]);
     else line([reason(r)]);

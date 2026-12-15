@@ -240,6 +240,8 @@ export function createPresenceUI({
       if (!PRESENCE_ENABLED || identity().state !== 'member' || s.status === 'unavailable') return { available: false };
       return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
     },
+    /** True while this member explores privately (chosen now, or remembered in this browser). */
+    isPrivate() { return privateNow || remembered() === 'private'; },
     beforeSignOut: () => presence.beforeSignOut(),
     // Social calls, members only, from this visible tab. Returns { data, error }.
     async call(fn, args = {}) {

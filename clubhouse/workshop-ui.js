@@ -35,6 +35,7 @@ export function createWorkshopUI({
   lastIdea = () => '', // () => the Spark Machine / PROPOSE idea, if any
   needsCount = () => 0, // () => published community needs on the pegboard
   onChange = () => {},
+  onEvent = () => {}, // (name, params) => void: usage counts (analytics.js), never content
   data = createWorkshopData({ getClient }),
 }) {
   let epoch = 0; // bumped on reset (sign-out, account switch)
@@ -321,6 +322,7 @@ export function createWorkshopUI({
       if (r.why === 'title' || r.why === 'description') return showDraft();
       return say(unclear, '', at);
     }
+    onEvent('workshop_action', { action: p.kind === 'join' ? 'join_request' : p.kind === 'interest' ? 'interest' : 'project_created' });
     if (p.kind === 'join') {
       say(r.already ? 'Your request was already with the creator.' : `Sent. ${p.creator || 'The creator'} will see your request on Innovation Engine.`, '', at);
       return line([{ href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
@@ -412,6 +414,8 @@ export function createWorkshopUI({
       const c = parse(t, src, { draft: !!draft, pending: !!pending });
       if (!c) return null;
       const ref = { id: c.id, n: c.n, skill: c.skill };
+      const counted = { projects: 'projects', helpwanted: 'needs_help', opportunities: 'opportunities', skills: 'skills', collaborate: 'collaborate', new: 'idea_card' }[c.cmd];
+      if (counted) onEvent('workshop_action', { action: counted });
       switch (c.cmd) {
         case 'confirm': confirm(); break;
         case 'cancel': pending = null; say('Never mind. Nothing was sent.'); onChange(); break;

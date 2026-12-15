@@ -11,6 +11,7 @@ import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
 import { createWorkshopUI } from './workshop-ui.js';
 import { createYarnWall } from './yarnwall-view.js';
 import { createGuestbook } from './guestbook-view.js';
+import { createAnalytics } from './analytics.js';
 import { createAccount, PROVIDERS } from './account.js';
 import { createProgress, storedUserId, slotKey } from './progress.js';
 
@@ -91,8 +92,30 @@ function print(item) {
 function note(text) { print({ kind: 'text', text, cls: 'amb' }); }
 
 /* ---------------- side panel */
+/* ---------------- usage counts (consent first; see analytics.js) */
+function renderUsage() {
+  const box = $('#usageBox'); if (!box) return;
+  const c = analytics.consent();
+  const say = (t) => { $('#usageText').textContent = t; };
+  $('#usageYes').hidden = c === 'granted' || analytics.browserSaysNo();
+  $('#usageNo').hidden = c !== 'granted' && !analytics.shouldAsk();
+  $('#usageYes').textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
+  $('#usageNo').textContent = c === 'granted' ? 'Turn off' : 'No thanks';
+  if (analytics.browserSaysNo()) say('Your browser asks sites not to track you, so the Clubhouse sends no usage counts.');
+  else if (c === 'granted') say('Anonymous usage counts are on: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type, and nothing while you explore privately.');
+  else if (c === 'denied') say('Usage counts are off.');
+  else say('Help us see which parts of the Clubhouse people choose to use? Anonymous counts on CharlestonHacks\' Google Analytics: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type.');
+}
+function countUsage() {
+  if (returningVisit === null) return;
+  const id = real.identity();
+  if (id.state === 'checking') return;
+  analytics.visit({ returning: returningVisit, member: id.state === 'member' });
+  analytics.room(game.state.room);
+}
 function renderSide() {
   const s = game.snapshot();
+  renderUsage(); countUsage();
   $('#stRoom').textContent = s.roomName + (s.name ? '  ·  ' + s.name : '');
   $('#stScore').textContent = `Score ${s.score}/${s.max} · Moves ${s.moves}`;
 
@@ -268,6 +291,12 @@ const real = createReal({ onChange: (what) => {
 } });
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
 const story = createPresenceStory();
+// Usage counts (analytics.js): only after the visitor says yes, never while exploring privately,
+// fixed events only. Created first so every feature can report what was used (never content).
+// Until presence is ready, treat the visitor as private: nothing is sent.
+const analytics = createAnalytics({ isPrivate: () => { try { return presenceUI.isPrivate(); } catch (_) { return true; } } });
+const count = (name, params) => analytics.track(name, params);
+let returningVisit = null; // set once the saved adventure (if any) is loaded
 // WAVE / SAY between visible members in the same room (social-ui.js). Memory only: never saved.
 const socialUI = createSocialUI({
   out, append, note,
@@ -285,6 +314,7 @@ const workshopUI = createWorkshopUI({
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
   needsCount: () => real.needs().items.length,
   onChange: () => renderSide(),
+  onEvent: count,
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
@@ -299,6 +329,7 @@ const guestbook = createGuestbook({
   identity: () => real.identity(),
   getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
   run: (c) => run(c),
+  onEvent: count,
 });
 function narrate() {
   const snap = presenceUI.snapshot();
@@ -353,10 +384,14 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, yarnwall: yarnWall, guestbook, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI,
+    yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
+    guestbook, account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
-});
+});// First visit or returning: whether this browser already had an adventure when the page opened.
+returningVisit = !!game.state.name;
+
 
 function run(text) {
   sound('key');
@@ -387,8 +422,10 @@ document.addEventListener('keydown', (e) => {
   if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
-$('#guestbookOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); guestbook.open(); });
-$('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); yarnWall.open(); });
+$('#usageYes').addEventListener('click', () => { analytics.set('granted'); renderUsage(); countUsage(); });
+$('#usageNo').addEventListener('click', () => { analytics.set('denied'); renderUsage(); });
+$('#guestbookOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); guestbook.open({ via: 'panel' }); });
+$('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); });
 $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });
 // Save when the page is hidden or closed (phones often close tabs without warning).
 function catchUp() {
