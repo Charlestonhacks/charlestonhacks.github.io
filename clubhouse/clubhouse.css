@@ -127,3 +127,4 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
 .msg-menu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; color: var(--dim); }
 .msg-menu button { min-height: 36px; padding: 0 12px; background: var(--bg); color: var(--real); border: 1px solid #7dff8a88; border-radius: 6px; font: inherit; cursor: pointer; }
 #chips .chip-real { color: var(--real); border-color: #7dff8a88; }
+.rules { margin: 4px 0 4px 12px; color: var(--hi); }

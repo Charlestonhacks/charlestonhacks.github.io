@@ -72,6 +72,15 @@ def main():
         page.click('#presenceBtn'); page.wait_for_timeout(700)
         check([c.text_content() for c in page.locator('#chips .chip-real').all()] == ['WAVE', 'SAY…'], 'WAVE and SAY… chips appear when real members are here')
 
+        t0 = text(page)
+        check(t0.count('You can talk with the real members here') == 1 and 'disappear after 10 minutes' in t0, 'the first time talking is possible, members are told how it works')
+        cp.type_cmds(page, ['talk rules'])
+        t0 = text(page)
+        check('TALKING WITH REAL MEMBERS' in t0 and 'deleted 30 days after they\'re dealt with, and after 90 days at the latest' in t0, 'TALK RULES explains retention and reporting')
+        page.click('#presence button[data-c="talk rules"]')
+        check(text(page).count('TALKING WITH REAL MEMBERS') == 2, 'How talking works in the panel shows the same')
+        cp.type_cmds(page, ['real'])
+        check('Talking: WAVE and SAY reach the visible members in your room. Messages are deleted after 10 minutes' in text(page), 'REAL describes talking when it is on')
         cp.type_cmds(page, ['Say Hi Doug, (nice) to see you!']); page.wait_for_timeout(600)
         sent = calls(page, 'clubhouse_social_send')
         check(len(sent) == 1 and sent[0]['args']['p_kind'] == 'say' and sent[0]['args']['p_text'] == 'Hi Doug, (nice) to see you!' and 'p_name' not in sent[0]['args'] and sent[0]['args']['p_session'],
@@ -101,6 +110,7 @@ def main():
         check(menu == ['Wave back', 'Mute', 'Block', 'Report'], f'⋯ opens Wave back, Mute, Block, Report: {menu}')
         check(all(x.bounding_box()['height'] >= 36 for x in line.locator('.msg-menu button').all()), 'menu buttons are large enough to tap')
         line.locator('.msg-menu button', has_text='Report').click()
+        check('goes to the CharlestonHacks moderators and is deleted within 90 days' in line.locator('.msg-menu').inner_text(), 'reporting says what happens to the copy')
         line.locator('.msg-menu button', has_text='Spam').click()
         line.locator('.msg-menu button', has_text='Report and block').click(); page.wait_for_timeout(300)
         rep = calls(page, 'clubhouse_social_report')
@@ -165,6 +175,8 @@ def main():
         cp.type_cmds(page, ['say hi'])
         check(not calls(page, 'clubhouse_social_send') and page.locator('#chips .chip-real').count() == 0, 'switched off on the server: no sends, no talk chips')
         check('Doug Hamilton● is here' in text(page) or 'Real members here' in text(page), 'presence still works')
+        cp.type_cmds(page, ['real'])
+        check('Talking: WAVE' not in text(page) and 'You can talk with' not in text(page), 'switched off: nothing tells members they can talk')
         ctx.close()
 
         # iPhone-sized: SAY… opens the keyboard with "say " ready.

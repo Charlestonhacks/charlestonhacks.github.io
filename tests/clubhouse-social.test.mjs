@@ -191,3 +191,16 @@ test('social code renders text only and only calls the allow-listed functions', 
   const calls = [...ui.matchAll(/call\('(clubhouse_[a-z_]+)'/g), ...ui.matchAll(/presence\(\)\.call\('(clubhouse_[a-z_]+)'/g)].map((m) => m[1]);
   assert.ok(calls.length && calls.every((c) => ['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'].includes(c)), calls.join());
 });
+
+test('TALK RULES states the approved retention and reporting facts', async () => {
+  const { RULES } = await import('../clubhouse/social.js');
+  assert.deepEqual(parse('talk rules'), { cmd: 'rules' });
+  assert.deepEqual(parse('how talking works'), { cmd: 'rules' });
+  assert.equal(parse('talk to maya'), null, 'TALK TO a character is still the game');
+  const all = RULES.join('\n');
+  for (const fact of ['deleted from the server after 10 minutes', 'never saved with your adventure', 'CharlestonHacks moderators',
+    'isn\'t told who reported them', '30 days after they\'re dealt with', 'after 90 days at the latest', 'this visit, in this tab', 'They aren\'t told',
+    'Guests can\'t talk to members', 'only the members in your room right now', 'doesn\'t see what was said before']) {
+    assert.ok(all.includes(fact), fact);
+  }
+});

@@ -870,7 +870,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
   Real:    EVENTS (lobby), NEEDS (workshop), BBS (lounge), ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
-           (signed-in members who chose to be visible, in the same room)
+           (signed-in members who chose to be visible, in the same room) · TALK RULES
   Sandbox: GAMES at the cabinet · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
 Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);
@@ -906,6 +906,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     out(`${away.length ? `Other rooms (head counts only): ${away.join(', ')}.\n` : ''}${bbs}`);
     return false;
   }
+  const talkOn = () => !!(io.social && io.social.available && io.social.available());
   function realStatus() {
     const id = real.identity(); const ev = real.events(); const nd = real.needs();
     const s = (x) => ({ loading: 'loading…', ok: 'connected', partial: 'partly connected', unavailable: 'unreachable right now' }[x] || x);
@@ -915,13 +916,14 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
   · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)
   · Doors: the BBS (in the lounge), Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
-  · Presence: ${presence().status === 'visible' ? 'you\'re visible' : 'you\'re not visible'}. Opt-in for members: names only to members in the same room, head counts elsewhere, nothing kept afterwards.` : ''}
+  · Presence: ${presence().status === 'visible' ? 'you\'re visible' : 'you\'re not visible'}. Opt-in for members: names only to members in the same room, head counts elsewhere, nothing kept afterwards.` : ''}${talkOn() ? `
+  · Talking: WAVE and SAY reach the visible members in your room. Messages are deleted after 10 minutes and never saved with your adventure. Mute, block and report are available. TALK RULES explains them.` : ''}
 Fictional:
   · Every character marked ${CHARACTER_MARK}, the yarn wall, the benches, drinks, treasures and puzzles
   · The game cabinet's adventures and puzzles
   · Your score, guestbook lines, answers, mural paint and idea cards. These save only in this browser.
 Not here yet:
-  · ${presence().available ? 'Talking to other real visitors inside the Clubhouse (that happens on the BBS)' : 'Seeing or talking to other real visitors inside the Clubhouse'}
+  · ${talkOn() ? 'Talking to visitors who aren\'t signed in, and conversation history (the BBS keeps a public history)' : presence().available ? 'Talking to other real visitors inside the Clubhouse (that happens on the BBS)' : 'Seeing or talking to other real visitors inside the Clubhouse'}
   · Nearify introductions and relationship context. These stay in Nearify.`);
     return false;
   }
@@ -1017,7 +1019,7 @@ Not here yet:
 
   /** Panel and status-bar commands. These work in any mode, so a button is never taken as a name or a game move. */
   function meta(c) {
-    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart };
+    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); } };
     if (mode === 'normal') { run(c); return; }
     if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
     out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');

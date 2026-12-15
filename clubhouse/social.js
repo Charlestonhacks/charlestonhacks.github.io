@@ -43,6 +43,7 @@ export function parse(t, src = t) {
   if ((m = t.match(/^(mute|unmute|block|unblock|report) (.+)$/))) return { cmd: m[1], name: cleanText(m[2]) };
   if (t === 'unblock' || t === 'blocks' || t === 'blocked') return { cmd: 'blocks' };
   if (t === 'unmute' || t === 'mutes' || t === 'muted') return { cmd: 'mutes' };
+  if (['talk rules', 'talking', 'about talking', 'how talking works', 'chat rules', 'privacy'].includes(t)) return { cmd: 'rules' };
   return null;
 }
 
@@ -69,6 +70,20 @@ export const REASONS = {
   network: 'That didn\'t go through. Check your connection and try again.',
 };
 export const reasonText = (r) => REASONS[r] || 'That didn\'t go through. Try again in a moment.';
+
+// TALK RULES: what members are told about talking, retention and reporting
+// (approved 14 Dec 2026; docs/clubhouse/social-phase1.md §6).
+export const RULES = [
+  'TALKING WITH REAL MEMBERS',
+  'Who: signed-in members who chose to be visible, in the same room. Everyone appears under their CharlestonHacks profile name, marked ●. Characters are marked ◇ and never read what members say.',
+  'Who hears you: only the members in your room right now. Anyone who walks in later doesn\'t see what was said before.',
+  'How long it lasts: messages are deleted from the server after 10 minutes and are never saved with your adventure. They\'re cleared from your screen when you hide, sign out or switch accounts. Others can still read, copy or screenshot what is on their own screen.',
+  'Mute: MUTE name hides someone\'s messages for this visit, in this tab. Nobody is told.',
+  'Block: BLOCK name stops the two of you seeing each other\'s messages and waves anywhere in the Clubhouse until you UNBLOCK. They aren\'t told. BLOCKS lists them.',
+  'Report: the ⋯ next to a message, or REPORT name. A copy of that one message goes to the CharlestonHacks moderators, who can remove it and pause someone\'s messages for a day or a week. The member isn\'t told who reported them. Reports are deleted 30 days after they\'re dealt with, and after 90 days at the latest.',
+  `Limits: up to ${SAY_MAX} characters, plain text only (no links or formatting), and a few messages every few seconds. Guests can\'t talk to members.`,
+  'For longer discussions, the BBS in the lounge keeps a public history.',
+];
 
 export function createSocial({ now = () => Date.now() } = {}) {
   let cursor = 0;

@@ -8,7 +8,7 @@
  * has-real class, so they're cleared with the presence lines when you hide,
  * sign out or switch accounts. Nothing here is saved.
  */
-import { createSocial, parse, reasonText, cleanText, SAY_MAX, FAST_MS, SLOW_MS } from './social.js';
+import { createSocial, parse, reasonText, cleanText, SAY_MAX, FAST_MS, SLOW_MS, RULES } from './social.js';
 import { REAL_MARK } from './presence-story.js';
 
 /** A real member's name: plain text, green ●, "(real member)" for screen readers. */
@@ -32,6 +32,10 @@ export function createSocialUI({
 }) {
   const social = createSocial();
   let hinted = false;
+  let introduced = false;
+  function rules() {
+    RULES.forEach((text, i) => { const p = doc.createElement('p'); p.className = i ? 'rules' : 'room'; p.textContent = text; append(p); });
+  }
 
   const snap = () => presence().snapshot();
   const others = () => { const s = snap(); return s.available && s.status === 'visible' ? (s.people || []).filter((p) => !p.you).map((p) => p.name) : []; };
@@ -70,7 +74,9 @@ export function createSocialUI({
   }
   function reportMenu(box, id, name) {
     box.replaceChildren();
-    const q = doc.createElement('span'); q.textContent = `Why are you reporting ${name}'s message? `; box.appendChild(q);
+    const q = doc.createElement('span');
+    q.textContent = `Why are you reporting ${name}'s message? A copy of it goes to the CharlestonHacks moderators and is deleted within 90 days. ${name} isn't told who reported it. `;
+    box.appendChild(q);
     REPORT_REASONS.forEach(([r, label]) => {
       const b = doc.createElement('button'); b.type = 'button'; b.textContent = label;
       b.addEventListener('click', () => {
@@ -195,7 +201,13 @@ export function createSocialUI({
       for (const l of lines) line(l.parts, { id: l.id, menu: !l.you, name: l.name, cls: l.toYou ? 'to-you' : '' });
       removed.forEach((id) => { const p = out.querySelector(`p.real-say[data-msg="${id}"]`); if (p) p.remove(); });
       if (lines.length || removed.length) onChange();
+      // Once per visit, the first time talking is possible: how it works.
+      if (!introduced && social.on && others().length) {
+        introduced = true;
+        note('(You can talk with the real members here: SAY words, or WAVE. Messages disappear after 10 minutes and aren\'t saved. TALK RULES explains muting, blocking and reporting.)');
+      }
     },
+    rules,
     reset: () => social.reset(),
     available,
     canTalk: () => available() && others().length > 0,
@@ -229,6 +241,7 @@ export function createSocialUI({
           send('wave', null, c.target); return 'handled';
         case 'mute': mute(c.name); return 'handled';
         case 'unmute': unmute(c.name); return 'handled';
+        case 'rules': rules(); return 'handled';
         case 'mutes': say(social.mutes().length ? `Muted this visit: ${social.mutes().join(', ')}.` : 'You haven\'t muted anyone.'); return 'handled';
         case 'block': if (!available()) { say(whyNot()); return 'handled'; } blockName(c.name); return 'handled';
         case 'unblock': if (identity().state !== 'member') { say(whyNot()); return 'handled'; } unblock(c.name); return 'handled';
