@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parse, checkEntry, shapeEntry, merge, compare, before, after, from, createGuestbookData, MAX_LENGTH, COOLDOWN_MS } from '../clubhouse/guestbook.js';
-import { Stale } from '../clubhouse/workshop.js';
+// The same module instance guestbook.js uses (imports carry the release version; see clubhouse-versioning.test.mjs).
+const V = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8').match(/app\.js\?v=([0-9a-z]+)/)[1];
+const { Stale } = await import(`../clubhouse/workshop.js?v=${V}`);
 
 const UID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 function fakeClient({ session = true, profile = { name: 'Ada Test', is_disabled: false }, tables = {}, insert = null, delay = 0 } = {}) {

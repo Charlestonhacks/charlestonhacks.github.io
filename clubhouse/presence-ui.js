@@ -10,8 +10,8 @@
  * The only database calls are the two presence functions below.
  */
 
-import { createPresence, ROOMS } from './presence.js';
-import { readConsent, writeConsent } from './yarnwall.js';
+import { createPresence, ROOMS } from './presence.js?v=20261219i';
+import { readConsent, writeConsent } from './yarnwall.js?v=20261219i';
 
 // Release switch for the browser side. Set to false (one line, one deploy) to
 // remove presence from the page entirely; gameplay is unaffected. The
@@ -37,7 +37,7 @@ export function createPresenceUI({
   identity, // () => { state, name } from real.js
   onChange = () => {},
   social = null, // { args: () => ({ p_after }), onData: (data) => void, interval: () => ms }
-  loadClient = () => import('/assets/js/supabaseClient.js'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261219i'),
   doc = document,
   win = window,
 }) {
