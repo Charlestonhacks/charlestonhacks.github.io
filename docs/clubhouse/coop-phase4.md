@@ -3,7 +3,8 @@
 Status:
 - **Design approved in principle** (15 Dec 2026).
 - **Solo prototype:** a draft PR (browser-local). Not deployed.
-- **Solo:** released 15 Dec 2026 (#594).\n- **Multiplayer:** refined for review (below); draft server in innovation-engine #555, **not applied**. No production schema change and no multiplayer until approved.
+- **Solo:** released 15 Dec 2026 (#594).
+- **Multiplayer:** refined for review (below); draft server in innovation-engine #555, **not applied**. No production schema change and no multiplayer until approved.
 - Room conversation stays paused, "Member since" stays deferred, and the BBS authorization migrations are untouched.
 
 ## Decisions recorded
