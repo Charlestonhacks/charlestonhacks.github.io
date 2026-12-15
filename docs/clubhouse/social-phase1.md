@@ -1,6 +1,6 @@
 # Clubhouse social interaction, Phase 1: architecture and security review
 
-Status: **proposal + draft implementation, not applied or deployed.**
+Status: **design approved by the owner on 14 Dec 2026 (WAVE and SAY, 3 s / 10 s refresh, 10-minute message retention, report retention of 30 days after resolution and 90 days at most, temporary mute, permanent block, existing member identities, no guest messaging, no paid infrastructure). Draft implementation, not applied or deployed.** Moderation owner: the owner, with a trusted CharlestonHacks administrator as backup (to be designated). Release procedure, evidence and egress: innovation-engine `docs/CLUBHOUSE_SOCIAL.md`.
 Server: innovation-engine `supabase/sql/migrations/20261216_clubhouse_social.sql` (draft PR).
 Browser: this repository, `clubhouse/social*.js` (draft PR, switched off until the server part is approved and applied).
 
@@ -91,18 +91,19 @@ At most 30 per response. Senders also get their own messages back, flagged `you`
 | Kill switches | both | `private.clubhouse_social_switch` (instant, no deploy) and `SOCIAL_ENABLED` in `clubhouse/social-ui.js` (one line, one deploy) |
 | Concurrency | server | per-member advisory lock around rate checks and insert |
 
-## 6. Moderation and retention policy (**requires explicit approval**)
+## 6. Moderation and retention policy (**approved 14 Dec 2026**)
 
 Room conversation is ephemeral. Without a report, nothing outlives 10 minutes on the server, and nothing is ever written into the saved adventure (browser) or any log by the Clubhouse.
 
 **Proposed report policy:**
 - **What is kept:** when a member reports a message, a copy of *that one message* (text, kind, room, time), the sender's community id and name at that time, the reporter's community id, a reason category (`spam`, `harassment`, `unsafe`, `impersonation`, `other`) and an optional note (≤ 500 characters). No surrounding conversation, no other members.
-- **Who can see it:** admins only (`private.is_admin()`), through `clubhouse_social_admin_reports()`. Senders are never told who reported them.
+- **Who can see it:** designated moderators only: an active admin (`private.is_admin()`) who is also listed in `private.clubhouse_social_moderators`, checked by the server on every call. They use the moderation panel at `/clubhouse/moderate/`. Senders are never told who reported them.
 - **How long:** deleted 30 days after it is resolved, and in any case 90 days after it was made (cleanup job). Deleted with the reporter's or sender's profile.
 - **Actions:** dismiss; remove the message (also from open screens); silence the sender for 1 day or 7 days; or, separately and under existing admin processes, disable the account.
-- **Review:** admins check open reports with `supabase/sql/ops/clubhouse_social_reports.sql` (read-only) at least daily while Phase 1 runs. A Clubhouse admin screen is not part of Phase 1.
+- **Review:** moderators check the panel at least daily (the owner, with a designated backup). The SQL script `supabase/sql/ops/clubhouse_social_reports.sql` remains as a read-only fallback.
+- **Members are told** all of this in TALK RULES ("How talking works" in the panel), in a one-time note the first time talking is possible, and in the report step itself.
 
-If this policy is not approved, the migration's report table and functions can be left out; members would then have mute and block only.
+Talk can't be switched on until reports are on, and reports can't be switched on until a moderator is designated (enforced by the operator scripts).
 
 ## 7. Threat model and review
 
