@@ -20,13 +20,22 @@ export const PRESENCE_ENABLED = true;
 
 const SYNC = 'clubhouse_presence_sync';
 const LEAVE = 'clubhouse_presence_leave';
-const ALLOWED = new Set([SYNC, LEAVE]);
+// Clubhouse social (Phase 1). Off: presence behaves exactly as before. On: the
+// sync goes through clubhouse_social_sync (same request, plus room messages),
+// falling back to clubhouse_presence_sync by itself if the database doesn't
+// have it, so this can ship before the migration. Pause on the server with
+// ops/clubhouse_social_pause.sql (innovation-engine).
+export const SOCIAL_ENABLED = true;
+const SOCIAL_SYNC = 'clubhouse_social_sync';
+export const SOCIAL_CALLS = ['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'];
+const ALLOWED = new Set([SYNC, LEAVE, SOCIAL_SYNC, ...SOCIAL_CALLS]);
 
 export function createPresenceUI({
   getRoom, // () => the game's current room id
   roomName, // (id) => display name
   identity, // () => { state, name } from real.js
   onChange = () => {},
+  social = null, // { args: () => ({ p_after }), onData: (data) => void, interval: () => ms }
   loadClient = () => import('/assets/js/supabaseClient.js'),
   doc = document,
   win = window,
@@ -43,7 +52,13 @@ export function createPresenceUI({
     return sb.rpc(fn, args);
   };
 
-  const presence = createPresence({ rpc, onChange: () => { render(); onChange(); } });
+  const presence = createPresence({
+    rpc,
+    onChange: () => { render(); onChange(); },
+    ...(SOCIAL_ENABLED && social ? {
+      syncFn: SOCIAL_SYNC, fallbackFn: SYNC, syncArgs: social.args, onData: social.onData, refreshMs: social.interval,
+    } : {}),
+  });
   const $ = (id) => doc.getElementById(id);
 
   async function watchAuth() {
@@ -154,5 +169,14 @@ export function createPresenceUI({
       return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
     },
     beforeSignOut: () => presence.beforeSignOut(),
+    // Social calls, members only, from this visible tab. Returns { data, error }.
+    async call(fn, args = {}) {
+      if (!SOCIAL_ENABLED || !SOCIAL_CALLS.includes(fn)) throw new Error('not a social call');
+      const s = presence.state();
+      const withSession = ['clubhouse_social_send'].includes(fn) ? { p_session: s.session, ...args } : args;
+      try { return await rpc(fn, withSession); } catch (e) { return { data: null, error: e }; }
+    },
+    syncNow: () => presence.syncNow(),
+    socialInstalled: () => presence.usingFn() === SOCIAL_SYNC,
   };
 }

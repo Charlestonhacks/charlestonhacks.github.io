@@ -399,13 +399,18 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     let t = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\b(the|a|an|some|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (t === 'g' || t === 'again') { if (!last) { out('Nothing to do again yet.'); return; } t = last; }
     last = t;
-    const took = exec(t, raw);
+    const took = exec(t, raw, String(input || '').trim().slice(0, 400));
     if (took !== false) { S.moves++; tick(); }
     save();
   }
 
-  function exec(t, orig) {
+  function exec(t, orig, src = orig) {
     let m;
+    // Real members (social-ui.js): SAY, WAVE (TO), MUTE/BLOCK/REPORT name. 'continue' lets the characters react too.
+    if (io.social) {
+      const r = io.social.command(t, src, { isCharacterHere: (w) => { const p = findChar(w); return !!(p && rOf(p) === S.room); } });
+      if (r === 'handled') return false;
+    }
     if (DIRS[t]) return go(DIRS[t]);
     if ((m = t.match(/^(go|walk|head|run) (to )?(.+)$/))) { if (DIRS[m[3]]) return go(DIRS[m[3]]); return travel(m[3]); }
     if (t === 'climb ladder' || t === 'climb up' || t === 'climb') return go('u');
@@ -864,6 +869,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
   Real:    EVENTS (lobby), NEEDS (workshop), BBS (lounge), ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
+           (signed-in members who chose to be visible, in the same room)
   Sandbox: GAMES at the cabinet · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
 Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);

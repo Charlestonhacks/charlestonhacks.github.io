@@ -75,6 +75,9 @@ export function createClient() {
       const P = F.presence;
       if (!P) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
       if (fn === 'clubhouse_presence_leave') return Promise.resolve({ data: null, error: null });
+      // Like production before the social migration: the function doesn't exist (the browser falls back).
+      if (fn.startsWith('clubhouse_social_') && !P.social) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
+      if (fn.startsWith('clubhouse_social_') && fn !== 'clubhouse_social_sync') return Promise.resolve(window.__socialCall ? window.__socialCall(fn, args) : { data: { ok: true }, error: null });
       if (P.down) return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       if (P.paused) return Promise.resolve({ data: { ok: false, visible: false, reason: 'paused' }, error: null });
       if (P.full) return Promise.resolve({ data: { ok: false, visible: false, reason: 'clubhouse_full' }, error: null });
@@ -82,7 +85,15 @@ export function createClient() {
       const counts = {};
       for (const [r, list] of Object.entries(P.rooms)) if (list.length) counts[r] = list.length;
       counts[room] = (counts[room] || 0) + 1;
-      return Promise.resolve({ data: { ok: true, visible: true, tag: (room + 'x'.repeat(32)).replace(/[^0-9a-f]/g, 'a').slice(0, 32), room, people: ['Ada Test', ...(P.rooms[room] || [])], counts }, error: null });
+      const data = { ok: true, visible: true, tag: (room + 'x'.repeat(32)).replace(/[^0-9a-f]/g, 'a').slice(0, 32), room, people: ['Ada Test', ...(P.rooms[room] || [])], counts };
+      if (fn === 'clubhouse_social_sync') {
+        // Fake social server: room messages after the cursor (tests add them to window.__talk.msgs).
+        const T = window.__talk = window.__talk || { msgs: [], next: 1, removed: [] };
+        const mine = T.msgs.filter((m) => m.room === room && m.id > (args.p_after || 0)).slice(0, 30);
+        data.social = { on: !P.socialOff, messages: P.socialOff ? [] : mine.map(({ room: _r, ...m }) => m), removed: T.removed,
+                        cursor: Math.max(args.p_after || 0, ...mine.map((m) => m.id)), active: T.msgs.some((m) => m.room === room && Date.now() - m.t < 60000) };
+      }
+      return Promise.resolve({ data, error: null });
     },
   };
 }
@@ -275,6 +286,10 @@ def main():
         check(page.locator('#presence').is_visible() and page.inner_text('#presenceBtn') == 'Appear to members here', 'member sees the opt-in, off by default')
         check(page.evaluate('window.__rpc') is None, 'nothing is sent before opting in')
         page.click('#presenceBtn'); page.wait_for_timeout(400)
+        tried = page.evaluate('window.__rpc')
+        check(len(tried) == 2 and tried[0]['fn'] == 'clubhouse_social_sync' and tried[1]['fn'] == 'clubhouse_presence_sync',
+              f'without the social migration, the browser falls back to the presence sync at once: {[c["fn"] for c in tried]}')
+        page.evaluate('window.__rpc = window.__rpc.filter(c => c.fn !== "clubhouse_social_sync")')
         calls = page.evaluate('window.__rpc')
         check(len(calls) == 1 and calls[0]['fn'] == 'clubhouse_presence_sync' and sorted(calls[0]['args']) == ['p_known', 'p_room', 'p_session'] and calls[0]['args']['p_room'] == 'porch',
               f'opting in sends one sync with no name or identity: {calls[:1]}')
@@ -363,7 +378,8 @@ def main():
         ctx, page, errors, _ = page_for(b, member)
         type_cmds(page, ['sam', '1 2'])
         page.click('#presenceBtn'); page.wait_for_timeout(400)
-        check(not page.locator('#presence').is_visible() and len(page.evaluate('window.__rpc')) == 1, 'without the database functions the control disappears after one try')
+        tried = [c['fn'] for c in page.evaluate('window.__rpc')]
+        check(not page.locator('#presence').is_visible() and tried == ['clubhouse_social_sync', 'clubhouse_presence_sync'], f'without the database functions the control disappears after one try of each: {tried}')
         type_cmds(page, ['who'])
         check("doesn't show who else is visiting" in out_text(page), 'and the game says so as before')
         check(not errors, f'no console errors without presence: {errors[:2]}')

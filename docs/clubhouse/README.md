@@ -39,6 +39,17 @@ When a signed-in member has chosen **Appear to members here**, other members the
 - **Cleared when you stop seeing them.** Hiding yourself (or being hidden after 5 minutes away), a refusal, signing out or switching accounts (in this tab or another) removes every line with a real member's name from the adventure window, with one short note. A connection outage does not clear them. WHO's names use the same plain-text lines.
 - Visibility stays opt-in and off by default, names stay room-scoped by the server, and the panel and map are unchanged.
 
+## Talking with real members (Phase 1, not yet live)
+
+Design, security review and moderation policy: [social-phase1.md](social-phase1.md). Server: innovation-engine `20261216_clubhouse_social.sql` (not applied).
+
+- **Commands:** `WAVE`, `WAVE TO name`, `SAY words` (or `"words`); `MUTE name` / `UNMUTE name` (this tab, this visit); `BLOCK name`, `BLOCKS`, `UNBLOCK name`; `REPORT name`. Each member's message also has a ⋯ menu with Wave back, Mute, Block and Report. When real members are present, **WAVE** and **SAY…** chips appear; SAY… opens the keyboard with `say ` ready.
+- **Who:** signed-in members who are visible (opted in), in the same room. The server enforces it on every call. Visitors and hidden members get an explanation; the characters still answer them as before.
+- **Look:** `Doug Hamilton● says, "…"` with a green rule; characters stay amber with ◇. Member text and names are plain text, never markup or links.
+- **Requests:** none extra at rest. The presence sync goes through `clubhouse_social_sync`, which returns presence plus the room's new messages, and falls back to the presence sync by itself if the server doesn't have it. While a conversation is going on (a message in the last 60 s, others present) the refresh runs every 3 s instead of 10 s.
+- **Kept:** nothing in saved adventures. Every member line, and the echo of your own social commands, is cleared on hide, sign-out and account switch.
+- **Switches:** `SOCIAL_ENABLED` in `clubhouse/presence-ui.js` (one line, one deploy) and the server switch (`ops/clubhouse_social_pause.sql`).
+
 ## What is real, fictional, and not here yet
 
 | | What | Source |
@@ -96,6 +107,8 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 - `node --test tests/clubhouse-progress.test.mjs`: save slots, guest claim on sign-in, account isolation, legacy recovery, revision checks, blocked storage, full restore and New game. Runs in Site PR checks.
 - `node --test tests/clubhouse-presence-story.test.mjs`: real members in LOOK, entering, arrivals, confirmed departures, no destinations, outages, room changes, cooldown, duplicate names, nothing saved, no polling of its own. Runs in Site PR checks.
 - `python3 tests/clubhouse_presence_adventure.py`: the same in Chromium against the fake presence server with real 10-second refreshes (about two minutes), desktop and iPhone-sized. Not run in CI.
+- `node --test tests/clubhouse-social.test.mjs`: social commands, cleaning, lines from the server, mutes, report lookup, refresh speed, refusals, the game hook and source guards. Runs in Site PR checks.
+- `python3 tests/clubhouse_social_preview.py`: SAY, WAVE, WAVE TO, the ⋯ menu, report and block with receipts, mute, unblock, plain-text rendering, 3 s refresh while talking, clearing on hide, visitors, server switch off and iPhone-sized layout, against a fake social server. Not run in CI.
 - `python3 tests/clubhouse_persistence.py`: real browser closure. Each step quits the whole Chromium process with a persistent on-disk profile and starts it again, desktop and iPhone-sized: guest progress (room, score, inventory, a treasure in the case, guestbook) survives; sign-in keeps it; sign-out hides it across a restart; a second account never sees it; New game asks first; two tabs stay consistent; blocked storage is explained. Not run in CI.
 
 Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live production reads. The sandbox used for development could not reach Supabase or the events worker.
