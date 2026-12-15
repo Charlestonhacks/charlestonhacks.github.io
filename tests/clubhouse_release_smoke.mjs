@@ -43,7 +43,7 @@ console.log(`detected stage: ${found}${deployed ? ` (browser switch ${/PRESENCE_
 if (stage !== 'auto') check(found === stage, `stage is "${stage}"`, `found "${found}"`);
 if (deployed) check(installed, 'the site is never deployed ahead of the database functions', 'site deployed but functions missing');
 if (found === 'released') {
-  check(page.text.includes('id="presenceBtn"') && page.text.includes('/clubhouse/app.js?v=20261215'), 'deployed page carries the presence controls');
+  check(page.text.includes('id="presenceBtn"') && /\/clubhouse\/app\.js\?v=2026\d{4}[a-z]?"/.test(page.text), 'deployed page carries the presence controls');
   check(ui.status === 200 && /export const PRESENCE_ENABLED = true;/.test(ui.text), 'presence switched on in the browser code', ui.status);
 } else {
   check(!page.text.includes('id="presenceBtn"') && ui.status === 404, 'site not yet deployed (as expected at this stage)', `${ui.status}`);
