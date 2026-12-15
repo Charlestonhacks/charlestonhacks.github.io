@@ -70,12 +70,13 @@ export function createGuestbook({
     form.addEventListener('submit', (e) => { e.preventDefault(); send(box.value); });
     box.addEventListener('input', counter);
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(box.value); } });
-    const bbs = el('a', { href: '/bbs.html', target: '_blank', rel: 'noopener noreferrer', className: 'door', textContent: 'Open the BBS page ↗' });
+    // Moderation stays on the BBS page (administrators remove entries there); members don't need it.
+    const bbs = el('a', { href: '/bbs.html', target: '_blank', rel: 'noopener noreferrer', className: 'gb-mod', textContent: 'Moderation (administrators) ↗' });
     bbs.append(el('span', { className: 'sr', textContent: ' (opens in a new tab)' }));
     const old = el('button', { type: 'button', className: 'link', textContent: 'The old pages (the characters\' doodles)' });
     old.addEventListener('click', () => { hide(); run('old pages'); });
-    const foot = el('footer', { className: 'gb-foot' }, bbs, old,
-      el('span', { className: 'dim', textContent: 'Something that shouldn\'t be here? Administrators remove entries on the BBS page, or email hello@charlestonhacks.com.' }));
+    const foot = el('footer', { className: 'gb-foot' }, old,
+      el('span', { className: 'dim', textContent: 'Something that shouldn\'t be here? Email hello@charlestonhacks.com.' }), bbs);
     root.append(head, pageEl, form, foot);
     doc.addEventListener('keydown', (e) => { if (root && !root.hidden && e.key === 'Escape') { e.preventDefault(); hide(); } });
     doc.body.append(root);
@@ -190,7 +191,7 @@ export function createGuestbook({
     if (at !== epoch) return;
     if (r.ok) {
       onEvent('guestbook_post');
-      box.value = ''; entries = merge(entries, [r.entry]); draw(); status(r.reconciled ? 'Signed. (The connection hiccuped, but it arrived once.)' : 'Signed. It\'s in the Guestbook and on the BBS.');
+      box.value = ''; entries = merge(entries, [r.entry]); draw(); status(r.reconciled ? 'Signed. (The connection hiccuped, but it arrived once.)' : 'Signed. It\'s in the Guestbook.');
     } else status(reason(r)); // the words stay in the box whenever it isn't certain they were posted
     counter();
   }
@@ -244,7 +245,7 @@ export function createGuestbook({
     if (!me) { line(['Your member profile couldn\'t be checked just now. Try again in a moment.']); return; }
     pending = Object.freeze({ text: ck.text, owner: Object.freeze({ userId: me.userId, name: me.name }), epoch });
     line(['✎ Sign the Guestbook as ', { strong: me.name }, ': “', ck.text, '”'], 'gb-preview');
-    line(['It will be kept, and every signed-in member can read it (here and on the BBS).', { cmd: 'post it', label: 'POST IT' }, { cmd: 'cancel', label: 'CANCEL' }], 'amb');
+    line(['It will be kept, and every signed-in member can read it.', { cmd: 'post it', label: 'POST IT' }, { cmd: 'cancel', label: 'CANCEL' }], 'amb');
   }
   async function confirm() {
     const p = pending; pending = null;
@@ -253,7 +254,7 @@ export function createGuestbook({
     try { r = await data.post(p.text, p.owner); } catch (e) { if (e instanceof Stale) return; r = { ok: false, why: 'unknown' }; }
     if (p.epoch !== epoch) return;
     if (r.ok) onEvent('guestbook_post');
-    if (r.ok) line(['✎ Signed. It\'s in the Guestbook (and on the BBS).', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }], 'gb-done');
+    if (r.ok) line(['✎ Signed. It\'s in the Guestbook.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }], 'gb-done');
     else if (r.why === 'unknown') line(['The connection dropped before the Guestbook answered, so it may or may not have been posted. Open the Guestbook to check before signing again.', { cmd: 'guestbook', label: 'OPEN THE GUESTBOOK' }]);
     else line([reason(r)]);
   }
