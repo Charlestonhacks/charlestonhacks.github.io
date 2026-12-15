@@ -16,6 +16,7 @@
  */
 
 import { lookLines, others, nameList } from './presence-story.js';
+import { createSolo } from './lantern.js';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -137,7 +138,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     const base = freshState(now());
     const st = Object.assign(base, saved && typeof saved === 'object' && saved.v === 1 ? saved : {});
     for (const k of ['pts', 'yarn', 'flags', 'loc', 'npc']) if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = {};
-    for (const k of ['tags', 'guest', 'answers', 'ideas', 'returned']) if (!Array.isArray(st[k])) st[k] = [];
+    for (const k of ['tags', 'guest', 'answers', 'ideas', 'returned', 'postcards']) if (!Array.isArray(st[k])) st[k] = [];
+    if (!st.backroom || typeof st.backroom !== 'object' || st.backroom.v !== 1 || !Array.isArray(st.backroom.seats)) st.backroom = null;
+    st.postcards = st.postcards.filter((c) => c && typeof c.room === 'string' && typeof c.month === 'string' && Array.isArray(c.with)).slice(-12);
     if (!ROOMS[st.room]) st.room = 'porch';
     if (!Number.isFinite(st.moves)) st.moves = 0;
     if (typeof st.name !== 'string' || !st.name) st.name = null;
@@ -183,7 +186,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
       d: () => 'A checkerboard-tiled lobby with a long red runner. At the desk sits {HOST}, a beige CRT with a pixel face. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
-      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'}${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
+      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}.${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
@@ -219,6 +222,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open('object'); return 'You step up to the corkboard.'; } return yarnText(); } },
     card: { n: ['question card', 'card', 'question', 'table'], at: 'lounge', fixed: 1, x: () => cardText() },
     terminal: { n: ['terminal', 'bbs', 'green terminal'], at: 'lounge', fixed: 1, x: () => { bbsDoor(); return null; } },
+    bookshelf: { n: ['bookshelf', 'shelf of books', 'books', 'draft'], at: 'lounge', fixed: 1, x: () => { lanternInvite(); return null; } },
     benches: { n: ['workbench', 'workbenches', 'bench', 'benches'], at: 'workshop', fixed: 1, x: () => benchText() },
     printer: { n: ['3d printer', 'printer'], at: 'workshop', fixed: 1, x: () => { const p = printPct(); return p < 1 ? `Printing a tiny Ravenel Bridge, one layer at a time. ${Math.round(p * 100)}% done. Soothing to [[WAIT|wait]] and watch.` : (where('bridge') === 'printer' ? 'Finished. A tiny Ravenel Bridge sits on the bed, still warm.' : 'The bed is empty. The next job is queued.'); } },
     bridge: { n: ['tiny bridge', 'bridge', 'ravenel bridge'], at: 'printer', treasure: 1, x: 'A palm-sized Ravenel Bridge in pale grey plastic, every cable printed.' },
@@ -413,6 +417,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       }
     }
     if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
+    if (mode === 'lantern') { lanternInput(raw); save(); return; }
     if (mode !== 'normal') { modeInput(raw); save(); return; }
     let t = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\b(the|a|an|some|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (t === 'g' || t === 'again') { if (!last) { out('Nothing to do again yet.'); return; } t = last; }
@@ -451,6 +456,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
     if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
+    if (/^(lantern hour|the lantern hour|lantern|lanterns|light lantern|light a lantern|back room|the back room|enter back room|open back room|go behind bookshelf)$/.test(t)) return startLantern(false);
+    if (t === 'lantern hour new' || t === 'new evening' || t === 'a new evening') return startLantern(true);
+    if (['postcards', 'my postcards', 'read postcards'].includes(t)) return postcards();
     if (['games', 'play', 'cabinet', 'use cabinet', 'play cabinet', 'play games', 'arcade'].includes(t)) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } cabinetMenu(); return false; }
     if ((m = t.match(/^play (rainbow row|rainbow|tide lock|tides|tide)$/))) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } return startCabinet(/tide/.test(m[1]) ? 'tides' : 'rainbow'); }
     if (['engine', 'innovation engine', 'use tube', 'projects', 'opportunities'].includes(t)) { engineDoor(); return false; }
@@ -890,6 +898,44 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (game.gates.every(Boolean)) { out(`The marsh fills with a contented gurgle. Solved in ${game.moves} pulls. Type QUIT to return to the cabinet.`, 'big'); award('tides'); }
   }
 
+  /* ---- the Lantern Hour: a small, voluntary cooperative experience (lantern.js). Solo here, with
+     characters holding the other lanterns. No score, no timer, and the rest of the Clubhouse stays lit. */
+  let lantern = null;
+  function lanternInvite() {
+    if (S.backroom && S.backroom.done) out(`Behind the bookshelf, the Back Room is open now: ${S.backroom.result.name}. [[GO IN|lantern hour]] · [[A NEW EVENING|lantern hour new]] (start the room over, with different company) · or carry on.`);
+    else out(`The bookshelf swings on a hinge. Behind it: a door, a draft, and a row of unlit lanterns. A note on the door says THE LANTERN HOUR: BRING COMPANY. It's a small cooperative puzzle about deciding together what a forgotten room should become. Entirely optional, no score. [[LIGHT A LANTERN|lantern hour]] · or carry on${S.backroom ? ' (your lanterns are still inside, where you left them)' : ''}.`);
+  }
+  function startLantern(fresh) {
+    if (S.backroom && S.backroom.done && !fresh) { out(`The Back Room is ${S.backroom.result.name}. ${S.backroom.result.line}`); out('[[A NEW EVENING|lantern hour new]] starts the room over, or carry on.', 'amb'); return false; }
+    const pool = CHARACTERS.slice(); const comp = [];
+    while (comp.length < 2 && pool.length) comp.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+    const resume = !fresh && S.backroom && !S.backroom.done;
+    lantern = createSolo({ player: S.name || 'You', companions: comp.map((p) => ({ id: p.id, name: p.name + CHARACTER_MARK })), random, saved: resume ? S.backroom : null });
+    mode = 'lantern';
+    for (const l of resume ? lantern.resume() : lantern.start()) out(l.text, l.cls);
+    S.backroom = lantern.state;
+    if (!resume) io.activity && io.activity('lantern_hour_solo', 'start');
+    return false;
+  }
+  function lanternInput(v) {
+    if (!lantern) { mode = 'normal'; return; }
+    const wasDone = lantern.state.done;
+    const r = lantern.input(v);
+    for (const l of r.lines) out(l.text, l.cls);
+    S.backroom = lantern.state;
+    if (!wasDone && lantern.state.done) io.activity && io.activity('lantern_hour_solo', 'finish');
+    if (r.end === 'postcard') {
+      S.postcards = (S.postcards || []).concat([{ room: lantern.state.result.name, month: new Date(now()).toISOString().slice(0, 7), with: lantern.state.seats.filter((p) => !p.human).map((p) => p.name) }]).slice(-12);
+      out(`You keep a postcard: "${lantern.state.result.name}", with ${lantern.state.seats.filter((p) => !p.human).map((p) => p.name).join(' and ')}. It's saved in this browser only. POSTCARDS shows them.`, 'amb');
+    }
+    if (r.end === 'left') { lantern = null; mode = 'normal'; exits(); }
+  }
+  function postcards() {
+    const list = Array.isArray(S.postcards) ? S.postcards : [];
+    out(list.length ? 'Postcards (kept in this browser only):\n' + list.map((c) => `  ${c.month}: ${c.room}, with ${c.with.join(' and ')}`).join('\n') : 'No postcards yet. The Lantern Hour leaves one if you like: behind the lounge {bookshelf}.');
+    return false;
+  }
+
   /* ---- meta */
   function help() {
     out(`Type plain English or tap the underlined words. Names ending in ${CHARACTER_MARK} are fictional characters.
@@ -902,7 +948,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
            (signed-in members who chose to be visible, in the same room) · TALK RULES
-  Sandbox: GAMES at the cabinet · Early access: FEEDBACK
+  Sandbox: GAMES at the cabinet · Together: LANTERN HOUR (cooperative, no score; behind the lounge bookshelf) · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
 Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);
     return false;
@@ -1054,7 +1100,7 @@ Not here yet:
     const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); } };
     if (mode === 'normal') { run(c); return; }
     if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
-    out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
+    out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'lantern' ? 'You\'re in the Back Room. Type QUIT to step out (it waits for you).' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
   }
 
   return {
