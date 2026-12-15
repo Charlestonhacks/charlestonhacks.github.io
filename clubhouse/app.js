@@ -69,7 +69,7 @@ function realNode(name) {
 function print(item) {
   if (item.kind === 'text') { const p = para(item.cls); p.innerHTML = markup(item.text); append(p); return; }
   if (item.kind === 'rich') {
-    const p = para('rich ' + (item.cls || ''));
+    const p = para('rich ' + (item.cls || '') + (item.parts.some((x) => x && x.real) ? ' has-real' : ''));
     item.parts.forEach((part) => p.appendChild(typeof part === 'string' ? document.createTextNode(part) : part.real ? realNode(part.text) : linkNode(part)));
     append(p); return;
   }
@@ -227,6 +227,7 @@ function followAccount() {
 }
 function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
+  clearRealLog(); // another person's view of who was here doesn't carry over
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -251,7 +252,18 @@ const real = createReal({ onChange: (what) => {
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
 const story = createPresenceStory();
 function narrate() {
-  story.observe(presenceUI.snapshot(), game.state.room).forEach((parts) => print({ kind: 'rich', parts, cls: 'amb real-line' }));
+  const snap = presenceUI.snapshot();
+  // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:
+  // take other members' names out of this window too. A connection outage is not one of these.
+  if (!snap.available || ['off', 'idle', 'refused', 'unavailable'].includes(snap.status)) clearRealLog();
+  story.observe(snap, game.state.room).forEach((parts) => print({ kind: 'rich', parts, cls: 'amb real-line' }));
+}
+function clearRealLog() {
+  const shown = out.querySelectorAll('.has-real');
+  if (!shown.length) return;
+  shown.forEach((p) => p.remove());
+  story.reset();
+  note('(Real members\' names were cleared from this window.)');
 }
 const presenceUI = createPresenceUI({
   getRoom: () => game.state.room,

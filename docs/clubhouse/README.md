@@ -36,6 +36,7 @@ When a signed-in member has chosen **Appear to members here**, other members the
 - **Connection trouble** (failed, paused or offline checks) is never a departure. LOOK says it is reconnecting rather than showing stale names. On reconnecting, nothing is said if the room is unchanged, otherwise one neutral `Reconnected. Real members here now: …`.
 - **Nothing extra is fetched.** It reads the snapshots the existing presence controller already produces (the 10-second refresh and the sync sent when you change rooms). No new requests, timers or database changes.
 - **Never saved.** This lives in memory only; saved adventures contain no other members.
+- **Cleared when you stop seeing them.** Hiding yourself (or being hidden after 5 minutes away), a refusal, signing out or switching accounts (in this tab or another) removes every line with a real member's name from the adventure window, with one short note. A connection outage does not clear them. WHO's names use the same plain-text lines.
 - Visibility stays opt-in and off by default, names stay room-scoped by the server, and the panel and map are unchanged.
 
 ## What is real, fictional, and not here yet

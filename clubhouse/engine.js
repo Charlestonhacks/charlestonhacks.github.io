@@ -15,7 +15,7 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, REAL_MARK } from './presence-story.js';
+import { lookLines, others, nameList } from './presence-story.js';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -885,17 +885,19 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     return false;
   }
   function who() {
-    out(`Characters around the building (all fictional):\n${CHARACTERS.map((p) => `  ${N(p).padEnd(7)} ${rOf(p) === 'away' ? 'out' : ROOMS[rOf(p)].name}`).join('\n')}\n  Pixel◇  ${ROOMS[S.cat].name}\n${whoReal()}`);
-    return false;
-  }
-  function whoReal() {
     const pr = presence();
-    if (!pr.available) return `Real people: the Clubhouse doesn't show who else is visiting yet. Real conversation happens on the ${door('bbs', 'BBS')}.`;
-    if (pr.status !== 'visible') return `Real members: only those who chose to be visible appear, and only to each other. Press Appear to members here in the panel to join them. Real conversation happens on the ${door('bbs', 'BBS')}.`;
-    const here = pr.people.filter((x) => !x.you).map((x) => String(x.name).replace(/[[\]{}()<>\u25c7\u25cf]/g, '')).filter(Boolean).map((n) => n + REAL_MARK);
-    const away = othersElsewhere(pr).map(([r, n]) => `${ROOMS[r].name}: ${n}`);
+    const chars = `Characters around the building (all fictional):\n${CHARACTERS.map((p) => `  ${N(p).padEnd(7)} ${rOf(p) === 'away' ? 'out' : ROOMS[rOf(p)].name}`).join('\n')}\n  Pixel◇  ${ROOMS[S.cat].name}`;
+    const bbs = `Real conversation happens on the ${door('bbs', 'BBS')}.`;
+    if (!pr.available) { out(`${chars}\nReal people: the Clubhouse doesn't show who else is visiting yet. ${bbs}`); return false; }
+    if (pr.status !== 'visible') { out(`${chars}\nReal members: only those who chose to be visible appear, and only to each other. Press Appear to members here in the panel to join them. ${bbs}`); return false; }
+    out(chars);
+    // Names in their own plain-text line (never markup), so they can also be cleared from the window later.
+    const names = others(pr);
     const nm = ROOMS[pr.shown] ? ROOMS[pr.shown].name : 'Clubhouse';
-    return `Real members in ${/^The /.test(nm) ? nm : 'the ' + nm} (visible by choice): ${here.length ? here.join(', ') : 'nobody else yet'}.${away.length ? `\nOther rooms (head counts only): ${away.join(', ')}.` : ''}\nReal conversation happens on the ${door('bbs', 'BBS')}.`;
+    rich([`Real members in ${/^The /.test(nm) ? nm : 'the ' + nm} (visible by choice): `, ...(names.length ? nameList(names) : ['nobody else yet']), '.']);
+    const away = othersElsewhere(pr).map(([r, n]) => `${ROOMS[r].name}: ${n}`);
+    out(`${away.length ? `Other rooms (head counts only): ${away.join(', ')}.\n` : ''}${bbs}`);
+    return false;
   }
   function realStatus() {
     const id = real.identity(); const ev = real.events(); const nd = real.needs();

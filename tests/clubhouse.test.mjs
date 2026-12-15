@@ -302,7 +302,8 @@ test('WHO names real members only from the presence snapshot, and only for your 
   h.run('who');
   const s = h.take();
   assert.match(s, /Characters around the building \(all fictional\)/);
-  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben b●\./);
+  assert.match(s, /Real members in The Lounge \(visible by choice\): Ben b\./);
+  assert.ok(h.printed.length === 0);
   assert.match(s, /Other rooms \(head counts only\): The Roof: 3\./);
   h.run('real');
   assert.match(h.take(), /Presence: you're visible\. Opt-in for members: names only to members in the same room/);
@@ -320,8 +321,10 @@ test('a real member name can never become game markup or look fictional', () => 
   const h = harness({ identity: { state: 'member', name: 'Ada' }, presence });
   begin(h);
   h.run('who');
-  const line = h.printed.map((i) => i.text || '').find((t) => t.includes('Real members in'));
-  assert.ok(line && !/\[\[|\{|\(\(|◇/.test(line.split('Real members in')[1].split('\n')[0]), line);
+  const item = h.printed.find((i) => i.kind === 'rich' && i.parts.some((p) => typeof p === 'string' && p.includes('Real members in')));
+  const name = item && item.parts.find((p) => p && p.real);
+  assert.ok(name && !/\[\[|\{|\(\(|◇|●/.test(name.text), JSON.stringify(item));
+  assert.ok(!h.printed.some((i) => i.kind === 'text' && /Bob/.test(i.text)), 'real names never go through the markup renderer');
 });
 
 test('presence has a one-line browser switch that leaves gameplay alone', () => {

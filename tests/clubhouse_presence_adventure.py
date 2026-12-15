@@ -95,12 +95,47 @@ def main():
         saved = page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('ch:clubhouse')).map(k => localStorage.getItem(k)).join('|')")
         check(saved and 'Descartes' not in saved and 'Doug' not in saved, 'other members are never saved with the adventure')
 
+        cp.type_cmds(page, ['who'])
+        check(page.locator('#out .has-real').count() >= 2, 'names on screen before hiding (LOOK and WHO)')
+        calls = [c for c in page.evaluate('window.__rpc') if c['fn'] == 'clubhouse_presence_sync']
+        gaps = [b['at'] - a['at'] for a, b in zip(calls, calls[1:])]
+        # Existing controller only: the 10 s refresh (longer while backing off), plus the immediate syncs it already
+        # sends for opting in, the two room changes (N, W) and coming back online. Nothing triggered by the story.
+        quick = [g for g in gaps if g < 9500]
+        check(len(quick) <= 3, f'no extra polling: gaps between syncs {gaps}')
         page.click('#presenceBtn'); page.wait_for_timeout(400)
-        page.evaluate("document.querySelector('#out').replaceChildren()")
+        t = text(page)
+        check(page.locator('#out .has-real').count() == 0 and 'Descartes' not in t and 'Doug' not in t, 'hiding yourself clears real names already in the window')
+        check("Real members' names were cleared from this window." in t, 'and says so once')
+        check(page.eval_on_selector_all('#presenceHere li', 'ls => ls.length') == 0, 'the panel list is empty too')
         cp.type_cmds(page, ['look'])
         check('Descartes' not in text(page), 'after hiding yourself, LOOK shows no real members')
         check(page.locator('#map').is_visible() and page.locator('#presence').is_visible(), 'the panel and building map are still there')
         check(not errors and not outside, f'no page errors or outside requests: {errors[:2]} {outside[:2]}')
+        ctx.close()
+
+        # Signing out clears them.
+        ctx, page, errors, outside = cp.page_for(b, member)
+        cp.type_cmds(page, ['sam', 'skip'])
+        page.click('#presenceBtn'); page.wait_for_timeout(700); cp.type_cmds(page, ['look', 'who'])
+        check(page.locator('#out .has-real').count() >= 3, 'signed in and visible: names shown')
+        page.click('#signoutBtn'); page.wait_for_timeout(900)
+        check(page.locator('#out .has-real').count() == 0 and 'Doug' not in cp.out_text(page), 'signing out clears real names from the window')
+        cp.type_cmds(page, ['look'])
+        check('Doug' not in cp.out_text(page), 'and LOOK shows none afterwards')
+        ctx.close()
+
+        # Switching accounts clears them.
+        other = dict(member, profiles={'00000000-0000-4000-8000-000000000001': {'name': 'Ada Test', 'is_disabled': False},
+                                       '00000000-0000-4000-8000-000000000009': {'name': 'Ben Test', 'is_disabled': False}})
+        ctx, page, errors, outside = cp.page_for(b, other)
+        cp.type_cmds(page, ['sam', 'skip'])
+        page.click('#presenceBtn'); page.wait_for_timeout(700); cp.type_cmds(page, ['look'])
+        check(page.locator('#out .has-real').count() >= 2, 'Ada sees Doug')
+        page.evaluate("window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })"); page.wait_for_timeout(900)
+        check(page.locator('#out .has-real').count() == 0 and 'Doug' not in cp.out_text(page), 'switching accounts clears what the previous member was shown')
+        check(page.get_attribute('#presenceBtn', 'aria-pressed') != 'true', 'and the new account starts hidden')
+        check(not errors, f'no page errors {errors[:2]}')
         ctx.close()
 
         # iPhone-sized: the same lines render.
