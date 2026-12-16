@@ -1,4 +1,4 @@
-"""Offline rehearsal only. No model invocation, remote writes or GitHub credentials."""
+"""Trusted-host rehearsal only. No OS sandbox. No model invocation, remote writes or GitHub credentials."""
 import json
 import os
 from pathlib import Path
@@ -88,7 +88,7 @@ def rehearse(base, proposal):
     require(git('hash-object', str(TARGET)) == digest)
     git('add', '--', str(TARGET))
     git('-c', 'user.name=Local rehearsal', '-c', 'user.email=lab@example.invalid',
-        'commit', '-qm', 'Give the sound toggle a stable accessible name')
+        'commit', '-qm', 'Experimental sound naming fixture (hold)')
     require(git('diff', '--name-only', base, 'HEAD') == str(TARGET))
     require(git('rev-parse', 'HEAD:'+str(TARGET)) == digest)
     patch = git('diff', '--binary', base, 'HEAD')+'\n'
@@ -117,7 +117,7 @@ def main():
         if result:
             patch, digest = result
             packet = {'draft': True, 'base': 'main', 'head': BRANCH,
-                      'title': 'Give the sound toggle a stable accessible name',
+                      'title': 'Experimental sound naming fixture (hold)',
                       'body': (HERE / 'sound.md').read_text()+f'\nTested base {base}, HTML blob {digest}.\n'}
             destination.mkdir(mode=0o700)
             (destination/'candidate.patch').write_text(patch)

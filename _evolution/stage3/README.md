@@ -1,6 +1,6 @@
 # Stage 3 · Offline draft preparation
 
-**Disposition: hold the candidate.** This work depends on [#606](https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/606).
+**Experimental fixture only. Do not publish the candidate.** This work depends on [#606](https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/606).
 Apply its [review record](../REVIEW.md) and [criteria](../README.md#evaluating-an-improvement).
 No trigger, provider call, GitHub writer, approval or deployment is installed here.
 
@@ -40,6 +40,26 @@ would reject this configuration. This proposal changes none of them.
   evidence and an enforceable limit before activation. If unavailable,
   stay offline. A timeout alone is no spending cap.
 
+## Execution boundary
+
+Run this lab only with a trusted baseline, reviewer, toolchain and tests.
+It accepts data for one exact edit. Never use it to run arbitrary generated
+code. A temporary Git repository separates files from the working tree.
+An environment allowlist, timeouts and browser routing reduce exposure.
+They do not prevent a child process from using the host account's file
+access, network or process privileges. The lab provides no OS sandbox.
+
+Before executing arbitrary AI-generated code unattended, require an
+independently reviewed, disposable OS boundary such as a fresh VM per
+run. Use an unprivileged account, read-only inputs and bounded scratch
+space. Deny network access by default, including metadata endpoints.
+Exclude host mounts, agent sockets, secrets and write tokens. Enforce
+CPU, memory, process, storage and time limits outside the guest. Verify
+those denials and teardown with negative tests before activation.
+Treat exported patches and logs as untrusted data. Keep authoritative
+review and any future GitHub writer outside the guest. None of these
+future controls is installed by this PR.
+
 ## Reproduce from a trusted checkout
 
 Use the [existing gate dependencies](../README.md#reproduce-and-cost),
@@ -54,7 +74,7 @@ preflight also needs GitHub CLI read access. Run from the repository root.
 
 Run the commands individually. Preflight always exits nonzero in this
 revision. Exit 2 means hold. API errors, timeouts and incomplete results
-also block handoff. The last command is an isolated experiment that
+also block handoff. The last command is a local rehearsal that
 cannot publish even with a clean snapshot. Use a **new** output directory.
 The sample is bound to the main SHA below. If main advances, discard it
 and reassess the barrier. Never just replace its SHA to get a pass.
@@ -77,6 +97,31 @@ is a patch and a draft PR JSON preview. Neither is submitted. Treat both
 as evidence only. The working directory is discarded. Use a trusted
 toolchain and trusted main. Process timeouts and environment cleanup
 do not provide OS isolation for arbitrary code.
+
+## Naming review · keep the experiment on hold
+
+The probe checks name stability and pressed state. It can pass while
+the visible button label is missing from the accessible name. A person
+saying “click off” may therefore be unable to target the control.
+See [WCAG 2.5.3 Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html).
+
+In standalone Chromium fixtures at 360 and 1280 pixels, both states
+produced the following results. Each pair shows visible text / computed name.
+
+| Design | Off | On |
+| --- | --- | --- |
+| Original | off / off | on / on |
+| Experimental override | off / Sound | on / Sound |
+| Proposed visible label | Sound / Sound | Sound / Sound |
+
+Prefer a button visibly labeled **Sound** whose text supplies its name.
+Keep aria-pressed for the toggle state and show on/off separately beside
+it. This preserves a stable spoken target and a visible state cue.
+The concept requires changing how the application renders the button.
+It remains outside the authorized edit. No speech recognition or screen
+reader was tested. Reassess the settled interface with actual voice
+commands, keyboard activation and screen reader state announcements
+before deciding whether to pursue a separately approved change.
 
 ## Observed results
 
