@@ -255,7 +255,7 @@ export function createPresenceUI({
     snapshot() {
       const s = presence.state();
       if (!PRESENCE_ENABLED || identity().state !== 'member' || s.status === 'unavailable') return { available: false };
-      return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
+      return { available: true, status: s.status, reason: s.reason, away: s.away, shown: s.shown, people: s.people, counts: s.counts };
     },
     /** True while this member explores privately (chosen now, or remembered in this browser). */
     isPrivate() { return privateNow || remembered() === 'private'; },
