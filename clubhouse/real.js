@@ -58,6 +58,9 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       status: feed.status,
       featured: featured ? boardEvent(featured, t) : null,
       others: others.slice(0, 6).map((e) => boardEvent(e, t)),
+      // Every upcoming and ongoing event, in date order (the Member Desk lists them all, with a source filter,
+      // as the former card portal did). The bulletin board keeps its short list above.
+      all: (featured ? [featured, ...others] : others).slice().sort((a, b) => a.startMs - b.startMs).slice(0, 60).map((e) => boardEvent(e, t)),
     };
     onChange('events');
   }

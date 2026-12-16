@@ -15,7 +15,7 @@ import { createGuestbook } from './guestbook-view.js?v=20261220d';
 import { createAnalytics } from './analytics.js?v=20261220d';
 import { createAccount, PROVIDERS } from './account.js?v=20261220d';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220d';
-import { createDeskUI } from './desk-ui.js?v=20261220d';
+import { desk } from './desk-boot.js?v=20261220d';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -294,14 +294,6 @@ const real = createReal({ onChange: (what) => {
 } });
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
 // the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk (the /hub.html entrance).
-const desk = createDeskUI({
-  identity: () => real.identity(),
-  events: () => real.events(),
-  canWalk: () => game.mode === 'normal',
-  run: (c) => { run(c); },
-  onSignOut: () => signOut(),
-});
-$('#deskBtn').addEventListener('click', () => desk.open());
 $('#deskOpenPanel').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); desk.open(); });
 
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
@@ -421,7 +413,16 @@ const game = createGame({
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
-});// First visit or returning: whether this browser already had an adventure when the page opened.
+});
+// The desk itself started first (desk-boot.js), so it works even if the adventure doesn't; this connects it.
+desk.connect({
+  identity: () => real.identity(),
+  events: () => real.events(),
+  canWalk: () => game.mode === 'normal',
+  run: (c) => { run(c); },
+  onSignOut: () => signOut(),
+});
+// First visit or returning: whether this browser already had an adventure when the page opened.
 returningVisit = !!game.state.name;
 
 
@@ -490,7 +491,6 @@ $('#panelBtn').addEventListener('click', () => togglePanel());
 setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 30000);
 game.boot();
 renderSide();
-desk.openFromAddress();
 (async () => {
   // Finish a sign-in that returned here, then start the live parts.
   const result = await account.completeFromUrl();

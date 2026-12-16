@@ -19,7 +19,8 @@ from clubhouse_preview import BASE, EVENTS, FAKE_SUPABASE, NEED, check, FAILS, t
 VISITOR = {'session': None, 'tables': {'published_community_needs': [NEED]}}
 MEMBER = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000001', 'email': 'synthetic@example.test'}, 'access_token': 'fake-a', 'refresh_token': 'fake-r'},
           'tables': {'community': {'name': 'Ada Test', 'is_disabled': False}, 'published_community_needs': [NEED]}}
-SERVICES = ['events', 'innovation', 'sandbox', 'ie-hackathon', 'hacker-theater', 'chat', 'discord', 'nearify', 'news', 'swag', 'game', 'newsletter', 'donations']
+SERVICES = ['events', 'chat', 'discord', 'nearify', 'innovation', 'sandbox', 'news', 'swag', 'game', 'newsletter', 'donations', 'ie-hackathon', 'hacker-theater']
+PROMOTED = 11  # the last two are under the collapsed "From past events"
 
 
 def context(browser, fake, mobile=None, storage=None):
@@ -91,7 +92,24 @@ def main():
         type_cmds(page, ['Sam', 'skip'])
         page.click('#deskBtn')
         page.wait_for_timeout(150)
-        check(page.locator('#desk .desk-place:visible').count() == len(SERVICES), '"find it" buttons once playing')
+        check(page.locator('#desk .desk-place:visible').count() == PROMOTED, '"find it" buttons once playing (past events stay collapsed)')
+        check(not page.locator('#desk li[data-service="ie-hackathon"]').is_visible(), 'Hackathon and Hacker Theater are not promoted: collapsed under past events')
+        # Source filter, as on the card portal.
+        page.click('#desk [data-source-filter="community"]')
+        page.wait_for_timeout(100)
+        ev = page.inner_text('#deskEvents')
+        check('Show & Tell' in ev and 'Community Coffee' not in ev and page.get_attribute('#desk [data-source-filter="community"]', 'aria-pressed') == 'false', 'the source filter hides community events')
+        page.click('#desk [data-source-filter="community"]')
+        page.wait_for_timeout(100)
+        check('Community Coffee' in page.inner_text('#deskEvents'), 'and brings them back')
+        # The Guestbook is the primary discussion place, opened in place.
+        page.click('#desk li[data-service="chat"] .desk-primary')
+        page.wait_for_timeout(300)
+        check(not page.evaluate('document.getElementById("desk").open') and page.locator('.gb').count() >= 1 and page.locator('.gb').first.is_visible(), 'Community discussion opens the Guestbook here, not another page')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(150)
+        page.click('#deskBtn')
+        page.wait_for_timeout(150)
         page.click('#desk li[data-service="innovation"] .desk-place')
         page.wait_for_timeout(250)
         t = page.inner_text('#out')
@@ -166,6 +184,28 @@ def main():
             page.wait_for_timeout(150)
             check(not page.evaluate('document.getElementById("desk").open'), f'{width}px: Close closes the desk')
             check(not [e for e in errors if 'ERR_' not in e], f'{width}px: no page errors: ' + '; '.join(errors[:3]))
+            ctx.close()
+
+        # 4b. The adventure fails to start: the desk still opens, from the button and from /hub.html, with its links.
+        for broken in ('syntax', 'missing'):
+            ctx, page, errors, outside = context(b, VISITOR)
+            def bad(r, broken=broken):
+                if '/clubhouse/engine.js' in r.request.url:
+                    return r.fulfill(status=404, body='') if broken == 'missing' else r.fulfill(status=200, content_type='application/javascript', body='export const x = ;')
+                return r.fallback()
+            page.route('**/clubhouse/engine.js*', bad)
+            page.goto(BASE + '/hub.html')
+            page.wait_for_url('**/clubhouse/')
+            page.wait_for_timeout(1200)
+            check(page.evaluate('document.getElementById("desk").open'), f'adventure broken ({broken}): /hub.html still opens the desk')
+            check(page.locator('#deskNote').is_visible() and 'couldn\'t start' in page.inner_text('#deskNote'), f'adventure broken ({broken}): the desk says so plainly')
+            check(page.locator('#desk a[href="/clubhouse/innovation-engine.html"]').is_visible() and page.locator('#desk a[href="/news.html?returnTo=clubhouse"]').is_visible(), f'adventure broken ({broken}): its links still work')
+            page.keyboard.press('Escape'); page.wait_for_timeout(100)
+            page.click('#deskBtn'); page.wait_for_timeout(150)
+            check(page.evaluate('document.getElementById("desk").open'), f'adventure broken ({broken}): the Desk button still opens it')
+            page.click('#desk li[data-service="chat"] .desk-primary')
+            page.wait_for_url('**/bbs.html')
+            check(page.url.endswith('/bbs.html'), f'adventure broken ({broken}): Community discussion falls back to the BBS board')
             ctx.close()
 
         # 5. Pages opened from the portal link home to the Clubhouse.

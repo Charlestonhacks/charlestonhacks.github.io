@@ -295,3 +295,13 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 .auth-row[hidden] { display: none; }
 @media (max-width: 520px) { .ws-bar h1 { display: none; } }
 #deskTitle:focus { outline: none; }
+.desk-primary { background: #7dff8a1a; color: var(--real); border: 1px solid #7dff8a88; border-radius: 6px; min-height: 40px; padding: 0 12px; font-size: 19px; }
+.desk-primary:hover { background: #7dff8a33; }
+.desk a.desk-legacy { font-size: 18px; color: var(--dim); }
+.desk-note { border: 1px solid var(--hi); border-radius: 8px; padding: 6px 10px; color: var(--hi); }
+.desk-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.desk-filters[hidden] { display: none; }
+.desk-filter { background: #2a1a0c; color: var(--hi); border: 1px solid var(--line); border-radius: 999px; min-height: 36px; padding: 0 12px; font-size: 18px; }
+.desk-filter[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.desk-past > summary { cursor: pointer; min-height: 36px; list-style: revert; }
+.desk-past > summary h3 { display: inline; }

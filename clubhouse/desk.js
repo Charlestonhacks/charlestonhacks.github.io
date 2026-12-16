@@ -18,8 +18,8 @@ export const SERVICE_DOORS = {
   posters: { href: '/Poster.html?returnTo=clubhouse', label: 'Event poster archive', sameTab: true },
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'All events on Meetup' },
   lab: { href: '/experimental.html?returnTo=clubhouse', label: 'Sandbox experiments', sameTab: true },
-  hackathon: { href: 'https://hackathon-chs-git-main-maxs-projects-ff8c32db.vercel.app/', label: 'IE Hackathon' },
-  theater: { href: '/hackertheater/', label: 'Hacker Theater', sameTab: true },
+  hackathon: { href: 'https://hackathon-chs-git-main-maxs-projects-ff8c32db.vercel.app/', label: 'Hackathon Innovation Engine' },
+  theater: { href: '/hackertheater/', label: 'Hacker Theater control room', sameTab: true },
   news: { href: '/news.html?returnTo=clubhouse', label: 'News', sameTab: true },
   swag: { href: '/swag.html?returnTo=clubhouse', label: 'Swag Vote', sameTab: true },
   avatarGame: { href: '/cardmatchgame.html?returnTo=clubhouse', label: 'Avatar Matching Game', sameTab: true },
@@ -39,11 +39,15 @@ export const SERVICES = [
   { id: 'events', group: 'happening', name: 'Events & posters', door: 'posters', blurb: 'Upcoming community events on this desk, the dated poster archive, and every event on Meetup.', place: { room: 'lobby', thing: 'bulletin board' } },
   { id: 'innovation', group: 'build', name: 'Innovation Engine', door: 'ieWorkspace', blurb: 'Projects, connections and collaboration, signed in with your member account.', place: { room: 'workshop', thing: 'pneumatic tube' } },
   { id: 'sandbox', group: 'build', name: 'Sandbox experiments', door: 'lab', blurb: 'Experimental projects and prototypes.', place: { room: 'sandbox', thing: 'lab shelf' } },
-  { id: 'ie-hackathon', group: 'build', name: 'IE Hackathon', door: 'hackathon', blurb: 'The Innovation Engine hackathon project.', place: { room: 'workshop', thing: 'hackathon banner' } },
-  { id: 'hacker-theater', group: 'build', name: 'Hacker Theater', door: 'theater', blurb: 'The interactive presentation demo.', place: { room: 'sandbox', thing: 'projector' } },
-  { id: 'chat', group: 'talk', name: 'Community Chat', door: 'bbs', blurb: 'The CharlestonHacks BBS. Its general board is also the Guestbook, readable right here.', place: { room: 'lounge', thing: 'terminal' }, cmd: 'guestbook' },
+  // Community discussion: the Guestbook, in place, is the one primary place to talk. It is the BBS's general
+  // board, so the same conversation; the full BBS page stays reachable as a secondary, legacy link.
+  { id: 'chat', group: 'talk', name: 'Community discussion: the Guestbook', door: 'bbs', legacy: 'The full BBS (legacy page)', blurb: 'The community\'s kept conversation, read and signed right here. It is the BBS\'s general board, so nothing is split.', place: { room: 'lounge', thing: 'terminal' }, cmd: 'guestbook' },
   { id: 'discord', group: 'talk', name: 'Discord', door: 'discord', blurb: 'The CharlestonHacks Discord community.', place: { room: 'lounge', thing: 'speaker' } },
   { id: 'nearify', group: 'talk', name: 'Nearify', door: 'nearify', blurb: 'Meet people at events and follow up with context.', place: { room: 'roof', thing: 'pocket radio' } },
+  // Hidden by default on the former portal, and checked on 16 Dec 2026: neither is a current member service,
+  // so they stay reachable under "From past events" with accurate descriptions, not promoted.
+  { id: 'ie-hackathon', group: 'past', name: 'Hackathon Innovation Engine', door: 'hackathon', blurb: 'A MedTech hackathon project (startups and experts at MUSC), on a Vercel preview address run outside CharlestonHacks.', place: { room: 'workshop', thing: 'hackathon banner' } },
+  { id: 'hacker-theater', group: 'past', name: 'Hacker Theater control room', door: 'theater', blurb: 'The moderator control room from the Hacker Theater night: a presentation tool, not a member service.', place: { room: 'sandbox', thing: 'projector' } },
   { id: 'news', group: 'community', name: 'News', door: 'news', blurb: 'CharlestonHacks updates and community stories.', place: { room: 'porch', thing: 'newspaper' } },
   { id: 'swag', group: 'community', name: 'Swag Vote', door: 'swag', blurb: 'Browse and vote on CharlestonHacks swag.', place: { room: 'lobby', thing: 'swag rack' } },
   { id: 'game', group: 'community', name: 'Avatar Matching Game', door: 'avatarGame', blurb: 'The community avatar matching game.', place: { room: 'sandbox', thing: 'card table' } },
@@ -52,7 +56,7 @@ export const SERVICES = [
 ];
 
 export const GROUPS = [
-  ['happening', 'Happening'], ['build', 'Build'], ['talk', 'Talk'], ['community', 'Community'], ['support', 'Support and follow'],
+  ['happening', 'Happening'], ['talk', 'Talk'], ['build', 'Build'], ['community', 'Community'], ['support', 'Support and follow'], ['past', 'From past events'],
 ];
 
 /** Social links and email, from the portal's Quick Access rail. */

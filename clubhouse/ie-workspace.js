@@ -49,21 +49,50 @@ function sendEventContext() {
   try { localStorage.removeItem(EVENT_CONTEXT_KEY); } catch (_) {}
 }
 
+// Who the frame was loaded for. Hiding a frame is not an authorization control, so when that changes the
+// frame is unloaded (navigated to about:blank, which portal-auth-bridge.js never sends tokens to), and
+// reloaded only for a current member.
+let loadedFor = null;
+let unloadTimer = null;
+// Time for portal-auth-bridge.js to tell Innovation Engine AUTH_REQUIRED (sign-out, loss of membership) or
+// to hand over the new account's session (account switch), so it clears or replaces the session it keeps
+// in its own storage before the page goes. The frame is hidden and inert meanwhile.
+export const HANDOFF_MS = 1500;
+
+function unload(reason) {
+  ready = false;
+  loadedFor = null;
+  frame.hidden = true;
+  frame.setAttribute('inert', '');
+  if (unloadTimer) clearTimeout(unloadTimer);
+  const go = () => { unloadTimer = null; frame.src = 'about:blank'; frame.dataset.unloaded = reason; update(); };
+  if (frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') unloadTimer = setTimeout(go, HANDOFF_MS); else go();
+}
+
 function update() {
   if (!checked) { gate.hidden = true; frame.hidden = true; status.textContent = 'Checking your sign-in…'; status.hidden = false; return; }
   status.textContent = 'Loading your signed-in member workspace…';
   const member = window.__CH_MEMBER_AUTH__ === true;
-  const signedIn = !!(window.__CH_SESSION__ && window.__CH_SESSION__.user);
+  const session = window.__CH_SESSION__;
+  const userId = (session && session.user && session.user.id) || null;
+  const signedIn = !!userId;
+  // Revocation: signed out, no longer a member, or a different account. Unload; never just hide.
+  if (loadedFor && (!member || loadedFor !== userId)) { unload(!member ? (signedIn ? 'membership' : 'signed-out') : 'account-switch'); }
   gate.hidden = member;
-  frame.hidden = !member;
   noProfile.hidden = member || !signedIn;
   gate.querySelector('.auth-row').hidden = signedIn;
-  if (member && !frame.hasAttribute('src')) frame.src = IE_URL;
+  if (member && !loadedFor && !unloadTimer) {
+    loadedFor = userId;
+    frame.removeAttribute('inert');
+    delete frame.dataset.unloaded;
+    frame.src = IE_URL;
+  }
+  frame.hidden = !member || !loadedFor;
   status.hidden = !member || ready;
 }
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== IE_ORIGIN || event.source !== frame.contentWindow) return;
+  if (event.origin !== IE_ORIGIN || event.source !== frame.contentWindow || !loadedFor) return;
   if (event.data && event.data.channel === 'chs-portal-event-v1' && event.data.type === 'READY') {
     ready = true;
     status.hidden = true;
