@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from clubhouse_preview import BASE, EVENTS, FAKE_SUPABASE, NEED, check, FAILS, type_cmds  # noqa: E402
+from clubhouse_preview import BASE, NOW, EVENTS, FAKE_SUPABASE, NEED, check, FAILS, type_cmds  # noqa: E402
 
 VISITOR = {'session': None, 'tables': {'published_community_needs': [NEED]}}
 MEMBER = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000001', 'email': 'synthetic@example.test'}, 'access_token': 'fake-a', 'refresh_token': 'fake-r'},
@@ -67,6 +67,8 @@ def main():
 
         # 1. A bookmark to /hub.html lands in the Clubhouse with the desk closed (visitor, desktop, real CSP).
         ctx, page, errors, outside = context(b, VISITOR)
+        # This scenario exercises two upcoming events, independent of today's date.
+        page.clock.set_fixed_time(NOW)
         page.goto(BASE + '/hub.html')
         page.wait_for_url('**/clubhouse/')
         page.wait_for_timeout(700)

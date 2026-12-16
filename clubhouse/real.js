@@ -15,12 +15,13 @@
 import {
   loadEventFeed,
   selectHomepageEvents,
+  selectLastCharlestonHacksEvent,
   formatEventWhen,
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261220d';
-import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js?v=20261220d';
+} from '/assets/js/events-core.js?v=20261220e';
+import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js?v=20261220e';
 
 export { safeHttps };
 
@@ -43,7 +44,8 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220d') } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220e') } = {}) {
+  let feed;
   let events = { status: 'loading', featured: null, others: [] };
   let identity = { state: 'checking', name: '' };
   let needs = { status: 'loading', items: [] };
@@ -51,10 +53,24 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   let identityRun = 0;
 
   async function refreshEvents() {
-    const feed = await loadEventFeed();
+    feed = await loadEventFeed();
+    updateCalendar();
+    onChange('events');
+  }
+
+  // Reuse the public feed when returning from Nearify. No attendance lookup.
+  function updateCalendar() {
+    if (!feed) return;
     const t = now();
     const { featured, others } = selectHomepageEvents(feed.events, t);
+    const last = selectLastCharlestonHacksEvent(feed.events, t);
     events = {
+      // An ended event is for follow-up only, never RSVP or check-in.
+      recent: last ? {
+        title: last.title, when: formatEventWhen(last), isCharlestonHacks: true,
+        startDate: new Date(last.startMs).toISOString(), link: last.link,
+        linkLabel: 'Event details', recent: true,
+      } : null,
       status: feed.status,
       featured: featured ? boardEvent(featured, t) : null,
       others: others.slice(0, 6).map((e) => boardEvent(e, t)),
@@ -62,7 +78,6 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       // as the former card portal did). The bulletin board keeps its short list above.
       all: (featured ? [featured, ...others] : others).slice().sort((a, b) => a.startMs - b.startMs).slice(0, 60).map((e) => boardEvent(e, t)),
     };
-    onChange('events');
   }
 
   async function getClient() {
@@ -125,7 +140,13 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
         setTimeout(() => refreshIdentity((session && session.user) || null), 0);
       });
     } catch (_) {}
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIdentity(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        updateCalendar();
+        onChange('events');
+        refreshIdentity();
+      }
+    });
   }
 
   return {
