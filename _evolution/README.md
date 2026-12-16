@@ -1,6 +1,22 @@
 # Clubhouse evolution operator guide
 
-**Off by default.** Review both stacked PRs together. The first supplies
+**Off by default.** This is a deterministic fixed-recipe automation
+framework. It has no unattended general-purpose AI development agent.
+Only prewritten edits are possible. Source and review logic require human
+maintenance. The release and rollback jobs are hard-disabled even if
+someone sets the release variable.
+
+Keep #599 based on codex/clubhouse-evolution until #598 is merged.
+Verify its merged state, then check or change #599's base to main,
+resolve any conflicts and require fresh Site PR checks on the final SHA.
+The temporary stacked review workflow runs only on PR #599 against
+the foundation. Its read-only head job tests the exact head against
+the PR base. Its audit job independently requires latest built Pages SHA
+equal to main and HTTPS byte equality with that main snapshot. The head job also forbids Clubhouse drift relative to the stacked base.
+Either job failing blocks acceptance. This exercises the audit script,
+not production scheduling, issue delivery or publisher permissions.
+
+Review both stacked PRs together. The first supplies
 the charter and audit. The second replaces its schedule with the complete
 controller. Neither changes the served Clubhouse. The underscore folder is
 excluded by default Jekyll rules. There is no server or new data store.
@@ -69,8 +85,18 @@ No general code-writing agent or semantic AI reviewer runs here.
    Configure a main ruleset requiring code owner review and blocking
    force pushes and deletion. Confirm @deckerd451 is the intended owner.
    CODEOWNERS alone cannot enforce review. At inspection main was
-   unprotected. Write jobs also require the API protected flag, which
-   cannot prove the specific rules. Verify them separately.
+   unprotected. Install active rules for main with at least one independent
+   approval, mandatory code-owner review, stale approvals dismissed,
+   approval of the most recent push by another reviewer, no force pushes
+   and no deletion. Require Site PR checks from GitHub Actions. Confirm
+   ownership on the base branch and test an unauthorized control edit
+   in a disposable repository. The listed owner must have write access.
+   An author cannot approve their own PR. Arrange a second authorized
+   owner and update the checker by review if necessary. Inspect bypass
+   lists including administrators and apps separately. The preflight
+   checks effective branch rules and the exact CODEOWNERS file and API
+   errors. Missing or unreadable evidence denies publication. It cannot
+   prove every actor restriction. No settings are installed by this PR.
 2. In Settings → Secrets and variables → Actions → Variables set
    CLUBHOUSE_MODE to audit for read-only runs. From Actions → Clubhouse
    evolution run on main without an undo input. Confirm the live HTML
@@ -86,18 +112,21 @@ No general code-writing agent or semantic AI reviewer runs here.
    may not launch downstream checks. Validation already ran before push.
    If PR creation fails, inspect the existing evolution branch before
    retrying. Do not approve bot PRs automatically.
-5. **Separate production approval required.** Before any release mode,
-   protect the clubhouse-production environment for main only. Use a
-   dedicated expiring repository-only contents writer as environment
-   secret CLUBHOUSE_PAGES_TOKEN, never a repository secret. Pages branch
-   builds need a non-GITHUB_TOKEN push. Give only that identity the
-   required main publication exception. Keep independent rules restricting
-   changes to control paths, tests and workflows without that exception.
-   If these controls or cost limits are unavailable, stay in audit or
-   draft. Test the identity, restrictions, Pages response and rollback in
-   a disposable repository before setting release. This credential can
-   write more than one path at GitHub level. The exact diff gate protects
-   normal operation, not theft of that credential. No token was installed.
+5. **Production is locked. Do not provision a credential.** A future
+   separately reviewed PR would have to remove both literal false guards
+   and add release to the allowed modes. Before that, require a main-only
+   protected environment, independent approval without self-review or
+   admin bypass, and a dedicated short-lived one-repository GitHub App
+   installation token restricted to contents write, Pages read and
+   metadata read. No PAT, workflow write, administration, secrets,
+   deployments or organization permissions. Never give the draft bot
+   bypass. Do not give a publisher blanket bypass. Direct pushes would
+   require a narrowly isolated PR exception and separate non-bypassable
+   protection for controls, tests and everything outside the HTML target.
+   A contents token is not path-scoped. If the host cannot enforce this,
+   keep direct publication locked and use reviewed PRs. Validate token
+   scope, expiration, Pages build identity and revocation in a disposable
+   repository first. The dormant secret name is only a placeholder.
 
 ## Stop, recover and reverse
 
@@ -109,21 +138,44 @@ unsuccessful completed main runs suspend new cycles using Actions history.
 After diagnosis set CLUBHOUSE_RESET to the latest completed run **number**
 and rerun. Retain run history. Deleting runs can erase this memory.
 
-In release mode select Run workflow on main and paste the current
-40-character evolution commit SHA into undo. Only that exact single-parent
-approved change is reversible automatically. The inverse is a new commit.
-For an older release or intervening work, pause and open a reviewed
-single-commit revert PR from current main. Resolve conflicts with the
-maintainer. Never reset main. Compare the resulting document and rerun
-the read-only release smoke workflow at the correct existing stage.
+### Identifying a release and recovering
 
-The release job verifies the previous live document before pushing,
-then allows 16 HTTPS probes 45 seconds apart for Pages propagation.
-Persistent mismatch attempts the inverse only at the expected tip and
-verifies it again. Any failed deployment stays red even after recovery.
-If rollback fails, pause, inspect build logs and confirm the live version
-before further changes. This detects document drift and outages, not
-all runtime regressions. Browser validation runs locally before publication.
+The following describes the locked publisher and disposable drills.
+There is no live undo button in this revision. Record the full release
+SHA, parent, run link and Pages build before declaring a release healthy.
+After subsequent merges locate candidates from main with
+
+    git fetch origin main
+    git log origin/main --first-parent --format='%H %P %s' --grep='^Clubhouse evolve '
+    git show --stat FULL_SHA
+    git diff FULL_SHA^ FULL_SHA -- clubhouse/index.html
+
+Match the SHA against the publisher log and Pages build history. A
+subject alone does not prove provenance. A squash or merge of a draft
+is ordinary human work and needs review. Never feed an arbitrary SHA
+to an automatic revert. After intervening work the tool refuses undo.
+Branch from current main, inspect the original patch and propose a
+reviewed inverse preserving later changes. Run the full gate and verify
+Pages after any approved recovery.
+
+The dormant undo input accepts only the exact current 40-character SHA
+with one parent, expected subject, file, mode and approved byte delta.
+A new inverse commit must reproduce the entire parent tree. Remote main
+is checked before and after push. No force push. Initial Pages mismatch
+prevents release. After push, up to 16 probes 45 seconds apart require
+both the exact latest built SHA and matching live HTML. A failed build,
+stale cache, permissions failure or outage cannot count as success.
+Persistent failure attempts one inverse only at the original tip.
+The inverse must itself build and serve correctly. If that cannot be
+verified, treat recovery as unknown even when Git has been restored.
+Pause immediately, inspect main, Pages builds, logs and live content,
+and escalate to a maintainer. Cancellation, timeout, concurrent commits
+or rejected pushes can leave manual recovery necessary. Even verified
+automatic recovery leaves a failed run. No claim of arbitrary reversibility.
+
+GitHub Mobile delivery remains unverified. A future opt-in drill should
+compare a test issue comment URL and timestamp with the subscribed
+owner's actual device alert. A successful API response alone is insufficient.
 
 ## Reproduce and cost
 
