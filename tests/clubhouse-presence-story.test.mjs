@@ -206,3 +206,18 @@ test('the story only reads snapshots: no requests, timers or polling of its own'
   const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
   assert.match(app, /onChange: \(\) => \{ renderSide\(\); narrate\(\); \}/, 'driven by the existing presence controller');
 });
+
+test('coming back from a background tab or from offline says so, not "Reconnected"', () => {
+  for (const [away, status, word] of [['hidden', 'paused', 'Welcome back.'], ['offline', 'paused', 'Back online.'], [null, 'error', 'Reconnected.']]) {
+    const c = clock(); const s = createPresenceStory(c);
+    s.observe(snap('lounge', ['Doug Hamilton', 'Descartes']), 'lounge');
+    c.tick(10_000); s.observe({ ...snap('lounge', []), status, away }, 'lounge');
+    c.tick(10_000); s.observe({ ...snap('lounge', []), status: 'starting', away: null }, 'lounge');
+    c.tick(10_000);
+    assert.equal(say(s.observe(snap('lounge', ['Descartes']), 'lounge')), `${word} Real members here now: Descartes●.`, String(away || status));
+  }
+  const c = clock(); const s = createPresenceStory(c);
+  s.observe(snap('lounge', ['Doug Hamilton']), 'lounge');
+  s.observe({ ...snap('lounge', []), status: 'paused', away: 'hidden' }, 'lounge');
+  assert.equal(say(s.observe(snap('lounge', []), 'lounge')), 'Welcome back. No other real members are here right now.');
+});

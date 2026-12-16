@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220d';
-import { createSolo } from './lantern.js?v=20261220d';
-import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220d';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220e';
+import { createSolo } from './lantern.js?v=20261220e';
+import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220e';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -460,6 +460,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     }
     // The Lantern Hour needs no gameplay either: LANTERN HOUR at the name or interest questions opens it, never becomes a name.
     if ((mode === 'name' || mode === 'tags') && LANTERN_WORDS.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) { startLantern(false); save(); return; }
+    // POSTCARDS inside the Back Room lists your postcards (it isn't a move in the room, alone or with others).
+    if ((mode === 'lantern' || mode === 'lantern-shared') && /^(postcards|my postcards|read postcards|list postcards|show postcards)$/.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) { postcards(); out('(Still in the Back Room. Carry on, or QUIT to step out.)', 'amb'); return; }
     if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
     if (mode === 'lantern') { lanternInput(raw); save(); return; }
     if (mode === 'lantern-shared') {

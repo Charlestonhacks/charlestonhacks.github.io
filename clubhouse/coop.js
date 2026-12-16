@@ -11,18 +11,28 @@
  *   * replays the log through the same rules as everyone else (lantern.js) and prints the lines
  *     meant for everyone or for your seat;
  *   * answers LOOK, EXAMINE, PANEL and HELP locally (they change nothing for anyone else);
- *   * retries an action once with the same id if the network drops (the server records it once).
+ *   * retries an action once with the same id if the network drops (the server records it once);
+ *   * says once, when this tab goes into the background, that you've stepped away for a moment
+ *     (clubhouse_coop_away). A server with the away grace (innovation-engine 20261222_clubhouse_coop_away.sql)
+ *     then holds your seat for a few minutes instead of stepping you out when your presence lapses.
+ *     Nothing is sent while the tab is hidden after that: no background polling. Deliberate departures
+ *     (QUIT, Hide me, sign-out, closing the tab) still leave at once.
  * Nothing here is saved. Members' names are plain text with the ● mark, cleared with the other
  * real-member lines when you hide, sign out or switch accounts. Postcards carry no names.
  */
-import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220d';
-import { cleanName } from './presence.js?v=20261220d';
-import { REAL_MARK } from './presence-story.js?v=20261220d';
+import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220e';
+import { cleanName } from './presence.js?v=20261220e';
+import { REAL_MARK } from './presence-story.js?v=20261220e';
 
 /** Multiplayer is off until separately approved. */
 export const COOP_ENABLED = false;
 export const COOP_SYNC = 'clubhouse_coop_sync';
-export const COOP_CALLS = Object.freeze(['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave']);
+export const COOP_CALLS = Object.freeze(['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave', 'clubhouse_coop_away']);
+/** How long a seat is held while its tab is in the background (the server decides; this is only for the words). */
+export const AWAY_GRACE_MIN = 5;
+/** A tab hidden at least this long says "welcome back" when it returns (a quick tab switch says nothing). */
+export const AWAY_NOTICE_MS = 20_000;
+export const DECLINED_KEY = 'ch:clubhouse:coop-declined';
 export const ROUND_MS = 3_000; // refresh while holding a lantern in a shared round
 
 export const REASONS = {
@@ -94,11 +104,18 @@ export function createCoop({
   print = () => {}, // (text, cls) => void
   newId = uuid,
   wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  now = () => Date.now(),
+  session = (() => { try { return globalThis.sessionStorage || null; } catch (_) { return null; } })(), // NOT NOW lasts for this visit
 } = {}) {
   let on = false; // the server says multiplayer is available to this member
   let reason = null;
   let invite = null; // { round, host, status, lanterns } from the server
-  const declined = new Set(); // invitations declined in this tab (never sent anywhere)
+  // Invitations declined in this tab, kept for the rest of the visit (sessionStorage: this tab only, gone when it
+  // closes, never sent anywhere). Only round ids, at most 20.
+  const declined = new Set((() => { try { const v = JSON.parse((session && session.getItem(DECLINED_KEY)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.length <= 64).slice(-20) : []; } catch (_) { return []; } })());
+  const keepDeclined = () => { try { if (session) session.setItem(DECLINED_KEY, JSON.stringify([...declined].slice(-20))); } catch (_) { /* best effort */ } };
+  let hiddenAt = null; // when this tab went into the background while holding a lantern
+  let returning = false; // back from the background: say what happened on the next answer
   const announced = new Set();
   let r = null; // the round this tab holds a seat in
   const real = 'has-real';
@@ -118,14 +135,28 @@ export function createCoop({
   function ingest(view) {
     if (!r || !view || view.id !== r.id) return;
     if (view.state !== 'member') {
-      end(r.status === 'done' ? 'The Back Room has closed up for the evening. (Back in the Clubhouse.)' : 'You\'re no longer holding a lantern in the shared Back Room. (Back in the Clubhouse.)');
+      const wasAway = returning; returning = false;
+      end(r.status === 'done' ? 'The Back Room has closed up for the evening. (Back in the Clubhouse.)'
+        : wasAway ? `Your lantern went out while this tab was in the background (seats are held for about ${AWAY_GRACE_MIN} minutes). The others carried on. (Back in the Clubhouse.)`
+          : 'You\'re no longer holding a lantern in the shared Back Room. (Back in the Clubhouse.)');
       return;
     }
+    if (returning) { returning = false; say('Welcome back. Your lantern stayed lit while you were away.', 'amb'); }
     if (view.rules !== RULES_VERSION) { const id = r.id; r.leaving = true; end(); say(reasonText('refresh')); call('clubhouse_coop_leave', { p_round: id }); return; }
     const before = r.status;
     if (['forming', 'open', 'done'].includes(view.status)) r.status = view.status;
     if (Number.isSafeInteger(view.roster_ver)) {
-      if (Array.isArray(view.roster)) r.roster = view.roster.filter((p) => p && Number.isInteger(p.seat)).map((p) => ({ seat: p.seat, name: memberName(p.name), you: p.you === true }));
+      if (Array.isArray(view.roster)) {
+        const was = new Map(r.roster.map((p) => [p.seat, p]));
+        r.roster = view.roster.filter((p) => p && Number.isInteger(p.seat)).map((p) => ({ seat: p.seat, name: memberName(p.name), you: p.you === true, away: p.away === true }));
+        // Someone's tab went into the background, or came back (a server with the away grace says so).
+        for (const p of r.roster) {
+          const o = was.get(p.seat);
+          if (p.you || !o || o.name !== p.name) continue;
+          if (p.away && !o.away) say(`${p.name} has stepped away for a moment. Their lantern stays lit for a few minutes; you can carry on or WAIT.`, 'amb');
+          if (!p.away && o.away) say(`${p.name} is back.`, 'amb');
+        }
+      }
       r.rosterVer = view.roster_ver;
     }
     if (Number.isSafeInteger(view.seed) && r.seed === null) { r.seed = view.seed; r.s = freshRoom([], mulberry32(view.seed)); }
@@ -141,7 +172,6 @@ export function createCoop({
       if (view.more === true) syncNow();
     }
     if (before === 'forming' && r.status === 'open') say('The lanterns are lit. Type LOOK to see your corner, HELP for what you can do.', 'amb');
-    if (before !== 'done' && r.status === 'done' && r.s && r.s.done) say('[[KEEP A POSTCARD|keep postcard]] (in this browser, no names) or [[QUIT|quit]].', 'amb');
   }
 
   async function rpc(fn, args) {
@@ -222,8 +252,24 @@ export function createCoop({
       syncNow();
       return true;
     },
-    /** NOT NOW: this tab won't mention that invitation again. Nobody is told. */
-    decline() { if (invite) declined.add(invite.round); say('No problem. Nobody is told; the invitation just goes quiet in this tab.'); },
+    /** NOT NOW: this tab won't mention that invitation again during this visit, reloads included. Nobody is told. */
+    decline() { if (invite) { declined.add(invite.round); keepDeclined(); } say('No problem. Nobody is told; that invitation stays quiet in this tab for the rest of your visit.'); },
+    /**
+     * The tab went into the background (true) or came back (false). Going away while holding a lantern sends
+     * one clubhouse_coop_away, so a server with the away grace holds the seat; nothing more is sent until the
+     * tab is back. A server without it simply doesn't have the function (ignored): the seat lapses as before.
+     */
+    background(hidden) {
+      if (!enabled || !r) { hiddenAt = null; return; }
+      if (hidden) {
+        if (hiddenAt !== null) return;
+        hiddenAt = now();
+        if (['forming', 'open', 'done'].includes(r.status)) rpc('clubhouse_coop_away', { p_round: r.id });
+        return;
+      }
+      if (hiddenAt !== null && now() - hiddenAt >= AWAY_NOTICE_MS) returning = true;
+      hiddenAt = null;
+    },
     async start() {
       if (!r) return false;
       const id = r.id;
@@ -240,7 +286,7 @@ export function createCoop({
       await rpc('clubhouse_coop_leave', { p_round: id });
     },
     /** Forget the round in this tab without asking the server (account switch: the old lease lapses). */
-    drop() { r = null; on = false; invite = null; announced.clear(); },
+    drop() { r = null; on = false; invite = null; announced.clear(); hiddenAt = null; returning = false; },
 
     /** Typed input while holding a lantern. Returns { end: 'left' | 'postcard' | null, result? }. */
     input(text) {
@@ -264,7 +310,11 @@ export function createCoop({
       }
       if (r.status === 'done' || r.s.done) { say(r.s.result ? `The Back Room is ${r.s.result.name}. [[KEEP A POSTCARD|keep postcard]] or [[QUIT|quit]].` : 'The Back Room is quiet now. QUIT to step out.'); return { end: null }; }
       if (!a) { say('Try LOOK, EXAMINE, SHOW, TRY, TAKE, GIVE … TO name, MOVE TO a corner, PANEL, a signal, READY or QUIT.'); return { end: null }; }
-      if (a.verb === 'help') { say('LOOK · EXAMINE thing · SHOW thing (to everyone) · TRY thing · TAKE / GIVE thing TO name · MOVE TO stage, kitchenette, workbench or window · PANEL, POWER / UNPLUG thing · signals: OOH, TRY IT, WAIT, NOT SURE, YOUR CALL, HA · READY / NOT READY · QUIT. There\'s no chat in here, just signals; nobody is scored.'); return { end: null }; }
+      if (a.verb === 'help') {
+        say('LOOK · EXAMINE thing · SHOW thing (to everyone) · TRY thing · TAKE / GIVE thing TO name · MOVE TO stage, kitchenette, workbench or window · PANEL, POWER / UNPLUG thing · signals: OOH, TRY IT, WAIT, NOT SURE, YOUR CALL, HA · READY / NOT READY · QUIT. There\'s no chat in here, just signals; nobody is scored.');
+        say('Everyone sees a different part of the room. Your PANEL lists only the things you\'ve seen, so it may differ from the others\'. SHOW a thing to put it on everyone\'s panel. To decide together, SHOW what you\'d choose, then YOUR CALL hands the choice over, TRY IT agrees, WAIT or NOT SURE holds off.', 'amb');
+        return { end: null };
+      }
       if (a.verb === 'ask') { say('In a shared room, people answer for themselves. Try a signal: [[YOUR CALL|your call]] · [[TRY IT|try it]] · [[WAIT|wait]].'); return { end: null }; }
       const c = canonical(r.s, r.me, a);
       if (!c) {

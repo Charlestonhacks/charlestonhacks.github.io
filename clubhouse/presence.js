@@ -114,6 +114,8 @@ export function createPresence({
   const snapshot = () => ({
     status: s.status, reason: s.reason, room: s.room, optedIn: s.optedIn,
     shown: s.shown, people: s.people.slice(), counts: { ...s.counts }, session: s.session,
+    // Why checks are paused, for the words only: the tab is in the background, or the device is offline.
+    away: s.hidden ? 'hidden' : !s.online ? 'offline' : null,
   });
   const emit = () => { try { onChange(snapshot()); } catch { /* UI errors never stop presence */ } };
   const canRun = () => s.optedIn && s.userId && !s.hidden && s.online && !s.idle && s.status !== 'refused' && s.status !== 'unavailable';

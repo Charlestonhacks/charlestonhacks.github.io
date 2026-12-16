@@ -17,7 +17,7 @@ function fakeServer({ rules = RULES_VERSION } = {}) {
     const actions = srv.log.filter((a) => a[0] > (seq || 0)).slice(0, 100);
     return {
       id: R.id, state: 'member', status: R.status, rules: R.rules, seed: R.status === 'forming' ? undefined : R.seed, seat: me.seat, roster_ver: R.rv,
-      ...(roster !== R.rv ? { roster: srv.seats.filter((x) => !x.left).map((x) => ({ seat: x.seat, name: x.name, you: x === me })) } : {}),
+      ...(roster !== R.rv ? { roster: srv.seats.filter((x) => !x.left).map((x) => ({ seat: x.seat, name: x.name, you: x === me, ...(x.away ? { away: true } : {}) })) } : {}),
       ...(actions.length ? { actions } : {}), seq: Math.max(seq || 0, ...actions.map((a) => a[0])), ...(actions.length === 100 ? { more: true } : {}),
     };
   };
@@ -50,19 +50,21 @@ function fakeServer({ rules = RULES_VERSION } = {}) {
         const seq = dup ? dup[0] : append(me.seat, args.p_verb, args.p_arg, args.p_client);
         return { data: { ok: true, seq, round: view({ id: who.id, tab: args.p_session }, args.p_seq) } };
       }
+      case 'clubhouse_coop_away': { const me = mine(); if (me && !me.away) { me.away = true; R.rv += 1; } return { data: { ok: true } }; }
       case 'clubhouse_coop_leave': { const me = mine(); if (me) { me.left = true; R.rv += 1; if (R.status === 'open') append(me.seat, 'leave', {}); } return { data: { ok: true } }; }
-      case COOP_SYNC: return { data: { ok: true, coop: { on: true, ...(srv.invite ? { invite: srv.invite } : {}), ...(args.p_round ? { round: view({ id: who.id, tab: args.p_session }, args.p_seq, args.p_roster) } : {}) } } };
+      case COOP_SYNC: { const me = R && mine(); if (me && me.away) { me.away = false; R.rv += 1; } }
+        return { data: { ok: true, coop: { on: true, ...(srv.invite ? { invite: srv.invite } : {}), ...(args.p_round ? { round: view({ id: who.id, tab: args.p_session }, args.p_seq, args.p_roster) } : {}) } } };
       default: throw new Error('unexpected ' + fn);
     }
   };
   return srv;
 }
 /** A browser tab: the coop controller, its printed lines, and a sync that goes through the fake server. */
-function tab(srv, id, name, { enabled = true } = {}) {
+function tab(srv, id, name, { enabled = true, session = null, now = () => 0 } = {}) {
   const who = { id, name, tab: `${id}-tab` };
   const lines = [];
   const rpc = srv.as(who);
-  const c = createCoop({ enabled, call: (fn, args) => rpc(fn, { ...args, p_session: who.tab }), print: (text, cls) => lines.push({ text, cls }), newId: (() => { let n = 0; return () => `${id}-c${++n}`; })(), wait: async () => {} });
+  const c = createCoop({ enabled, call: (fn, args) => rpc(fn, { ...args, p_session: who.tab }), print: (text, cls) => lines.push({ text, cls }), newId: (() => { let n = 0; return () => `${id}-c${++n}`; })(), wait: async () => {}, session, now });
   const sync = async () => { const r = await rpc(COOP_SYNC, { p_session: who.tab, ...c.args() }); c.onData(r.data); };
   if (enabled) c.onData({ coop: { on: true } }); // as after the page's first sync with multiplayer available
   return { who, c, lines, sync, text: () => lines.map((l) => l.text).join('\n') };
@@ -76,7 +78,7 @@ test('multiplayer is OFF by default; disabled, the controller ignores the server
   await t.sync();
   assert.equal(t.c.available(), false); assert.equal(t.c.invitation(), null); assert.equal(t.lines.length, 0);
   assert.equal(await t.c.invite(), false); assert.equal(await t.c.accept(), false);
-  assert.deepEqual(COOP_CALLS, ['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave']);
+  assert.deepEqual(COOP_CALLS, ['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave', 'clubhouse_coop_away']);
 });
 
 test('typed actions become fixed, canonical actions: thing ids, seat ids, corners; free text never leaves', () => {
@@ -237,4 +239,103 @@ test('the game: shared commands exist only when enabled; QUIT from a shared roun
   assert.equal(T.c.inRound(), true); assert.equal(g2.mode, 'lantern-shared');
   g2.run('quit'); await settle();
   assert.equal(T.c.inRound(), false); assert.equal(g2.mode, 'normal');
+});
+
+
+/* ---------------- pilot findings (Workstream A): background tabs, NOT NOW, help, endings */
+import { AWAY_NOTICE_MS, DECLINED_KEY } from '../clubhouse/coop.js';
+import { leave as lanternLeave, outcome } from '../clubhouse/lantern.js';
+
+async function openRound(srv, A, B) {
+  await A.c.invite(); srv.invite = { round: 'r1', host: 'Ada', status: 'forming', lanterns: 1 };
+  await B.sync(); await B.c.accept(); srv.invite = null;
+  A.c.input('start'); await settle(); await A.sync(); await B.sync();
+}
+
+test('a background tab says once that it stepped away; nothing more is sent while hidden', async () => {
+  let t = 0; const srv = fakeServer();
+  const A = tab(srv, 'a', 'Ada'); const B = tab(srv, 'b', 'Ben', { now: () => t });
+  B.c.background(true); // not in a round: nothing to say
+  assert.equal(srv.calls.filter((c) => c[1] === 'clubhouse_coop_away').length, 0);
+  B.c.background(false);
+  await openRound(srv, A, B);
+  B.c.background(true); B.c.background(true); await settle();
+  assert.equal(srv.calls.filter((c) => c[1] === 'clubhouse_coop_away').length, 1, 'one call, however often the browser says hidden');
+  const n = srv.calls.length;
+  t += 4 * 60_000; await settle();
+  assert.equal(srv.calls.length, n, 'no polling while hidden');
+  await A.sync();
+  assert.match(A.text(), /Ben● has stepped away for a moment\. Their lantern stays lit for a few minutes/);
+  B.c.background(false); await B.sync(); await A.sync();
+  assert.match(B.text(), /Welcome back\. Your lantern stayed lit while you were away\./);
+  assert.match(A.text(), /Ben● is back\./);
+  // A quick tab switch says nothing.
+  const before = B.lines.length;
+  B.c.background(true); t += AWAY_NOTICE_MS - 1; B.c.background(false); await B.sync();
+  assert.ok(!B.lines.slice(before).some((l) => /Welcome back/.test(l.text)));
+});
+
+test('a seat that lapsed while away says so, gently, to everyone', async () => {
+  let t = 0; const srv = fakeServer();
+  const A = tab(srv, 'a', 'Ada'); const B = tab(srv, 'b', 'Ben', { now: () => t });
+  await openRound(srv, A, B);
+  B.c.background(true); t += 6 * 60_000; await settle();
+  // The server's grace ran out: it steps the seat out and logs a leave marked as away.
+  const me = srv.seats.find((x) => x.who === 'b'); me.left = true; srv.round.rv += 1; srv.log.push([srv.log.length + 1, me.seat, 'leave', { why: 'away' }]);
+  await A.sync();
+  assert.match(A.text(), /Ben●'s lantern burns low and goes out while they're away\./);
+  assert.doesNotMatch(A.text(), /Ben● hangs up their lantern/);
+  B.c.background(false); await B.sync();
+  assert.match(B.text(), /Your lantern went out while this tab was in the background/);
+  assert.equal(B.c.inRound(), false);
+});
+
+test('deliberate departures still leave at once: QUIT sends leave, and is never an away', async () => {
+  const srv = fakeServer();
+  const A = tab(srv, 'a', 'Ada'); const B = tab(srv, 'b', 'Ben');
+  await openRound(srv, A, B);
+  B.c.input('quit'); await settle();
+  assert.deepEqual(srv.calls.filter((c) => c[0] === 'b' && /away|leave/.test(c[1])).map((c) => c[1]), ['clubhouse_coop_leave']);
+  await A.sync();
+  assert.match(A.text(), /Ben● hangs up their lantern and steps out/);
+});
+
+test('NOT NOW lasts for that invitation for the rest of the visit, reloads included, and is never sent', async () => {
+  const store = new Map(); const session = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  const srv = fakeServer(); srv.invite = { round: 'r1', host: 'Ada', status: 'forming', lanterns: 1 };
+  const B = tab(srv, 'b', 'Ben', { session });
+  await B.sync(); B.c.decline();
+  assert.deepEqual(JSON.parse(store.get(DECLINED_KEY)), ['r1']);
+  const reload = tab(srv, 'b', 'Ben', { session });
+  await reload.sync();
+  assert.equal(reload.c.invitation(), null);
+  assert.doesNotMatch(reload.text(), /looking for company/, 'not mentioned again after a reload');
+  srv.invite = { round: 'r2', host: 'Ada', status: 'forming', lanterns: 1 };
+  await reload.sync();
+  assert.match(reload.text(), /looking for company/, 'a new invitation is still offered');
+  assert.equal(srv.calls.filter((c) => c[1] !== COOP_SYNC).length, 0, 'declining sends nothing');
+  const junk = tab(srv, 'c', 'Cy', { session: { getItem: () => '{"x":1}', setItem: () => { throw new Error('full'); } } });
+  assert.doesNotThrow(() => junk.c.decline());
+});
+
+test('HELP explains the panels and deciding together; the ending offers one postcard line', async () => {
+  const srv = fakeServer();
+  const A = tab(srv, 'a', 'Ada'); const B = tab(srv, 'b', 'Ben');
+  await openRound(srv, A, B);
+  A.c.input('help');
+  assert.match(A.text(), /Your PANEL lists only the things you've seen/);
+  assert.match(A.text(), /YOUR CALL hands the choice over, TRY IT agrees/);
+  A.c.input('ready'); await settle(); B.c.input('ready'); await settle(); await A.sync();
+  assert.equal((A.text().match(/KEEP A POSTCARD/g) || []).length, 1, 'one postcard prompt, not two');
+});
+
+test('the ending describes only what happened (no beanbags nobody touched)', () => {
+  const s = freshRoom([{ id: 's0', name: 'Ada●' }], () => 0);
+  s.flags.skylight = true; s.flags.looked = true;
+  assert.doesNotMatch(outcome(s).line, /beanbag/);
+  assert.match(outcome(s).line, /skylight scraped clear and the telescope on Orion/);
+  s.flags.beanbags = true;
+  assert.match(outcome(s).line, /beanbag/);
+  const r = freshRoom([{ id: 's0', name: 'Ada●' }, { id: 's1', name: 'Ben●' }], () => 0);
+  assert.match(lanternLeave(r, 's1', 'away')[0].text, /burns low and goes out while they're away/);
 });
