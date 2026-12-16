@@ -305,9 +305,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     mailbox: () => out(`The mailbox takes real letters. ${door('newsletter', 'Get the newsletter')} · ${door('donate', 'Sponsor or donate')} · ${door('email', 'Email hello@charlestonhacks.com')}\nFollow along: ${door('linkedin', 'LinkedIn')} · ${door('instagram', 'Instagram')} · ${door('facebook', 'Facebook')}`),
     swag: () => out(`Sample tees on hangers, each with a tally card. The vote is real: ${door('swag', 'Open Swag Vote')}.`),
     discord: () => out(`The speaker carries the real CharlestonHacks Discord, with its own sign-in and rules. The Clubhouse doesn't read it. ${door('discord', 'Open Discord')}.`),
-    hackathon: () => out(`The banner says IE HACKATHON in iron-on letters. It's real: ${door('hackathon', 'Open the IE Hackathon project')}.`),
+    hackathon: () => out(`The banner says IE HACKATHON in iron-on letters, left over from a MedTech hackathon with MUSC. Its project page is real but run outside CharlestonHacks: ${door('hackathon', 'Open the Hackathon Innovation Engine')}.`),
     lab: () => out(`Jars of half-finished ideas, labelled by hand. These are CharlestonHacks' real experiments and prototypes: ${door('lab', 'Open Sandbox experiments')}.`),
-    theater: () => out(`The projector clicks on and throws a title card onto the sheet: HACKER THEATER. It's a real interactive presentation: ${door('theater', 'Open Hacker Theater')}.`),
+    theater: () => out(`The projector clicks on and throws a title card onto the sheet: HACKER THEATER. It's the real control room from that night's show, kept for the record: ${door('theater', 'Open the Hacker Theater control room')}.`),
     avatarGame: () => out(`Avatar cards, face down, in pairs somewhere. The real game is on the site: ${door('avatarGame', 'Play the Avatar Matching Game')}.`),
     posters: () => out(`Every CharlestonHacks event poster, dated: ${door('posters', 'Open the poster archive')} · ${door('meetup', 'All events on Meetup')}.`),
   };

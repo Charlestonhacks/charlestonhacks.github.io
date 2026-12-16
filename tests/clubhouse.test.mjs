@@ -536,7 +536,7 @@ test('the Innovation Engine workspace keeps the card portal\'s signed-in handoff
   assert.match(bridge, /redirectTo: new URL\("\/bbs\.html", window\.location\.origin\)/, 'sign-in still returns through the allow-listed /bbs.html');
   assert.match(bridge, /const BUILDSPACE_ORIGIN = "https:\/\/deckerd451\.github\.io";/);
   const ws = readFileSync(new URL('../clubhouse/ie-workspace.js', import.meta.url), 'utf8');
-  assert.match(ws, /if \(event\.origin !== IE_ORIGIN \|\| event\.source !== frame\.contentWindow\) return;/);
+  assert.match(ws, /if \(event\.origin !== IE_ORIGIN \|\| event\.source !== frame\.contentWindow \|\| !loadedFor\) return;/);
   assert.match(ws, /postMessage\(\{ channel: 'chs-portal-event-v1', type: 'EVENT_CONTEXT', event \}, IE_ORIGIN\)/);
   assert.doesNotMatch(ws, /innerHTML|access_token|refresh_token/, 'tokens stay in portal-auth-bridge.js');
 });
@@ -555,6 +555,64 @@ test('pages opened from the portal link home to the Clubhouse', () => {
   for (const f of ['news.html', 'swag.html', 'Poster.html', 'experimental.html', 'cardmatchgame.html']) {
     assert.match(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /\/assets\/js\/portal-return\.js/, f);
   }
+});
+
+test('review: the Guestbook is the one primary discussion place on the desk; the BBS stays as a legacy link', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
+  const li = d.slice(d.indexOf('<li data-service="chat">'), d.indexOf('</li>', d.indexOf('<li data-service="chat">')));
+  assert.match(li, /^<li data-service="chat"><button type="button" class="desk-primary" data-run="guestbook" data-href="\/bbs\.html">Community discussion: the Guestbook<\/button> · <a class="desk-legacy" href="\/bbs\.html">The full BBS \(legacy page\)<\/a>/);
+  assert.equal((d.match(/desk-primary/g) || []).length, 1, 'one primary discussion interface');
+  assert.equal((d.match(/ href="\/bbs\.html"/g) || []).length, 1, 'the BBS appears once, as the legacy link');
+  assert.doesNotMatch(d, />Community Chat</);
+  const h = harness({ io: { guestbook: { command: () => null } } }); begin(h); h.run('doors');
+  assert.match(h.text(), /\[\[THE GUESTBOOK\|guestbook\]\]/);
+  assert.doesNotMatch(h.text(), /\|bbs\)\)/, 'with the Guestbook in place, DOORS offers no competing BBS door');
+});
+
+test('review: Hackathon and Hacker Theater are described as they are, under past events, not promoted', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
+  const past = d.slice(d.indexOf('<details class="desk-sec desk-past">'), d.indexOf('</details>'));
+  for (const id of ['ie-hackathon', 'hacker-theater']) {
+    assert.ok(past.includes(`<li data-service="${id}">`), id + ' is under past events');
+    assert.equal(deskService(id).group, 'past');
+  }
+  assert.match(past, /moderator control room/); assert.match(past, /Vercel preview address run outside CharlestonHacks/);
+  assert.ok(d.indexOf('desk-past') > d.indexOf('data-service="donations"'), 'last on the desk, collapsed');
+  assert.doesNotMatch(d, /<details[^>]*open/);
+});
+
+test('review: the desk lists every upcoming event with the source filter the card portal had', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-source-filter="charlestonhacks" aria-pressed="true"/);
+  assert.match(html, /data-source-filter="community" aria-pressed="true"/);
+  const real = readFileSync(new URL('../clubhouse/real.js', import.meta.url), 'utf8');
+  assert.match(real, /all: \(featured \? \[featured, \.\.\.others\] : others\)\.slice\(\)\.sort\(\(a, b\) => a\.startMs - b\.startMs\)\.slice\(0, 60\)/);
+  const poster = readFileSync(new URL('../Poster.html', import.meta.url), 'utf8');
+  assert.match(poster, /id="past-events"/); assert.match(poster, /id="year-filter"/, 'past events, by year, stay on the poster archive');
+});
+
+test('review: the desk starts on its own, before and apart from the adventure', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const boot = html.indexOf('src="/clubhouse/desk-boot.js?v='); const app = html.indexOf('src="/clubhouse/app.js?v=');
+  assert.ok(boot > 0 && boot < app, 'desk-boot.js is its own module script, before app.js');
+  const src = readFileSync(new URL('../clubhouse/desk-boot.js', import.meta.url), 'utf8');
+  assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1].split('?')[0]), ['./desk-ui.js'], 'it needs nothing from the game');
+  const ui = readFileSync(new URL('../clubhouse/desk-ui.js', import.meta.url), 'utf8');
+  assert.deepEqual([...ui.matchAll(/from '([^']+)'/g)].map((m) => m[1].split('?')[0]), ['./desk.js']);
+  assert.match(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /^\/\*\*[\s\S]*export const SERVICE_DOORS/);
+  assert.doesNotMatch(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /\bimport\b/);
+  assert.match(readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8'), /import \{ desk \} from '\.\/desk-boot\.js\?v=/);
+});
+
+test('review: the workspace unloads Innovation Engine on sign-out, loss of membership and account switch', () => {
+  const ws = readFileSync(new URL('../clubhouse/ie-workspace.js', import.meta.url), 'utf8');
+  assert.match(ws, /if \(loadedFor && \(!member \|\| loadedFor !== userId\)\) \{ unload\(/);
+  assert.match(ws, /frame\.src = 'about:blank'/);
+  assert.match(ws, /frame\.setAttribute\('inert', ''\)/);
+  assert.match(ws, /export const HANDOFF_MS = 1500;/);
+  assert.match(ws, /event\.source !== frame\.contentWindow \|\| !loadedFor\) return;/);
 });
 
 test('POSTCARDS inside the Back Room lists your postcards and keeps you there', () => {

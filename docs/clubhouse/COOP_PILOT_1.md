@@ -20,12 +20,13 @@ hidden, so there is no background polling.
 |---|---|---|
 | Tab goes into the background (`visibilitychange` → hidden) | temporary | one `clubhouse_coop_away` call; with the new migration the server holds the seat for **5 minutes** after the lease lapses; the others see "X has stepped away for a moment", then "X is back" |
 | Back within the grace period | — | next normal sync renews presence; the server clears *away*; you see "Welcome back. Your lantern stayed lit" |
+| The hold itself | — | tied on the server to the Auth session that declared it (the JWT's `session_id`, presence's live-session rule). It lasts at most 6 min 30 s from going away, and only while that session is still signed in. The seat is inert while held: acting needs a live lease for that member and tab |
 | Not back in time | — | stepped out as `away`; the others see "X's lantern burns low and goes out while they're away"; you see why when you return |
 | QUIT | deliberate | `clubhouse_coop_leave` at once (unchanged) |
 | Hide me (this tab or another tab of the account) | deliberate | leave at once (unchanged) |
-| Sign out | deliberate | leave at once in this tab, **and now in the account's other tabs**, including background ones, while their sign-in still works |
+| Sign out | deliberate | leave at once in this tab, and in the account's other tabs, including background ones, while their sign-in still works. If a background tab can't be reached, the server still ends its hold at the next reconcile (at most about a minute, the cleanup job), because signing out deletes the Auth session the hold is tied to |
 | Closing or navigating away (`pagehide`) | deliberate | leave at once (unchanged) |
-| Account switch in the same tab | deliberate | the old account's round is dropped in the browser and its lease lapses within 90 s (unchanged). One known gap: if that tab had *already* stepped away and a different account signs in elsewhere **without** signing out first, the old seat can be held for up to the 5-minute grace period |
+| Account switch | deliberate | **Not away:** the browser drops the old account's round and its lease lapses within 90 s (unchanged; never held). **Already away, with a sign-out first** (the site's normal path: sign-in is offered only when signed out): the hold ends at the next reconcile, as for sign-out. **Already away, and another account signs in without any sign-out:** the only case still held. It is bounded by the hold: at most 6 min 30 s from going away, the seat inert, visible only to that round's participants as "stepped away", then stepped out and its name forgotten. Closing it fully would need the browser to leave with the old account's token after the switch; not done, to keep tokens out of the Clubhouse's code |
 | Revoked eligibility: multiplayer off, removed from the pilot, silenced, profile hidden or incomplete, block | deliberate | stepped out on the next reconcile; an *away* hold never protects these |
 | Lost connection or a crashed tab | — | no away call, so the lease lapses as before (90 s) |
 

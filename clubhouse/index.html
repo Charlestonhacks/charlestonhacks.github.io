@@ -91,30 +91,30 @@
   <dialog id="desk" class="desk" aria-labelledby="deskTitle">
     <div class="desk-head"><h2 id="deskTitle" tabindex="-1" autofocus>Member Desk</h2><button type="button" id="deskClose" class="desk-close">Close</button></div>
     <p class="legend">Every CharlestonHacks member service, one tap each. No puzzles needed; the adventure is still here when you close the desk.</p>
+    <p id="deskNote" class="desk-note" role="status" hidden>The Clubhouse adventure couldn't start in this browser. Every link on this desk still works.</p>
     <section class="desk-sec" aria-labelledby="deskAcctH"><h3 id="deskAcctH">Your account</h3>
       <p id="deskWho" class="line">Checking sign-in…</p>
       <p id="deskSignin" class="auth-row" hidden><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
       <p id="deskSignoutRow" hidden><button type="button" id="deskSignout" class="link">Sign out</button></p>
     </section>
     <section class="desk-sec" aria-labelledby="deskH-happening"><h3 id="deskH-happening">Happening</h3>
+      <p id="deskEventFilters" class="desk-filters" role="group" aria-label="Show upcoming events from" hidden><button type="button" class="desk-filter" data-source-filter="charlestonhacks" aria-pressed="true">★ CharlestonHacks</button><button type="button" class="desk-filter" data-source-filter="community" aria-pressed="true">Community</button> <span id="deskEventStatus" class="sr" aria-live="polite"></span></p>
       <div id="deskEvents" class="desk-evbox">Loading the calendar…</div>
       <ul class="desk-list">
         <li data-service="events"><a href="/Poster.html?returnTo=clubhouse">Events &amp; posters</a> · <a href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer">All events on Meetup ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">Upcoming community events on this desk, the dated poster archive, and every event on Meetup.</span><button type="button" class="link desk-place" data-go="lobby" data-thing="bulletin board">Lobby: bulletin board</button></li>
+      </ul>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-talk"><h3 id="deskH-talk">Talk</h3>
+      <ul class="desk-list">
+        <li data-service="chat"><button type="button" class="desk-primary" data-run="guestbook" data-href="/bbs.html">Community discussion: the Guestbook</button> · <a class="desk-legacy" href="/bbs.html">The full BBS (legacy page)</a><span class="desk-blurb">The community's kept conversation, read and signed right here. It is the BBS's general board, so nothing is split.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="terminal">Lounge: terminal</button></li>
+        <li data-service="discord"><a href="https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384" target="_blank" rel="noopener noreferrer">Discord ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">The CharlestonHacks Discord community.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="speaker">Lounge: speaker</button></li>
+        <li data-service="nearify"><a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">Meet people at events and follow up with context.</span><button type="button" class="link desk-place" data-go="roof" data-thing="pocket radio">Roof: pocket radio</button></li>
       </ul>
     </section>
     <section class="desk-sec" aria-labelledby="deskH-build"><h3 id="deskH-build">Build</h3>
       <ul class="desk-list">
         <li data-service="innovation"><a href="/clubhouse/innovation-engine.html">Innovation Engine</a><span class="desk-blurb">Projects, connections and collaboration, signed in with your member account.</span><button type="button" class="link desk-place" data-go="workshop" data-thing="pneumatic tube">Workshop: pneumatic tube</button></li>
         <li data-service="sandbox"><a href="/experimental.html?returnTo=clubhouse">Sandbox experiments</a><span class="desk-blurb">Experimental projects and prototypes.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="lab shelf">Sandbox: lab shelf</button></li>
-        <li data-service="ie-hackathon"><a href="https://hackathon-chs-git-main-maxs-projects-ff8c32db.vercel.app/" target="_blank" rel="noopener noreferrer">IE Hackathon ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">The Innovation Engine hackathon project.</span><button type="button" class="link desk-place" data-go="workshop" data-thing="hackathon banner">Workshop: hackathon banner</button></li>
-        <li data-service="hacker-theater"><a href="/hackertheater/">Hacker Theater</a><span class="desk-blurb">The interactive presentation demo.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="projector">Sandbox: projector</button></li>
-      </ul>
-    </section>
-    <section class="desk-sec" aria-labelledby="deskH-talk"><h3 id="deskH-talk">Talk</h3>
-      <ul class="desk-list">
-        <li data-service="chat"><a href="/bbs.html">Community Chat</a> · <button type="button" class="link" data-run="guestbook">Read the Guestbook here</button><span class="desk-blurb">The CharlestonHacks BBS. Its general board is also the Guestbook, readable right here.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="terminal">Lounge: terminal</button></li>
-        <li data-service="discord"><a href="https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384" target="_blank" rel="noopener noreferrer">Discord ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">The CharlestonHacks Discord community.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="speaker">Lounge: speaker</button></li>
-        <li data-service="nearify"><a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">Meet people at events and follow up with context.</span><button type="button" class="link desk-place" data-go="roof" data-thing="pocket radio">Roof: pocket radio</button></li>
       </ul>
     </section>
     <section class="desk-sec" aria-labelledby="deskH-community"><h3 id="deskH-community">Community</h3>
@@ -131,7 +131,15 @@
       </ul>
       <p class="desk-follow"><a href="https://www.linkedin.com/company/charlestonhacks" target="_blank" rel="noopener noreferrer">LinkedIn ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.instagram.com/charlestonhacks/" target="_blank" rel="noopener noreferrer">Instagram ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.facebook.com/charlestonhacks" target="_blank" rel="noopener noreferrer">Facebook ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="mailto:hello@charlestonhacks.com">Email us</a></p>
     </section>
+    <details class="desk-sec desk-past"><summary><h3 id="deskH-past">From past events</h3> <span class="dim">(hidden by default on the old portal)</span></summary>
+      <ul class="desk-list">
+        <li data-service="ie-hackathon"><a href="https://hackathon-chs-git-main-maxs-projects-ff8c32db.vercel.app/" target="_blank" rel="noopener noreferrer">Hackathon Innovation Engine ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">A MedTech hackathon project (startups and experts at MUSC), on a Vercel preview address run outside CharlestonHacks.</span><button type="button" class="link desk-place" data-go="workshop" data-thing="hackathon banner">Workshop: hackathon banner</button></li>
+        <li data-service="hacker-theater"><a href="/hackertheater/">Hacker Theater control room</a><span class="desk-blurb">The moderator control room from the Hacker Theater night: a presentation tool, not a member service.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="projector">Sandbox: projector</button></li>
+      </ul>
+    </details>
   </dialog>
+  <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220e"></script>
   <script type="module" src="/clubhouse/app.js?v=20261220e"></script>
 </body>
 </html>
