@@ -265,6 +265,9 @@ function followAccount() {
 }
 function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
+  // Loading an unnamed adventure prints the member prompt in engine.boot().
+  // Only offer it here if identity resolves later or the guest slot is kept.
+  offeredName = false;
   clearRealLog(); // another person's view of who was here doesn't carry over
   // Members-only Innovation Engine lists, idea card and pending confirmations don't carry over either.
   out.querySelectorAll('.ws').forEach((p) => p.remove());
@@ -276,10 +279,12 @@ function switchSlot(next) {
     const kept = progress.claimGuest(next);
     const saved = progress.setOwner(next);
     if (kept) { note('You\'re signed in. This adventure is now saved for your account in this browser.'); return; }
+    offeredName = real.identity().state === 'member';
     game.load(saved, saved ? 'You\'re signed in. Here\'s the adventure saved for this account in this browser. The one you were playing is kept for when you\'re signed out.' : 'You\'re signed in. Starting a fresh adventure for this account.');
     return;
   }
   const saved = progress.setOwner(next);
+  offeredName = real.identity().state === 'member';
   game.load(saved, next ? 'Switched accounts. Showing the adventure saved for this account in this browser.' : 'Signed out. Your adventure stays saved for your account; sign in to pick it up again.');
 }
 
@@ -293,7 +298,7 @@ const real = createReal({ onChange: (what) => {
   }
 } });
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
-// the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk (the /hub.html entrance).
+// the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk.
 $('#deskOpenPanel').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); desk.open(); });
 
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.

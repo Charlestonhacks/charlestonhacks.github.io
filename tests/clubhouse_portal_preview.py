@@ -174,6 +174,7 @@ def main():
             page.wait_for_timeout(800)
             check(page.locator('#deskBtn').is_visible() and page.locator('#panelBtn').is_visible() and page.locator('#ea').is_visible(), f'{width}px: Desk, Early access and Panel fit in the status bar')
             check(not page.locator('#desk').is_visible(), f'{width}px: normal Clubhouse entrance')
+            check(page.inner_text('#out').count('Type YES to use your first name') == 1, f'{width}px: one member name prompt')
             if shots:
                 page.screenshot(path=str(shots / f'entrance-{width}.png'))
             box = page.locator('#status').bounding_box()
