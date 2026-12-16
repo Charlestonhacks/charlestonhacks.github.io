@@ -169,7 +169,7 @@ def main():
         # bypass_csp only so axe can be injected; the reload pass below runs under the real CSP.
         ctx, page, errors, outside = page_for(b, visitor, axe=bool(args.axe))
         html = page.content()
-        check('noindex' in html, 'noindex directive present')
+        check('<meta name="robots" content="index, follow">' in html and 'rel="canonical"' in html, 'indexable Member Portal with a canonical address')
         check(page.inner_text('#who') == 'Visiting · not signed in', 'visitor identity shown')
         type_cmds(page, ['sam', '1 4', 'n', 'read board'])
         t = out_text(page)
@@ -411,10 +411,10 @@ def main():
             if mobile:
                 page.tap('#signinTop'); page.wait_for_timeout(400)
                 check(page.locator('#side').is_visible() and page.evaluate("document.activeElement && document.activeElement.dataset.auth") == 'google', 'on iPhone, Sign in opens the panel on the provider buttons')
-                page.tap('[data-auth="google"]')
+                page.tap('#signinBox [data-auth="google"]')
             else:
-                check(page.locator('[data-auth="google"]').is_visible() and page.locator('[data-auth="github"]').is_visible(), 'Google and GitHub buttons in the panel (desktop)')
-                page.click('[data-auth="google"]')
+                check(page.locator('#signinBox [data-auth="google"]').is_visible() and page.locator('#signinBox [data-auth="github"]').is_visible(), 'Google and GitHub buttons in the panel (desktop)')
+                page.click('#signinBox [data-auth="google"]')
             page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
             oauth = page.evaluate("JSON.parse(localStorage.getItem('__fake_oauth'))")
             check(oauth['provider'] == 'google' and oauth['options']['redirectTo'] == BASE + '/clubhouse/' and oauth['options']['queryParams'] == {'prompt': 'select_account'},
@@ -439,16 +439,16 @@ def main():
             check('Front Porch' in page.inner_text('#stRoom'), f'signed-out play carries on as a guest ({label})')
             if not mobile:
                 # Account switching: another member gets their own (fresh) adventure, never Ada's
-                page.click('[data-auth="github"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
+                page.click('#signinBox [data-auth="github"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
                 check(page.text_content('#who') == 'Signed in as Ben Test' and 'Lobby' not in page.inner_text('#stRoom'), 'switching to another account works and never shows the previous member\'s adventure')
                 page.click('#signoutBtn'); page.wait_for_timeout(600)
-                page.click('[data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
+                page.click('#signinBox [data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1200)
                 check(page.text_content('#who') == 'Signed in as Ada Test' and 'Lobby' in page.inner_text('#stRoom'), 'signing back in brings Ada\'s adventure back')
                 page.click('#signoutBtn'); page.wait_for_timeout(600)
                 type_cmds(page, ['look'])
                 # Cancelled at the provider
                 outcome['mode'] = 'cancel'
-                page.click('[data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1000)
+                page.click('#signinBox [data-auth="google"]'); page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1000)
                 check(page.url == BASE + '/clubhouse/' and 'cancelled' in page.text_content('#authNote') and page.text_content('#who') == 'Visiting · not signed in', 'a cancelled sign-in returns with a plain note')
                 # The game's own SIGN IN command offers the same buttons
                 type_cmds(page, ['sign in'])

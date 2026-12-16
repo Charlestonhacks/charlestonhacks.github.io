@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, follow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co; frame-src https://deckerd451.github.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Innovation Engine · Member Portal · CharlestonHacks</title>
+  <meta name="description" content="Innovation Engine inside the CharlestonHacks Member Portal, signed in with your member account.">
+  <link rel="canonical" href="https://charlestonhacks.com/clubhouse/innovation-engine.html">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220d">
+</head>
+<body class="ws">
+  <header class="ws-bar">
+    <a class="ws-back" href="/clubhouse/">← Back to the Clubhouse</a>
+    <h1>Innovation Engine</h1>
+    <div class="ws-acct" id="portal-account-controls" hidden>
+      <span id="portal-account-name">Signed in</span>
+      <button type="button" id="portal-sign-out" class="link">Sign out</button>
+    </div>
+  </header>
+  <main class="ws-main">
+    <section class="ws-gate" id="portal-buildspace-auth-gate" aria-labelledby="wsGateH">
+      <h2 id="wsGateH">Sign in to open Innovation Engine</h2>
+      <p>Use the Google or GitHub account linked to your CharlestonHacks membership. You'll come back to this page after sign-in.</p>
+      <p class="auth-row"><button type="button" class="auth-btn" data-portal-provider="google">Continue with Google</button><button type="button" class="auth-btn" data-portal-provider="github">Continue with GitHub</button></p>
+      <p id="portal-buildspace-auth-feedback" class="legend" role="status" aria-live="polite" hidden></p>
+      <p id="wsNoProfile" class="legend" hidden>This account has no active CharlestonHacks member profile yet. <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer">Open Innovation Engine on its own site ↗<span class="sr"> (opens in a new tab)</span></a> to finish it.</p>
+    </section>
+    <p class="ws-status legend" id="portal-buildspace-auth-status" role="status" hidden>Loading your signed-in member workspace…</p>
+    <iframe id="portal-buildspace-frame" class="ws-frame" title="CharlestonHacks Innovation Engine" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
+  </main>
+  <!-- ie-workspace.js first, so it is listening before portal-auth-bridge.js reports the sign-in check. -->
+  <script type="module" src="/clubhouse/ie-workspace.js?v=20261220d"></script>
+  <script type="module" src="/assets/js/portal-auth-bridge.js?v=20261220d"></script>
+</body>
+</html>

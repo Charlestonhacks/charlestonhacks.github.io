@@ -3,18 +3,19 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220c';
-import { createReal, safeHttps } from './real.js?v=20261220c';
-import { createPresenceUI } from './presence-ui.js?v=20261220c';
-import { createPresenceStory } from './presence-story.js?v=20261220c';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220c';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220c';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220c';
-import { createYarnWall } from './yarnwall-view.js?v=20261220c';
-import { createGuestbook } from './guestbook-view.js?v=20261220c';
-import { createAnalytics } from './analytics.js?v=20261220c';
-import { createAccount, PROVIDERS } from './account.js?v=20261220c';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220c';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220d';
+import { createReal, safeHttps } from './real.js?v=20261220d';
+import { createPresenceUI } from './presence-ui.js?v=20261220d';
+import { createPresenceStory } from './presence-story.js?v=20261220d';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220d';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220d';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220d';
+import { createYarnWall } from './yarnwall-view.js?v=20261220d';
+import { createGuestbook } from './guestbook-view.js?v=20261220d';
+import { createAnalytics } from './analytics.js?v=20261220d';
+import { createAccount, PROVIDERS } from './account.js?v=20261220d';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220d';
+import { desk } from './desk-boot.js?v=20261220d';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -162,6 +163,7 @@ function renderSide() {
   const yarn = $('#yarn');
   yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
   presenceUI.render();
+  if (desk.isOpen()) desk.render();
   $('#saveNote').textContent = !progress.available
     ? 'This browser isn\'t letting the Clubhouse save (private browsing or blocked site data). Your adventure ends when you close it.'
     : progress.owner ? `Early access. Your adventure saves in this browser for ${id.state === 'member' ? id.name : 'this account'}.` : 'Early access. Your adventure saves in this browser. Sign in to keep it with your account.';
@@ -263,6 +265,9 @@ function followAccount() {
 }
 function switchSlot(next) {
   if (slotKey(next) === progress.key) return;
+  // Loading an unnamed adventure prints the member prompt in engine.boot().
+  // Only offer it here if identity resolves later or the guest slot is kept.
+  offeredName = false;
   clearRealLog(); // another person's view of who was here doesn't carry over
   // Members-only Innovation Engine lists, idea card and pending confirmations don't carry over either.
   out.querySelectorAll('.ws').forEach((p) => p.remove());
@@ -274,10 +279,12 @@ function switchSlot(next) {
     const kept = progress.claimGuest(next);
     const saved = progress.setOwner(next);
     if (kept) { note('You\'re signed in. This adventure is now saved for your account in this browser.'); return; }
+    offeredName = real.identity().state === 'member';
     game.load(saved, saved ? 'You\'re signed in. Here\'s the adventure saved for this account in this browser. The one you were playing is kept for when you\'re signed out.' : 'You\'re signed in. Starting a fresh adventure for this account.');
     return;
   }
   const saved = progress.setOwner(next);
+  offeredName = real.identity().state === 'member';
   game.load(saved, next ? 'Switched accounts. Showing the adventure saved for this account in this browser.' : 'Signed out. Your adventure stays saved for your account; sign in to pick it up again.');
 }
 
@@ -290,6 +297,10 @@ const real = createReal({ onChange: (what) => {
     note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
   }
 } });
+// The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
+// the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk.
+$('#deskOpenPanel').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); desk.open(); });
+
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
 const story = createPresenceStory();
 // Usage counts (analytics.js): only after the visitor says yes, never while exploring privately,
@@ -324,7 +335,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220d')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -334,7 +345,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220d')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -343,7 +354,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220d')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -401,13 +412,22 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop,
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop, desk,
     yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
-});// First visit or returning: whether this browser already had an adventure when the page opened.
+});
+// The desk itself started first (desk-boot.js), so it works even if the adventure doesn't; this connects it.
+desk.connect({
+  identity: () => real.identity(),
+  events: () => real.events(),
+  canWalk: () => game.mode === 'normal',
+  run: (c) => { run(c); },
+  onSignOut: () => signOut(),
+});
+// First visit or returning: whether this browser already had an adventure when the page opened.
 returningVisit = !!game.state.name;
 
 

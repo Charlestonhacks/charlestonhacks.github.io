@@ -19,8 +19,8 @@ import {
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261220c';
-import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js?v=20261220c';
+} from '/assets/js/events-core.js?v=20261220d';
+import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js?v=20261220d';
 
 export { safeHttps };
 
@@ -30,6 +30,8 @@ export function boardEvent(event, now) {
   const link = event.link || '';
   return {
     title: event.title,
+    // For "Follow up in Innovation Engine" on the Member Desk (desk.js eventContext).
+    startDate: Number.isFinite(event.startMs) ? new Date(event.startMs).toISOString() : '',
     when: formatEventWhen(event),
     location: event.location,
     isCharlestonHacks: event.isCharlestonHacks,
@@ -41,7 +43,7 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220c') } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220d') } = {}) {
   let events = { status: 'loading', featured: null, others: [] };
   let identity = { state: 'checking', name: '' };
   let needs = { status: 'loading', items: [] };
@@ -56,6 +58,9 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       status: feed.status,
       featured: featured ? boardEvent(featured, t) : null,
       others: others.slice(0, 6).map((e) => boardEvent(e, t)),
+      // Every upcoming and ongoing event, in date order (the Member Desk lists them all, with a source filter,
+      // as the former card portal did). The bulletin board keeps its short list above.
+      all: (featured ? [featured, ...others] : others).slice().sort((a, b) => a.startMs - b.startMs).slice(0, 60).map((e) => boardEvent(e, t)),
     };
     onChange('events');
   }

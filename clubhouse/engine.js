@@ -15,8 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220c';
-import { createSolo } from './lantern.js?v=20261220c';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220d';
+import { createSolo } from './lantern.js?v=20261220d';
+import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220d';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -25,7 +26,6 @@ export const CHARACTER_MARK = '◇';
  * https URLs supplied by the real-data adapters. */
 export const DOORS = {
   bbs: { href: '/bbs.html', label: 'CharlestonHacks BBS' },
-  hub: { href: '/hub.html', label: 'member portal' },
   ie: { href: 'https://deckerd451.github.io/innovation-engine/', label: 'Innovation Engine' },
   ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects', label: 'Innovation Engine projects' },
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
@@ -33,6 +33,9 @@ export const DOORS = {
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'CharlestonHacks on Meetup' },
   feedbackEmail: { href: 'mailto:hello@charlestonhacks.com?subject=Clubhouse%20early%20access%20feedback', label: 'hello@charlestonhacks.com' },
   feedbackIssue: { href: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/new?title=Clubhouse%20feedback%3A%20', label: 'open a GitHub issue' },
+  // Member services (desk.js): the former card portal's destinations, each with a place in the building.
+  ...Object.fromEntries(['ieWorkspace', 'discord', 'posters', 'lab', 'hackathon', 'theater', 'news', 'swag', 'avatarGame', 'donate', 'newsletter', 'linkedin', 'instagram', 'facebook', 'email']
+    .map((k) => [k, { href: SERVICE_DOORS[k].href, label: SERVICE_DOORS[k].label }])),
 };
 export const FEEDBACK_ADDRESS = 'hello@charlestonhacks.com';
 
@@ -182,15 +185,15 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   /* ---- rooms */
   const ROOMS = {
     porch: { name: 'Front Porch', exits: { n: 'lobby', in: 'lobby' },
-      d: () => 'You are on the front porch of an old brick warehouse on a side street in Charleston. The porch {ceiling} is painted haint blue, the way porch ceilings here always are. A {swing} creaks in a breeze off the harbor. A worn {doormat} says HI, HACKER. The {door} to the north is propped open with a brick.' },
+      d: () => 'You are on the front porch of an old brick warehouse on a side street in Charleston. The porch {ceiling} is painted haint blue, the way porch ceilings here always are. A {swing} creaks in a breeze off the harbor. A worn {doormat} says HI, HACKER. The {door} to the north is propped open with a brick. Today\'s {newspaper} sticks out of a green {mailbox} by the steps.' },
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
-      d: () => 'A checkerboard-tiled lobby with a long red runner. At the desk sits {HOST}, a beige CRT with a pixel face. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. The lounge is west, the workshop east, the sandbox north, the porch south.' },
+      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell: every member service, no puzzles. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
-      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}. [[THE LANTERN HOUR →|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
+      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}. [[THE LANTERN HOUR →|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
-      d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
+      d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things under a {hackathon banner}. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
-      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
+      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
       d: () => { const t = dayPart(); return `You climb out onto a flat tar roof. ${t === 'night' ? 'The steeples are lit against a deep blue sky, and far off the Ravenel Bridge glows like a harp.' : t === 'dusk' ? 'The sun is going down behind the steeples, turning the harbor pink and gold.' : 'Below, the harbor glitters, and the Ravenel Bridge stretches pale across the Cooper.'} A {hammock} hangs between two vent pipes. A copper {weathervane} spins on the peak${where('pineapple') === 'vane' ? ', topped with a golden pineapple' : ''}. A {pocket radio} sits on the ledge. The ladder leads down.`; } },
     cellar: { name: 'The Archive', dark: true, exits: { u: 'lounge' },
@@ -205,9 +208,13 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     ceiling: { n: ['ceiling'], at: 'porch', fixed: 1, x: 'Haint blue: a pale blue-green meant to fool spirits into thinking it\'s water or sky. It also fools wasps.' },
     swing: { n: ['swing', 'porch swing'], at: 'porch', fixed: 1, x: 'A slatted porch swing. People have decided big things on this swing. [[SIT ON SWING|sit on swing]].' },
     doormat: { n: ['doormat', 'mat'], at: 'porch', fixed: 1, x: () => 'A bristly doormat reading HI, HACKER.' + (S.flags.mat ? '' : ' One corner is lumpy.') },
+    mailbox: { n: ['mailbox', 'green mailbox', 'letters'], at: 'porch', fixed: 1, x: () => { serviceDoor('mailbox'); return null; } },
+    newspaper: { n: ['newspaper', 'paper', 'news'], at: 'porch', fixed: 1, x: () => { serviceDoor('news'); return null; } },
     door: { n: ['door', 'front door'], at: 'porch', fixed: 1, x: 'A heavy door propped open with a brick. Nobody remembers it ever being closed.' },
     lanyard: { n: ['lanyard', 'badge'], at: 'hidden', treasure: 1, x: 'A faded conference lanyard: CHARLESTON HACKER MEET 1989. A prop, but a lovely one.' },
     host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal. It reads the real CharlestonHacks calendar and knows whether you\'re signed in. [[TALK TO HOST|talk to host]].' },
+    memberdesk: { n: ['member desk', 'front desk', 'bell', 'brass bell'], at: 'lobby', fixed: 1, x: () => { openDesk(); return null; } },
+    swagrack: { n: ['swag rack', 'rack', 'tees', 'swag'], at: 'lobby', fixed: 1, x: () => { serviceDoor('swag'); return null; } },
     guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: () => (io.guestbook
       ? 'A coffee-ringed leather guestbook. The front pages are the real community Guestbook: what members write here is kept for the community. [[OPEN THE GUESTBOOK|guestbook]] [[SIGN IT|sign guestbook]]\nThe back pages hold the characters\' old entries and margin doodles from this browser: [[READ THE OLD PAGES|old pages]]'
       : 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.') },
@@ -219,6 +226,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     trapdoor: { n: ['trap door', 'trapdoor', 'hatch'], at: 'lounge', fixed: 1, hide: () => !S.flags.rug, x: () => (S.flags.trap ? 'Open. A ladder leads down into the dark.' : 'A wooden trap door with an iron ring. Closed.') },
     kettle: { n: ['kettle', 'espresso machine', 'counter', 'menu'], at: 'lounge', fixed: 1, x: 'A chrome espresso machine with two pressure gauges like eyes. Everything is free, and imaginary. [[ORDER|order]].' },
     jukebox: { n: ['jukebox', 'music'], at: 'lounge', fixed: 1, x: 'It composes as it plays, so nobody hears the same song twice. [[PLAY JUKEBOX|play jukebox]].' },
+    speaker: { n: ['speaker', 'wall speaker', 'discord'], at: 'lounge', fixed: 1, x: () => { serviceDoor('discord'); return null; } },
     yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open('object'); return 'You step up to the corkboard.'; } return yarnText(); } },
     card: { n: ['question card', 'card', 'question', 'table'], at: 'lounge', fixed: 1, x: () => cardText() },
     terminal: { n: ['terminal', 'bbs', 'green terminal'], at: 'lounge', fixed: 1, x: () => { bbsDoor(); return null; } },
@@ -229,11 +237,15 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     spark: { n: ['spark machine', 'slot machine', 'lever', 'spark'], at: 'workshop', fixed: 1, x: 'Three reels and a lever. PULL FOR AN IDEA. The ideas are random; what you do with them is real. [[PULL LEVER|pull lever]].' },
     pegboard: { n: ['pegboard', 'index cards', 'cards', 'needs'], at: 'workshop', fixed: 1, x: () => { readNeeds(); return where('screwdriver') === 'workshop' || where('worklight') === 'workshop' ? `Among the tools hang ${[where('screwdriver') === 'workshop' ? 'a yellow {screwdriver}' : '', where('worklight') === 'workshop' ? 'a rechargeable {work light}' : ''].filter(Boolean).join(' and ')}.` : null; } },
     tube: { n: ['pneumatic tube', 'tube', 'innovation engine', 'engine'], at: 'workshop', fixed: 1, x: () => { engineDoor(); return null; } },
+    banner: { n: ['hackathon banner', 'banner', 'hackathon'], at: 'workshop', fixed: 1, x: () => { serviceDoor('hackathon'); return null; } },
     projectboard: { n: ['project board', 'cork board', 'corkboard'], at: 'workshop', fixed: 1, x: () => { if (io.workshop) io.workshop.command('projects', 'projects'); else engineDoor(); return null; } },
     screwdriver: { n: ['screwdriver'], at: 'workshop', quiet: 1, x: 'A yellow-handled flathead.' },
     worklight: { n: ['work light', 'light', 'lamp', 'flashlight'], at: 'workshop', quiet: 1, x: () => 'A chunky rechargeable work light, currently ' + (S.flags.lit ? 'on.' : 'off.') },
     mural: { n: ['mural', 'wall', 'pixels'], at: 'sandbox', fixed: 1, x: () => { io.print({ kind: 'mural', rows: S.mural.slice() }); return 'One wall, every pixel shared with whoever plays in this browser. [[PAINT MURAL TEAL|paint mural teal]], or try pink, yellow, blue, green, red, violet, white.'; } },
     cabinet: { n: ['game cabinet', 'cabinet', 'arcade', 'games', 'shelf'], at: 'sandbox', fixed: 1, x: () => { cabinetMenu(); return null; } },
+    labshelf: { n: ['lab shelf', 'experiments', 'sandbox experiments'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('lab'); return null; } },
+    projector: { n: ['projector', 'sheet', 'hacker theater', 'theater'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('theater'); return null; } },
+    cardtable: { n: ['card table', 'avatar cards', 'avatar game', 'matching game'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('avatarGame'); return null; } },
     theremin: { n: ['theremin'], at: 'sandbox', fixed: 1, x: 'A wooden theremin, out of tune on purpose. [[PLAY THEREMIN|play theremin]].' },
     pit: { n: ['ball pit', 'pit', 'balls'], at: 'sandbox', fixed: 1, x: 'Chest-deep plastic balls in every color. Things get lost in here. [[SEARCH PIT|search pit]].' },
     duck: { n: ['duck', 'rubber duck'], at: 'sandbox', fixed: 1, x: 'A rubber duck. It has debugged more code than anyone. [[TALK TO DUCK|talk to duck]].' },
@@ -287,6 +299,29 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     }
     award('doors');
   }
+  /* ---- member services (desk.js): each one also has a place in the building, and works from anywhere */
+  const SERVICE_TEXT = {
+    news: () => out(`The newspaper is the real CharlestonHacks News: updates and community stories. Read it: ${door('news', 'Open News')}.`),
+    mailbox: () => out(`The mailbox takes real letters. ${door('newsletter', 'Get the newsletter')} · ${door('donate', 'Sponsor or donate')} · ${door('email', 'Email hello@charlestonhacks.com')}\nFollow along: ${door('linkedin', 'LinkedIn')} · ${door('instagram', 'Instagram')} · ${door('facebook', 'Facebook')}`),
+    swag: () => out(`Sample tees on hangers, each with a tally card. The vote is real: ${door('swag', 'Open Swag Vote')}.`),
+    discord: () => out(`The speaker carries the real CharlestonHacks Discord, with its own sign-in and rules. The Clubhouse doesn't read it. ${door('discord', 'Open Discord')}.`),
+    hackathon: () => out(`The banner says IE HACKATHON in iron-on letters, left over from a MedTech hackathon with MUSC. Its project page is real but run outside CharlestonHacks: ${door('hackathon', 'Open the Hackathon Innovation Engine')}.`),
+    lab: () => out(`Jars of half-finished ideas, labelled by hand. These are CharlestonHacks' real experiments and prototypes: ${door('lab', 'Open Sandbox experiments')}.`),
+    theater: () => out(`The projector clicks on and throws a title card onto the sheet: HACKER THEATER. It's the real control room from that night's show, kept for the record: ${door('theater', 'Open the Hacker Theater control room')}.`),
+    avatarGame: () => out(`Avatar cards, face down, in pairs somewhere. The real game is on the site: ${door('avatarGame', 'Play the Avatar Matching Game')}.`),
+    posters: () => out(`Every CharlestonHacks event poster, dated: ${door('posters', 'Open the poster archive')} · ${door('meetup', 'All events on Meetup')}.`),
+  };
+  function serviceDoor(id) { SERVICE_TEXT[id](); award('doors'); }
+  const SERVICE_WORDS = {
+    news: /^(news|read news|read newspaper|newspaper)$/, mailbox: /^(newsletter|subscribe|donate|donations|sponsor|sponsorship|support|contact|email|social|follow)$/,
+    swag: /^(swag|swag vote|vote swag)$/, discord: /^discord$/, hackathon: /^(hackathon|ie hackathon)$/, lab: /^(experiments|sandbox experiments|lab)$/,
+    theater: /^(theater|theatre|hacker theater|hacker theatre)$/, avatarGame: /^(avatar game|matching game|avatar matching game|card game)$/, posters: /^(posters|poster archive|poster)$/,
+  };
+  function openDesk() {
+    if (io.desk) { io.desk.open(); out('You ring the brass bell. HOST slides the member desk across: every member service, one tap each. (Close it to come back here.)', 'amb'); }
+    else out(`Member services: ${door('ieWorkspace', 'Innovation Engine')} · ${door('bbs', 'Community Chat')} · ${door('discord', 'Discord')} · ${door('nearify', 'Nearify')} · ${door('news', 'News')} · ${door('posters', 'Posters')}`);
+  }
+
   function feedback() {
     out('EARLY ACCESS', 'room');
     out('The Clubhouse is new and still changing. Tell us what delighted you, what confused you, or what you wish were here. Your adventure state is not sent with it.');
@@ -296,6 +331,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function engineDoor() {
     out('The brass tube hisses. It runs straight to the real Innovation Engine, where projects, collaborators and team formation live under their own sign-in and permissions.');
+    out(`Work in it with your member sign-in: ${door('ieWorkspace', 'Open your Innovation Engine workspace')}.`);
     if (io.workshop) io.workshop.menu();
     else out(`${door('ieProjects', 'Browse projects')} · ${door('ieOpportunities', 'Opportunities')} · ${door('ie', 'Open Innovation Engine')}`);
     out('Got an idea? NEW PROJECT starts an idea card, or pull the Spark Machine lever. Nothing reaches Innovation Engine until you confirm.', 'amb');
@@ -416,6 +452,12 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
         return;
       }
     }
+    // The Member Desk opens from anywhere, in any mode: it is never taken as a name or a game move.
+    if (DESK_WORDS.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) {
+      openDesk();
+      if (mode === 'name') out('(The question above is still waiting for your answer.)', 'amb');
+      return;
+    }
     // The Lantern Hour needs no gameplay either: LANTERN HOUR at the name or interest questions opens it, never becomes a name.
     if ((mode === 'name' || mode === 'tags') && LANTERN_WORDS.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) { startLantern(false); save(); return; }
     if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
@@ -459,10 +501,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'map') return mapText();
     if (['who', 'who is here', 'whos here'].includes(t)) return who();
     if (['real', 'status', 'whats real', 'what is real', 'about'].includes(t)) return realStatus();
-    if (['events', 'calendar', 'read board', 'read bulletin board'].includes(t)) { if (S.room !== 'lobby') { out('The calendar is on the lobby bulletin board.'); return false; } return readEvents(); }
+    if (['events', 'calendar', 'read board', 'read bulletin board'].includes(t)) { if (S.room !== 'lobby') { out('The calendar is on the lobby bulletin board. Or open the [[MEMBER DESK|desk]]: it lists the events from anywhere.'); return false; } return readEvents(); }
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
     if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
+    for (const id in SERVICE_WORDS) if (SERVICE_WORDS[id].test(t)) { serviceDoor(id); return false; }
     if (io.coop && io.coop.enabled() && SHARED_WORDS.test(t)) { sharedInvite(); return false; }
     if (io.coop && io.coop.enabled() && JOIN_WORDS.test(t)) { sharedJoin(); return false; }
     if (io.coop && io.coop.enabled() && /^(not now|not now lantern|lantern not now|no thanks lantern)$/.test(t) && io.coop.invitation()) { io.coop.decline(); return false; }
@@ -479,7 +522,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       if (real.identity().state === 'visitor') out('You\'re not signed in.'); else if (io.account) { out('Signing out…', 'amb'); io.account('signout'); }
       return false;
     }
-    if (['doors', 'links'].includes(t)) { out(`${io.guestbook ? 'Kept conversation: [[THE GUESTBOOK|guestbook]] (here, no new tab)\nReal doors: ' : `Real doors: ${door('bbs', 'BBS (in the lounge)')} · `}${door('ie', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('meetup', 'Events on Meetup')} · ${door('hub', 'Member portal')}`); return false; }
+    if (['doors', 'links'].includes(t)) { out(`${io.guestbook ? 'Kept conversation: [[THE GUESTBOOK|guestbook]] (here, no new tab)\nReal doors: ' : `Real doors: ${door('bbs', 'BBS (in the lounge)')} · `}${door('ieWorkspace', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('discord', 'Discord')} · ${door('meetup', 'Events on Meetup')} · ${door('posters', 'Posters')} · ${door('news', 'News')}\nEvery member service, in one place: [[THE MEMBER DESK|desk]]`); return false; }
     if (['yarn', 'threads', 'yarn wall', 'open yarn wall', 'corkboard'].includes(t)) {
       if (io.yarnwall) { out('The Yarn Wall unrolls: red yarn for the characters, green for real connections. (YARN TEXT for a plain list.)', 'amb'); io.yarnwall.open(); return false; }
       out(yarnText()); return false;
@@ -981,6 +1024,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
+  Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more
   Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
   Guestbook: GUESTBOOK (read, anywhere), SIGN GUESTBOOK words (kept; members) · OLD PAGES, DOODLE words (fictional)
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
@@ -1115,7 +1159,8 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('An interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
+    out('The CharlestonHacks Member Portal, as an interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
+    out(`Every member service is at the [[MEMBER DESK|desk]] (the Desk button at the top): Innovation Engine, chat, Discord, events, news and more. No puzzles needed; the adventure is here whenever you want it.`, 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); }
     else {
