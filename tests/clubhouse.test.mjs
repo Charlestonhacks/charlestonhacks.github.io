@@ -232,6 +232,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS, COOP_SYNC, \.\.\.COOP_CALLS\]\);/);
   const co = readFileSync(new URL('coop.js', dir), 'utf8');
   assert.match(co, /export const COOP_ENABLED = false;/, 'multiplayer ships switched off');
+  const app = readFileSync(new URL('app.js', dir), 'utf8');
+  assert.match(app, /const COOP_OPT_IN = new URLSearchParams\(location\.search\)\.get\('coop'\) === '1';/, 'multiplayer only by explicit opt-in on the page address');
+  assert.match(app, /enabled: COOP_ENABLED \|\| COOP_OPT_IN,/);
   assert.match(co, /export const COOP_SYNC = 'clubhouse_coop_sync';/);
   assert.match(co, /export const COOP_CALLS = Object\.freeze\(\['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave'\]\);/);
   assert.match(ui, /const isCoop = coopOn && COOP_CALLS\.includes\(fn\);/, 'multiplayer calls only while multiplayer is on');

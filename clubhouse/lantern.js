@@ -65,7 +65,7 @@ const THEMES = {
   sky: { name: 'The Night Sky Nook', test: (s) => (s.flags.skylight ? 2 : 0) + (s.flags.looked && s.flags.skylight ? 1 : 0) + (s.flags.skylight && amps(s) <= 1 ? 1 : 0),
     line: (s) => `${cap(phrase(['the skylight scraped clear', s.flags.looked && 'the telescope on Orion', 'beanbags arranged for looking up']))}.` },
   dance: { name: 'The 1987 Dance Floor', test: (s) => (on(s, 'disco') ? 2 + (on(s, 'fog') || on(s, 'lights') ? 1 : 0) : 0),
-    line: (s) => `${cap(phrase(['the mirror ball turning', on(s, 'fog') && 'fog on the floor', on(s, 'lights') && 'string lights overhead', on(s, 'radio') && s.flags.station >= 0 && 'the radio finding something to dance to']))}, on a floor that clearly remembers how.` },
+    line: (s) => `${cap(phrase(['the mirror ball turning', on(s, 'fog') && 'fog curling around everyone\'s ankles', on(s, 'lights') && 'string lights overhead', on(s, 'radio') && s.flags.station >= 0 && 'the radio finding something to dance to']))}, on a floor that clearly remembers how.` },
   tinker: { name: 'The Tinker Annex', test: (s) => (on(s, 'iron') ? 2 + on(s, 'lights') : 0),
     line: (s) => `${cap(phrase(['the soldering station warm', on(s, 'lights') && 'string lights overhead', 'a workbench cleared for whatever comes next']))}.` },
 };
