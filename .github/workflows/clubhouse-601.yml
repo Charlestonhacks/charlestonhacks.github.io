@@ -1,0 +1,40 @@
+name: Clubhouse issue 601 delivery check
+on:
+  push:
+    branches: [codex/clubhouse-audit-601]
+permissions: {}
+jobs:
+  observe:
+    permissions:
+      contents: read
+      pages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          main=$(gh api repos/{owner}/{repo}/branches/main --jq .commit.sha)
+          gh api repos/{owner}/{repo}/pages/builds/latest | jq -e --arg sha "$main" '.status=="built" and .commit==$sha'
+          git fetch --depth=1 origin "$main"
+          git archive "$main" clubhouse | tar -x -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          python3 -B "$GITHUB_WORKSPACE/_evolution/audit.py" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$main" = "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)"
+  notify:
+    needs: observe
+    if: always() && github.run_attempt == '1'
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.observe.result }}
+        run: |
+          gh issue comment 601 -R "$GITHUB_REPOSITORY" --body "@deckerd451 Clubhouse mobile delivery test · One-time live audit result **$RESULT**. [Evidence]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Scheduled operation is pending setup."
