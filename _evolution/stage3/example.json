@@ -1,0 +1,7 @@
+{
+  "base": "226c733487b9ccc9185e386b3a49eec3b0a6fdb9",
+  "decision": "propose",
+  "category": "accessibility",
+  "before": "<button id=\"snd\" type=\"button\" aria-pressed=\"false\">off</button>",
+  "after": "<button id=\"snd\" aria-label=\"Sound\" type=\"button\" aria-pressed=\"false\">off</button>"
+}
