@@ -1,0 +1,21 @@
+name: Clubhouse evolution
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clubhouse-evolution
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main' && vars.CLUBHOUSE_MODE == 'audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 _evolution/audit.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
