@@ -3,19 +3,175 @@ on:
   schedule:
     - cron: '23 9 * * *'
   workflow_dispatch:
+    inputs:
+      undo:
+        description: Optional current evolution commit SHA to reverse
+        type: string
 permissions:
   contents: read
 concurrency:
   group: clubhouse-evolution
   cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 jobs:
   audit:
-    if: github.ref == 'refs/heads/main' && vars.CLUBHOUSE_MODE == 'audit'
+    if: >-
+      github.ref == 'refs/heads/main' && !inputs.undo &&
+      contains(fromJSON('["audit","draft","release"]'), vars.CLUBHOUSE_MODE)
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      key: ${{ steps.plan.outputs.key }}
+      mode: ${{ vars.CLUBHOUSE_MODE }}
+      weekly: ${{ steps.plan.outputs.weekly }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 _evolution/state.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESET: ${{ vars.CLUBHOUSE_RESET }}
+      - run: python3 _evolution/audit.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ vars.CLUBHOUSE_MODE }}
+        run: |
+          echo "weekly=$(date -u +%u)" >> "$GITHUB_OUTPUT"
+          key=$(python3 _evolution/cycle.py choose)
+          echo "Recommendation: ${key:-no change}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $MODE != audit && -n $key ]]; then
+            existing=$(gh pr list --state all --limit 100 --json headRefName,state --jq               ".[] | select(.headRefName | startswith(\"evolution/\")) | select(.state == \"OPEN\" or (.headRefName | endswith(\"-$key\")))")
+            if [[ -z $existing ]]; then echo "key=$key" >> "$GITHUB_OUTPUT"; fi
+          fi
+  validate:
+    needs: audit
+    if: needs.audit.outputs.key || needs.audit.outputs.weekly == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.test.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - id: test
+        env:
+          KEY: ${{ needs.audit.outputs.key }}
+        run: |
+          pip install --quiet playwright==1.49.1
+          python3 -m playwright install --with-deps chromium
+          if [[ -n $KEY ]]; then python3 _evolution/cycle.py prepare "$KEY"; fi
+          digest=$(git hash-object clubhouse/index.html)
+          bash _evolution/gate.sh
+          test "$digest" = "$(git hash-object clubhouse/index.html)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+  review:
+    needs: [audit, validate]
+    if: needs.audit.outputs.key
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      KEY: ${{ needs.audit.outputs.key }}
+      DIGEST: ${{ needs.validate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          python3 _evolution/cycle.py prepare "$KEY"
+          python3 _evolution/review.py "$KEY"
+          test "$DIGEST" = "$(git hash-object clubhouse/index.html)"
+          git diff
+  draft:
+    needs: [audit, validate, review]
+    if: needs.audit.outputs.mode == 'draft' && vars.CLUBHOUSE_MODE == 'draft'
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 _evolution/audit.py | tee -a "$GITHUB_STEP_SUMMARY"
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ needs.audit.outputs.key }}
+          DIGEST: ${{ needs.validate.outputs.digest }}
+        run: |
+          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          gh auth setup-git
+          python3 _evolution/cycle.py publish draft "$KEY" "$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
+  release:
+    needs: [audit, validate, review]
+    if: needs.audit.outputs.mode == 'release' && vars.CLUBHOUSE_MODE == 'release'
+    environment: clubhouse-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ secrets.CLUBHOUSE_PAGES_TOKEN }}
+          KEY: ${{ needs.audit.outputs.key }}
+          DIGEST: ${{ needs.validate.outputs.digest }}
+        run: |
+          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          gh auth setup-git
+          python3 _evolution/cycle.py publish release "$KEY" "$DIGEST"
+          echo "[Release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$(git rev-parse HEAD))" >> "$GITHUB_STEP_SUMMARY"
+  rollback:
+    if: github.ref == 'refs/heads/main' && inputs.undo && vars.CLUBHOUSE_MODE == 'release'
+    environment: clubhouse-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - env:
+          GH_TOKEN: ${{ secrets.CLUBHOUSE_PAGES_TOKEN }}
+          SHA: ${{ inputs.undo }}
+        run: |
+          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          gh auth setup-git
+          python3 _evolution/cycle.py undo "$SHA"
+  report:
+    needs: [audit, validate, review, draft, release, rollback]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && vars.CLUBHOUSE_REPORTS == 'on' &&
+      (failure() || needs.audit.outputs.weekly == '1' || needs.release.result == 'success' || needs.rollback.result == 'success')
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ vars.CLUBHOUSE_REPORT_ISSUE }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          [[ $ISSUE =~ ^[0-9]+$ ]]
+          summary=$(jq -r 'to_entries | map(select(.value.result != "skipped") | .key + " " + .value.result) | join(", ")' <<< "$RESULTS")
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "Clubhouse · $summary · [Evidence and changes]($RUN_URL)"

@@ -51,6 +51,24 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.live(BASE))
         self.assertEqual(cycle.choose(), 'commands')
 
+    def test_draft(self):
+        # Capture only the external PR call. Exercise the real branch push.
+        import subprocess
+        run = subprocess.run
+        requests = []
+
+        def intercept(args, **kwargs):
+            if args[0] == 'gh':
+                requests.append(args)
+                return
+            return run(args, **kwargs)
+
+        with patch.dict(os.environ, RUN_URL='https://example.org/run'), patch.object(subprocess, 'run', intercept):
+            cycle.publish('draft', 'sound', self.expected())
+        self.assertIn('--draft', requests[0])
+        self.assertTrue(git('ls-remote', 'origin', 'refs/heads/evolution/*'))
+        self.assertTrue(self.live(BASE))
+
     def test_failed_monitor(self):
         def broken(expected, **kwargs):
             return self.live(expected) and expected == BASE
@@ -75,17 +93,20 @@ class Lifecycle(unittest.TestCase):
             review.inspect('sound')
         with self.assertRaises(ValueError):
             review.approve('sound', BASE, PAGE.read_bytes()+b'<script/>')
+        Path("policy.sql").unlink()
         PAGE.write_bytes(BASE)
         with self.assertRaises(ValueError):
             cycle.publish('release', 'sound', 'bad digest', self.live)
         self.assertTrue(self.live(BASE))
 
     def test_noop_and_scope(self):
-        for key in ('sound', 'commands', 'hint'):
+        for key in ('sound', 'commands'):
             cycle.prepare(key)
             review.inspect(key)
             cycle.commit('fixture')
         self.assertFalse(cycle.choose())
+        with self.assertRaises(ValueError):
+            cycle.prepare("hint")
 
     def test_calendar_and_failure(self):
         today = datetime.date(2024, 1, 1)

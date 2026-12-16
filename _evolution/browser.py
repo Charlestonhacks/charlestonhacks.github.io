@@ -24,7 +24,10 @@ with sync_playwright() as p:
         expect(page.locator('#out')).not_to_be_empty()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if page.locator('#snd').get_attribute('aria-label'):
+            if page.locator("#panelBtn").is_visible():
+                page.locator("#panelBtn").click()
             expect(page.locator('#snd')).to_have_accessible_name('Sound')
+            page.keyboard.press("Escape")
         page.evaluate("localStorage.setItem('ch:clubhouse:v2:member:fixture','keep')")
         cmd.fill('look')
         cmd.press('Enter')
