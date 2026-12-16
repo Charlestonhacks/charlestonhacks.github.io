@@ -21,7 +21,7 @@ export const CALLBACK_PATH = '/clubhouse/';
 export const PROVIDERS = Object.freeze({ google: 'Google', github: 'GitHub' });
 
 export function createAccount({
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261220d'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261220e'),
   win = window,
 } = {}) {
   let client = null;
