@@ -63,7 +63,8 @@ const THEMES = {
   kitchen: { name: 'The Midnight Kitchen', test: (s) => (on(s, 'percolator') ? on(s, 'percolator') + on(s, 'fridge') + (s.flags.recipe ? 1 : 0) : 0),
     line: (s) => `${cap(phrase([on(s, 'percolator') && 'the percolator burbling', on(s, 'fridge') && 'the fridge humming in B flat', s.flags.recipe && 'a recipe for forty pinned up like a promise']))}.` },
   sky: { name: 'The Night Sky Nook', test: (s) => (s.flags.skylight ? 2 : 0) + (s.flags.looked && s.flags.skylight ? 1 : 0) + (s.flags.skylight && amps(s) <= 1 ? 1 : 0),
-    line: (s) => `${cap(phrase(['the skylight scraped clear', s.flags.looked && 'the telescope on Orion', 'beanbags arranged for looking up']))}.` },
+    // Only what happened: the beanbags are mentioned only if someone actually sank into one.
+    line: (s) => `${cap(phrase(['the skylight scraped clear', s.flags.looked && 'the telescope on Orion', s.flags.beanbags && 'a beanbag sunk under the stars']))}.` },
   dance: { name: 'The 1987 Dance Floor', test: (s) => (on(s, 'disco') ? 2 + (on(s, 'fog') || on(s, 'lights') ? 1 : 0) : 0),
     line: (s) => `${cap(phrase(['the mirror ball turning', on(s, 'fog') && 'fog curling around everyone\'s ankles', on(s, 'lights') && 'string lights overhead', on(s, 'radio') && s.flags.station >= 0 && 'the radio finding something to dance to']))}, on a floor that clearly remembers how.` },
   tinker: { name: 'The Tinker Annex', test: (s) => (on(s, 'iron') ? 2 + on(s, 'lights') : 0),
@@ -103,7 +104,7 @@ export function freshRoom(seats, random = Math.random) {
     seats: [],
     known: [], seen: {}, powered: [], ready: [],
     at: { knife: 'bench', keys: 'hidden', note: 'hidden' }, // where carried things are: a corner, a seat id, 'hidden' or 'used'
-    flags: { station: -1, piano: 'missing', skylight: false, looked: false, recipe: false, moonpie: false, chirped: false, pops: 0 },
+    flags: { station: -1, piano: 'missing', skylight: false, looked: false, recipe: false, moonpie: false, chirped: false, pops: 0, beanbags: false },
     done: false, result: null,
   };
   for (const p of seats.slice(0, 4)) seat(s, p.id, p.name, !!p.human);
@@ -312,7 +313,7 @@ function use(s, me, id, lines, all, mine, learn, unready) {
     s.flags.looked = true;
     all(s.flags.skylight ? `${name} looks through the telescope. Orion, crisp and enormous. Everybody wants a turn.` : `${name} looks through the telescope. A lovely, detailed view of paint.`); return lines;
   }
-  if (id === 'beanbags') { all(`${name} sinks into a beanbag with a long, honest sigh.`); return lines; }
+  if (id === 'beanbags') { s.flags.beanbags = true; all(`${name} sinks into a beanbag with a long, honest sigh.`); return lines; }
   if (id === 'knife' || id === 'keys') { mine(`TAKE the ${THINGS[id].name} to carry it, or GIVE it to someone.`); return lines; }
   if (THINGS[id].amps) { mine(`The ${THINGS[id].name} runs off the fuse panel: [[PANEL|panel]].`); return lines; }
   mine('Nothing obvious happens. It\'s a nice thing, though.');
@@ -325,7 +326,7 @@ function finish(s, all, intro = 'Everyone\'s ready. The lanterns go up on the ho
   all(intro, 'room');
   all(`THE BACK ROOM became ${s.result.name.toUpperCase()}.`, 'big');
   all(s.result.line);
-  all(`${s.flags.pops ? `(The fuse popped ${s.flags.pops === 1 ? 'once' : s.flags.pops + ' times'} along the way. The moth has forgiven you.) ` : ''}It will be there next time anyone comes in. [[KEEP A POSTCARD|keep postcard]] (in this browser only) or [[QUIT|quit]] to step back out.`, 'amb');
+  all(`${s.flags.pops ? `(The fuse popped ${s.flags.pops === 1 ? 'once' : s.flags.pops + ' times'} along the way. The moth has forgiven you.) ` : ''}It will be there next time anyone comes in. [[KEEP A POSTCARD|keep postcard]] (kept in this browser only) or [[QUIT|quit]] to step back out.`, 'amb');
 }
 
 /** The round is concluded without everyone being READY: the action cap or the time limit was reached.
@@ -354,21 +355,24 @@ export function replay({ seed, log, state = null }) {
 export function apply(s, n, verb, arg = {}) {
   if (verb === 'join') return join(s, `s${n}`, arg && arg.name);
   if (verb === 'conclude') return conclude(s);
-  if (verb === 'leave') return leave(s, `s${n}`);
+  if (verb === 'leave') return leave(s, `s${n}`, arg && arg.why === 'away' ? 'away' : null);
   return act(s, `s${n}`, verb, arg || {});
 }
 
 /** Someone leaves, goes idle or disconnects. Their carried things are set down in their corner; the
  * room keeps going for whoever remains. With nobody left (or only one person in a multi-person round),
  * the round ends gently without an outcome. */
-export function leave(s, seatId) {
+export function leave(s, seatId, why = null) {
   const me = s.seats.find((p) => p.id === seatId && p.present);
   const lines = [];
   if (!me) return lines;
   me.present = false;
   for (const [k, v] of Object.entries(s.at)) if (v === me.id) s.at[k] = me.corner;
   s.ready = s.ready.filter((x) => x !== seatId);
-  lines.push({ to: 'all', text: `${me.name} hangs up their lantern and steps out. ${CORNER_NAMES[me.corner].replace(/^t/, 'T')} goes dark; anything they were carrying is left there.`, cls: 'amb' });
+  // A seat held while its tab was in the background, and not back in time, isn't a choice to leave: say so gently.
+  lines.push({ to: 'all', text: why === 'away'
+    ? `${me.name}'s lantern burns low and goes out while they're away. ${CORNER_NAMES[me.corner].replace(/^t/, 'T')} goes dark; anything they were carrying is left there.`
+    : `${me.name} hangs up their lantern and steps out. ${CORNER_NAMES[me.corner].replace(/^t/, 'T')} goes dark; anything they were carrying is left there.`, cls: 'amb' });
   const left = s.seats.filter((p) => p.present);
   if (!left.length) s.done = true;
   else if (left.every((p) => s.ready.includes(p.id)) && s.ready.length) finish(s, (text, cls) => lines.push({ to: 'all', text, cls }));

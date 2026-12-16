@@ -22,7 +22,7 @@
  *   * Lives in memory only. Nothing here is saved with the adventure.
  */
 
-import { cleanName } from './presence.js?v=20261220e';
+import { cleanName } from './presence.js?v=20261220f';
 
 export const REAL_MARK = '●';
 export const COOLDOWN_MS = 20_000; // two refresh cycles
@@ -72,7 +72,7 @@ function minus(a, b) { // multiset difference: names in a not covered by b
 
 export function createPresenceStory({ now = () => Date.now(), cooldownMs = COOLDOWN_MS } = {}) {
   let base = null; // { room, names }: who the last fresh check showed here, plus names awaiting confirmation
-  let stale = false; // a check failed or paused since base was taken
+  let stale = false; // a check failed or paused since base was taken: false, 'hidden', 'offline' or 'error'
   let pending = new Map(); // name -> how many with that name were missing from the last fresh check
   let told = new Map(); // name -> how many with that name the player was last told are here
   const lastLine = new Map(); // name -> time of its last arrival/departure line
@@ -88,7 +88,10 @@ export function createPresenceStory({ now = () => Date.now(), cooldownMs = COOLD
     observe(pr, room) {
       if (!pr || !pr.available || ['off', 'idle', 'refused', 'unavailable'].includes(pr.status)) { reset(); return []; }
       if (pr.status !== 'visible') { // starting, paused, error: wait for a fresh check
-        if (base) stale = true;
+        // Remember the first reason: a background tab or being offline isn't a connection failure, and the
+        // words on return say which it was ("Welcome back" / "Back online" / "Reconnected").
+        if (base && !stale) stale = pr.status === 'paused' ? (pr.away === 'hidden' ? 'hidden' : pr.away === 'offline' ? 'offline' : 'error') : pr.status === 'starting' ? 'starting' : 'error';
+        else if (base && stale === 'starting' && pr.status !== 'starting') stale = pr.status === 'paused' && pr.away ? pr.away : 'error';
         pending = new Map(); // a failed check confirms nobody's departure
         return [];
       }
@@ -103,9 +106,10 @@ export function createPresenceStory({ now = () => Date.now(), cooldownMs = COOLD
       if (stale) { // back after a failed or paused check: what's true now, nothing about who left when
         const was = expand(told);
         const changed = minus(names, was).length || minus(was, names).length;
+        const back = { hidden: 'Welcome back.', offline: 'Back online.' }[stale] || 'Reconnected.';
         settle(room, names);
         if (!changed) return [];
-        return [names.length ? ['Reconnected. Real members here now: ', ...nameList(names), '.'] : ['Reconnected. No other real members are here right now.']];
+        return [names.length ? [`${back} Real members here now: `, ...nameList(names), '.'] : [`${back} No other real members are here right now.`]];
       }
 
       // Anyone missing from one fresh check waits for the next before counting as gone (counted per name).

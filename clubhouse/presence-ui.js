@@ -10,9 +10,9 @@
  * The only database calls are the two presence functions below.
  */
 
-import { createPresence, ROOMS } from './presence.js?v=20261220e';
-import { readConsent, writeConsent } from './yarnwall.js?v=20261220e';
-import { COOP_SYNC, COOP_CALLS } from './coop.js?v=20261220e';
+import { createPresence, ROOMS } from './presence.js?v=20261220f';
+import { readConsent, writeConsent } from './yarnwall.js?v=20261220f';
+import { COOP_SYNC, COOP_CALLS } from './coop.js?v=20261220f';
 
 // Release switch for the browser side. Set to false (one line, one deploy) to
 // remove presence from the page entirely; gameplay is unaffected. The
@@ -42,7 +42,7 @@ export function createPresenceUI({
   onChange = () => {},
   social = null, // { args: () => ({ p_after }), onData: (data) => void, interval: () => ms }
   coop = null, // { enabled: () => bool, args, onData, interval: () => ms | null, leave: () => Promise, drop: () => void }
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261220e'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261220f'),
   doc = document,
   win = window,
 }) {
@@ -107,6 +107,7 @@ export function createPresenceUI({
     if (e.key !== HIDE_KEY || !e.newValue || !authUser) return;
     let m = null; try { m = JSON.parse(e.newValue); } catch (_) { return; }
     if (!m || m.u !== authUser) return; // another account's choice never touches this tab
+    if (m.signout) { coopLeave(); return; } // signing out in another tab: leave a shared round now, while this tab's token still works
     const was = presence.state().optedIn;
     if (was) { coopLeave(); presence.optOut(); }
     privateNow = true;
@@ -116,7 +117,7 @@ export function createPresenceUI({
   function adopt(userId) {
     authUser = userId || null;
     privateNow = false; rememberWanted = false; notice = '';
-    if (coopOn) coop.drop(); // another account's round is never carried over (its lease lapses on the server)
+    if (coopOn) coop.drop(authUser); // another account's round is never carried over (its lease lapses on the server)
     presence.setUser(authUser);
     const choice = remembered();
     if (choice === 'appear') presence.optIn(getRoom()); // their own remembered choice
@@ -141,7 +142,9 @@ export function createPresenceUI({
     let last = 0;
     const active = () => { const t = Date.now(); if (t - last > 5000) { last = t; presence.activity(); } };
     ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((e) => doc.addEventListener(e, active, { passive: true }));
-    doc.addEventListener('visibilitychange', () => presence.setHidden(doc.hidden));
+    // A background tab is temporary inactivity, not a departure: coop.js tells a shared round once (its seat is
+    // held for a few minutes), then presence pauses as before. Nothing is sent while hidden after that.
+    doc.addEventListener('visibilitychange', () => { if (coopOn) coop.background(doc.hidden); presence.setHidden(doc.hidden); });
     win.addEventListener('online', () => presence.setOnline(true));
     win.addEventListener('offline', () => presence.setOnline(false));
     win.addEventListener('pagehide', () => { coopLeave(); presence.pageHide(); });
@@ -252,11 +255,16 @@ export function createPresenceUI({
     snapshot() {
       const s = presence.state();
       if (!PRESENCE_ENABLED || identity().state !== 'member' || s.status === 'unavailable') return { available: false };
-      return { available: true, status: s.status, reason: s.reason, shown: s.shown, people: s.people, counts: s.counts };
+      return { available: true, status: s.status, reason: s.reason, away: s.away, shown: s.shown, people: s.people, counts: s.counts };
     },
     /** True while this member explores privately (chosen now, or remembered in this browser). */
     isPrivate() { return privateNow || remembered() === 'private'; },
-    beforeSignOut: async () => { await coopLeave(); return presence.beforeSignOut(); },
+    beforeSignOut: async () => {
+      // Signing out is a deliberate departure in every tab of this account, including one in the background.
+      const st = store();
+      if (coopOn && st && authUser) { try { st.setItem(HIDE_KEY, JSON.stringify({ u: authUser, at: Date.now(), n: Math.random(), signout: true })); } catch (_) { /* best effort */ } }
+      await coopLeave(); return presence.beforeSignOut();
+    },
     // Social calls, members only, from this visible tab. Returns { data, error }.
     async call(fn, args = {}) {
       const isCoop = coopOn && COOP_CALLS.includes(fn);

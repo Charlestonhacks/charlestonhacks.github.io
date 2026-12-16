@@ -237,7 +237,7 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.match(app, /const COOP_OPT_IN = new URLSearchParams\(location\.search\)\.get\('coop'\) === '1';/, 'multiplayer only by explicit opt-in on the page address');
   assert.match(app, /enabled: COOP_ENABLED \|\| COOP_OPT_IN,/);
   assert.match(co, /export const COOP_SYNC = 'clubhouse_coop_sync';/);
-  assert.match(co, /export const COOP_CALLS = Object\.freeze\(\['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave'\]\);/);
+  assert.match(co, /export const COOP_CALLS = Object\.freeze\(\['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave', 'clubhouse_coop_away'\]\);/);
   assert.match(ui, /const isCoop = coopOn && COOP_CALLS\.includes\(fn\);/, 'multiplayer calls only while multiplayer is on');
   assert.match(ui, /const SOCIAL_SYNC = 'clubhouse_social_sync';/);
   assert.match(ui, /export const SOCIAL_CALLS = \['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'\];/);
@@ -614,4 +614,15 @@ test('review: the workspace unloads Innovation Engine on sign-out, loss of membe
   assert.match(ws, /frame\.setAttribute\('inert', ''\)/);
   assert.match(ws, /export const HANDOFF_MS = 1500;/);
   assert.match(ws, /event\.source !== frame\.contentWindow \|\| !loadedFor\) return;/);
+});
+
+test('POSTCARDS inside the Back Room lists your postcards and keeps you there', () => {
+  const h = harness();
+  begin(h);
+  h.game.state.postcards = [{ room: 'The Night Sky Nook', month: '2026-12', with: ['other members'], shared: true }];
+  h.run('n'); h.run('w'); h.run('lantern hour'); h.take();
+  assert.equal(h.game.mode, 'lantern');
+  h.run('postcards');
+  assert.match(h.take(), /Postcards \(kept in this browser only\):\n  2026-12: The Night Sky Nook, with other members[\s\S]*Still in the Back Room/);
+  assert.equal(h.game.mode, 'lantern');
 });
