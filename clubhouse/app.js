@@ -3,18 +3,18 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220b';
-import { createReal, safeHttps } from './real.js?v=20261220b';
-import { createPresenceUI } from './presence-ui.js?v=20261220b';
-import { createPresenceStory } from './presence-story.js?v=20261220b';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220b';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220b';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220b';
-import { createYarnWall } from './yarnwall-view.js?v=20261220b';
-import { createGuestbook } from './guestbook-view.js?v=20261220b';
-import { createAnalytics } from './analytics.js?v=20261220b';
-import { createAccount, PROVIDERS } from './account.js?v=20261220b';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220b';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220c';
+import { createReal, safeHttps } from './real.js?v=20261220c';
+import { createPresenceUI } from './presence-ui.js?v=20261220c';
+import { createPresenceStory } from './presence-story.js?v=20261220c';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220c';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220c';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220c';
+import { createYarnWall } from './yarnwall-view.js?v=20261220c';
+import { createGuestbook } from './guestbook-view.js?v=20261220c';
+import { createAnalytics } from './analytics.js?v=20261220c';
+import { createAccount, PROVIDERS } from './account.js?v=20261220c';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220c';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -324,7 +324,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -334,7 +334,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -343,7 +343,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220c')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

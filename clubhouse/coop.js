@@ -15,9 +15,9 @@
  * Nothing here is saved. Members' names are plain text with the ● mark, cleared with the other
  * real-member lines when you hide, sign out or switch accounts. Postcards carry no names.
  */
-import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220b';
-import { cleanName } from './presence.js?v=20261220b';
-import { REAL_MARK } from './presence-story.js?v=20261220b';
+import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220c';
+import { cleanName } from './presence.js?v=20261220c';
+import { REAL_MARK } from './presence-story.js?v=20261220c';
 
 /** Multiplayer is off until separately approved. */
 export const COOP_ENABLED = false;
@@ -46,6 +46,8 @@ export const REASONS = {
   slow_down: 'Easy there. Give it a second.',
   client_id_conflict: 'That didn\'t go through. Try again.',
   network: 'That didn\'t go through. Check your connection and try again.',
+  not_installed: 'The Lantern Hour with others isn\'t available yet. The Lantern Hour on your own is always open: LANTERN HOUR.',
+  not_available: 'The Lantern Hour with others is for signed-in members who are visible in this room, when it\'s switched on. The Lantern Hour on your own is always open: LANTERN HOUR.',
 };
 export const reasonText = (r) => REASONS[r] || 'That didn\'t go through. Try again in a moment.';
 
@@ -148,6 +150,7 @@ export function createCoop({
     if (res && res.error) {
       const e = res.error;
       const refused = e.code === '42501' || e.status === 401 || e.status === 403;
+      if (e.code === 'PGRST202' || e.status === 404) return { ok: false, reason: 'not_installed' }; // the database doesn't have it yet
       return { ok: false, reason: refused ? 'not_visible' : e.code === '22023' || e.status === 400 ? 'invalid' : 'network', network: !refused && e.code !== '22023' && e.status !== 400 };
     }
     return (res && res.data) || { ok: false };
@@ -197,6 +200,7 @@ export function createCoop({
     async invite() {
       if (!enabled) return false;
       if (r) { say(reasonText('already_in_round')); return false; }
+      if (!on) { say(reasonText(reason || 'not_available')); return false; } // nothing is sent until the server says it's on for you
       const res = await rpc('clubhouse_coop_invite', { p_room: room(), p_rules: RULES_VERSION });
       if (!res.ok) { say(reasonText(res.reason)); return false; }
       r = newRound(res.round, res.seat);
@@ -208,6 +212,7 @@ export function createCoop({
     async accept() {
       if (!enabled) return false;
       if (r) { say(reasonText('already_in_round')); return false; }
+      if (!on) { say(reasonText(reason || 'not_available')); return false; }
       const inv = invite && !declined.has(invite.round) ? invite : null;
       if (!inv) { say('Nobody here is looking for company for the Lantern Hour right now. LANTERN HOUR WITH OTHERS lights a lantern so others can join you.'); return false; }
       const res = await rpc('clubhouse_coop_accept', { p_round: inv.round, p_rules: RULES_VERSION });
