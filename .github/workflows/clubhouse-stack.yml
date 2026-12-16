@@ -26,7 +26,13 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           pip install --quiet playwright==1.49.1
           python3 -m playwright install --with-deps chromium
-          PROD_REF="$BASE_SHA" bash _evolution/gate.sh
+          if ! PROD_REF="$BASE_SHA" bash -ex _evolution/gate.sh > "$RUNNER_TEMP/check" 2>&1; then
+            tail -40 "$RUNNER_TEMP/check" | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/check"
   audit:
     if: github.event.pull_request.number == 599
     runs-on: ubuntu-latest

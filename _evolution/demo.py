@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import protection
 import audit
 import cycle
 import review
@@ -43,13 +44,50 @@ class Lifecycle(unittest.TestCase):
 
     def live(self, expected, **kwargs):
         git('fetch', '-q', 'origin', 'main')
-        return cycle.monitor(expected, lambda _: review.original('FETCH_HEAD').decode(), attempts=1)
+        return cycle.monitor(expected, lambda _: review.original('FETCH_HEAD').decode(), attempts=1, build=lambda: True)
 
     def test_ship_and_owner_undo(self):
         cycle.publish('release', 'sound', self.expected(), self.live)
         cycle.undo(git('rev-parse', 'HEAD'), self.live)
         self.assertTrue(self.live(BASE))
         self.assertEqual(cycle.choose(), 'commands')
+
+    def test_protection(self):
+        owners = ''.join(p+' @deckerd451\n' for p in protection.PATHS)
+        rules = [{'type': 'deletion'}, {'type': 'non_fast_forward'},
+                 {'type': 'pull_request', 'parameters': dict(require_code_owner_review=True,
+                  dismiss_stale_reviews_on_push=True, required_approving_review_count=1,
+                  require_last_push_approval=True)}]
+        self.assertTrue(protection.protected(rules, owners, []))
+        self.assertFalse(protection.protected([], owners, []))
+        self.assertFalse(protection.protected(rules, owners, ['invalid owner']))
+        self.assertFalse(protection.protected(rules, owners+'* @other', []))
+        rules[-1]['parameters']['require_code_owner_review'] = False
+        self.assertFalse(protection.protected(rules, owners, []))
+
+    def test_build_and_recovery_failure(self):
+        with patch.object(cycle.subprocess, 'check_output', return_value=b'{"status":"built","commit":"old"}'):
+            self.assertFalse(cycle.deployed_at(self.base))
+        self.assertFalse(cycle.monitor(BASE, lambda _: BASE.decode(), attempts=1, build=lambda: False))
+        with self.assertRaisesRegex(RuntimeError, 'recovery unverified'):
+            cycle.publish('release', 'sound', self.expected(), lambda *a, **k: bool(k))
+        self.assertTrue(self.live(BASE))
+
+    def test_later_merge(self):
+        cycle.publish('release', 'sound', self.expected(), self.live)
+        release = git('rev-parse', 'HEAD')
+        git('switch', '-qc', 'other')
+        Path('other').write_text('later')
+        git('add', 'other')
+        identity = ('-c', 'user.name=Test', '-c', 'user.email=test@example.org')
+        git(*identity, 'commit', '-qm', 'other work')
+        git('switch', '-q', 'main')
+        git(*identity, 'merge', '--no-ff', 'other', '-m', 'later merge')
+        git('push', '-q', 'origin', 'main')
+        self.assertEqual(git('log', '--first-parent', '--format=%H', '--grep=^Clubhouse evolve '), release)
+        with self.assertRaises(ValueError):
+            cycle.undo(release, self.live)
+        self.assertEqual(git('rev-parse', 'HEAD'), git('ls-remote', 'origin', 'refs/heads/main').split()[0])
 
     def test_draft(self):
         # Capture only the external PR call. Exercise the real branch push.

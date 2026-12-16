@@ -19,7 +19,7 @@ jobs:
   audit:
     if: >-
       github.ref == 'refs/heads/main' && !inputs.undo &&
-      contains(fromJSON('["audit","draft","release"]'), vars.CLUBHOUSE_MODE)
+      contains(fromJSON('["audit","draft"]'), vars.CLUBHOUSE_MODE)
     permissions:
       actions: read
       contents: read
@@ -116,13 +116,14 @@ jobs:
           KEY: ${{ needs.audit.outputs.key }}
           DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
-          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          python3 _evolution/protection.py
           gh auth setup-git
           python3 _evolution/cycle.py publish draft "$KEY" "$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
   release:
     needs: [audit, validate, review]
-    if: needs.audit.outputs.mode == 'release' && vars.CLUBHOUSE_MODE == 'release'
+    # Production interlock. Removing it requires a separately reviewed change.
+    if: false && needs.audit.outputs.mode == 'release' && vars.CLUBHOUSE_MODE == 'release'
     environment: clubhouse-production
     runs-on: ubuntu-latest
     timeout-minutes: 34
@@ -136,12 +137,12 @@ jobs:
           KEY: ${{ needs.audit.outputs.key }}
           DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
-          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          python3 _evolution/protection.py
           gh auth setup-git
           python3 _evolution/cycle.py publish release "$KEY" "$DIGEST"
           echo "[Release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$(git rev-parse HEAD))" >> "$GITHUB_STEP_SUMMARY"
   rollback:
-    if: github.ref == 'refs/heads/main' && inputs.undo && vars.CLUBHOUSE_MODE == 'release'
+    if: false && github.ref == 'refs/heads/main' && inputs.undo && vars.CLUBHOUSE_MODE == 'release'
     environment: clubhouse-production
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -154,7 +155,7 @@ jobs:
           GH_TOKEN: ${{ secrets.CLUBHOUSE_PAGES_TOKEN }}
           SHA: ${{ inputs.undo }}
         run: |
-          test "$(gh api repos/{owner}/{repo}/branches/main --jq .protected)" = true
+          python3 _evolution/protection.py
           gh auth setup-git
           python3 _evolution/cycle.py undo "$SHA"
   report:
