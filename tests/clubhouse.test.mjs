@@ -506,19 +506,20 @@ test('/hub.html is a working entrance: bookmarks, the neuron link and sign-in re
   assert.match(html, /<meta name="robots" content="noindex, follow">/);
   assert.match(html, /<noscript><meta http-equiv="refresh" content="0; url=\/clubhouse\/"><\/noscript>/);
   const now = Date.parse('2026-12-16T15:00:00Z');
-  const go = (search, store = {}) => {
+  const go = (search, store = {}, hash = "") => {
     let to = null;
-    const ctx = { window: { location: { search, replace: (u) => { to = u; } } }, URLSearchParams, Number, isFinite, localStorage: { getItem: (k) => (k in store ? store[k] : null) }, Date: { now: () => now } };
+    const ctx = { window: { location: { search, hash, replace: (u) => { to = u; } } }, URLSearchParams, Number, isFinite, localStorage: { getItem: (k) => (k in store ? store[k] : null) }, Date: { now: () => now } };
     vm.runInNewContext(script, ctx);
     return to;
   };
-  assert.equal(go(''), '/clubhouse/#desk');
-  assert.equal(go('?utm_source=x&coop=1'), '/clubhouse/?utm_source=x&coop=1#desk');
+  assert.equal(go(''), '/clubhouse/');
+  assert.equal(go('?x=1', {}, '#desk'), '/clubhouse/?x=1#desk');
+  assert.equal(go('?utm_source=x&coop=1'), '/clubhouse/?utm_source=x&coop=1');
   assert.equal(go('?source=neuron&x=1'), '/neural.html?x=1');
   assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now - 60000) }), '/clubhouse/innovation-engine.html');
-  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now - 11 * 60000) }), '/clubhouse/#desk', 'an old sign-in marker is ignored');
-  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now + 60000) }), '/clubhouse/#desk', 'a future marker is ignored');
-  assert.equal(go('', { 'ch:portal-return-to-buildspace': 'junk' }), '/clubhouse/#desk');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now - 11 * 60000) }), '/clubhouse/', 'an old sign-in marker is ignored');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now + 60000) }), '/clubhouse/', 'a future marker is ignored');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': 'junk' }), '/clubhouse/');
 });
 
 test('the Innovation Engine workspace keeps the card portal\'s signed-in handoff, and only it may frame', () => {

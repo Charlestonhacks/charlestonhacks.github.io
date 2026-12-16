@@ -1,8 +1,7 @@
 /**
  * clubhouse/desk-ui.js
  * The Member Desk on the page: a dialog with every member service, reachable from the
- * status bar, the DESK command, the lobby's member desk and /clubhouse/#desk (where
- * /hub.html sends people). Its links are plain HTML in index.html, so they work and
+ * status bar, the DESK command, the lobby's member desk and /clubhouse/#desk. Its links are plain HTML in index.html, so they work and
  * can be found even before any script runs.
  *
  * It starts on its own (desk-boot.js), before and independently of the adventure, so the
@@ -148,7 +147,7 @@ export function createDeskUI({
   const so = $('deskSignout'); if (so) so.addEventListener('click', () => { if (hooks) hooks.onSignOut(); });
   const btn = $('deskBtn'); if (btn) btn.addEventListener('click', () => open());
 
-  /** /clubhouse/#desk (the /hub.html entrance) opens the desk once, then tidies the address. */
+  /** /clubhouse/#desk opens the desk once, then tidies the address. */
   function openFromAddress() {
     if (win.location.hash !== '#desk') return false;
     try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search); } catch (_) {}
