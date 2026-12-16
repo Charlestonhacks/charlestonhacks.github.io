@@ -64,6 +64,7 @@ function tab(srv, id, name, { enabled = true } = {}) {
   const rpc = srv.as(who);
   const c = createCoop({ enabled, call: (fn, args) => rpc(fn, { ...args, p_session: who.tab }), print: (text, cls) => lines.push({ text, cls }), newId: (() => { let n = 0; return () => `${id}-c${++n}`; })(), wait: async () => {} });
   const sync = async () => { const r = await rpc(COOP_SYNC, { p_session: who.tab, ...c.args() }); c.onData(r.data); };
+  if (enabled) c.onData({ coop: { on: true } }); // as after the page's first sync with multiplayer available
   return { who, c, lines, sync, text: () => lines.map((l) => l.text).join('\n') };
 }
 const settle = () => new Promise((r) => setImmediate(r));
@@ -187,6 +188,20 @@ test('QUIT steps out (bound to this tab); NOT NOW is local; a rules mismatch ask
   const C = tab(old, 'c', 'Cy'); await tab(old, 'd', 'Di').c.invite();
   old.invite = { round: 'r1', host: 'Di', status: 'forming', lanterns: 1 }; await C.sync();
   assert.equal(await C.c.accept(), false); assert.match(C.text(), /Reload it to join/);
+});
+
+test('before it is available (visitor, not visible, not installed, switched off) nothing is sent and the reason is plain', async () => {
+  const calls = [];
+  const lines = [];
+  const c = createCoop({ enabled: true, call: async (fn, a) => { calls.push(fn); return { data: null, error: { code: 'PGRST202', status: 404 } }; }, print: (t) => lines.push(t) });
+  assert.equal(await c.invite(), false); assert.equal(await c.accept(), false);
+  assert.deepEqual(calls, [], 'no multiplayer call before the server says it is on');
+  assert.match(lines.join('\n'), /for signed-in members who are visible in this room/); assert.doesNotMatch(lines.join('\n'), /connection/);
+  c.onData({ coop: { on: false, reason: 'paused' } });
+  await c.invite(); assert.match(lines.at(-1), /switched off right now/); assert.deepEqual(calls, []);
+  c.onData({ coop: { on: true } });
+  await c.invite();
+  assert.deepEqual(calls, ['clubhouse_coop_invite']); assert.match(lines.at(-1), /isn't available yet/, 'a missing function is "not available yet", never a connection problem');
 });
 
 test('presence steps down coop → social → presence when the database lacks them, without multiplayer arguments', async () => {
