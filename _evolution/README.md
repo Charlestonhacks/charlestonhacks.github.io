@@ -67,6 +67,54 @@ voluntary invitation to an offline event might widen participation while
 excluding people unable to travel. Consider an equivalent remote option.
 No participant data is collected to test this.
 
+## Evaluating an improvement
+
+Apply the [charter](CHARTER.md) before using the recipe scores below.
+A score helps order technical findings. It cannot establish a human
+need, confer consent or authorize a change. The following decisions
+belong to human reviewers.
+
+1. **Establish the need.** Identify the shared experience someone wants
+   to create or the barrier they face. Separate what happened from what
+   people requested and what remains conjecture. A reproducible access
+   barrier can warrant priority even if only one person reports it.
+   Silence tells us nothing about consent or satisfaction.
+2. **Invite participation.** Offer an optional way to shape the idea
+   through existing feedback or contribution channels. Invite alternatives
+   from people affected, including those who might lose something.
+   Preserve disagreement. Check permission before reusing a contribution
+   and respect the contributor's choice about credit.
+3. **Protect choice.** Reject proposals that depend on coercion,
+   intrusive observation or loss of privacy. Never add tracking, profile
+   members or mine conversations for direction. Use reproducible tests
+   and feedback freely offered for this purpose. Keep private material,
+   identities and raw messages out of public records and AI prompts.
+4. **Compare outcomes.** Consider keeping the experience unchanged,
+   simplifying it, removing a burden and adding something. Prefer the
+   least disruptive option that meets the need. Weigh the strength of
+   the evidence, accessibility, benefit, possible harm, cost and ease of
+   reversal. Activity, retention and feature counts cannot establish
+   success. Defer speculative changes until there is a human reason to act.
+5. **Make a human decision.** Record the choice and rationale using the
+   [review record](REVIEW.md). Refer questions of purpose or values to
+   the community and human owner. Preserve all existing approval, scope,
+   testing and rollback requirements. A decision to remove something
+   grants no automatic permission to delete code, content or data.
+
+During weekly triage, apply these criteria to recommendations before
+taking any forward. During monthly review, revisit decisions against
+voluntary feedback and reported harms. At quarterly charter review, ask
+whose experience is missing and whether the goals still serve people.
+Record a reason and a trigger for reconsideration when taking no action.
+No new report, survey or code change is required for its own sake.
+
+**Example.** A keyboard test shows that focus skips a story prompt.
+That is a reproducible observation. Whether people want more prompts
+is unknown. An AI suggestion to add reminders supplies no evidence of
+demand. Compare restoring keyboard access with leaving the barrier in
+place. Verify that a person can reach and dismiss the prompt without a
+mouse. Opening more prompts would not demonstrate that result.
+
 ## Authority and review
 
 The only positive-scoring recipes give the sound toggle a stable name
