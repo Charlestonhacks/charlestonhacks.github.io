@@ -95,6 +95,8 @@ clubhouse/real-core.js  pure validators: identity classification, safe links, ne
 
 ## Dependencies and open questions
 
+The Clubhouse is the Member Portal now: see [MEMBER_PORTAL.md](MEMBER_PORTAL.md) for the audit of the former card portal, the capability map, the sign-in return flows and the rollback.
+
 1. **Return after sign-in.** Member sign-in redirects through `/bbs.html` or `/hub.html`. Sending people straight back to `/clubhouse/` needs either a Supabase Auth redirect allowlist entry or a reviewed portal return change. Until then, people come back by themselves. The session is shared across the site, so the Clubhouse picks it up.
 2. **BBS audience gate.** The member-only history and public lobby (#577, #578, innovation-engine #542) is the release gate for BBS exposure. The Clubhouse inherits whatever the BBS enforces. Embedding the BBS or showing its messages here should wait for that work and the portal frame review.
 3. **`published_community_needs` deployment.** It is defined in innovation-engine migrations, but live deployment wasn't verified from this environment. If the view is absent, the pegboard fails closed.

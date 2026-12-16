@@ -127,7 +127,8 @@ test('doors only point at the fixed destinations', () => {
   assert.ok(ids.length >= 6);
   ids.forEach((id) => assert.ok(DOORS[id], id));
   assert.equal(DOORS.bbs.href, '/bbs.html');
-  assert.equal(DOORS.hub.href, '/hub.html');
+  assert.equal(DOORS.hub, undefined, 'the Clubhouse is the member portal now: no door back to /hub.html (it would loop)');
+  assert.equal(DOORS.ieWorkspace.href, '/clubhouse/innovation-engine.html');
   assert.ok(ids.includes('feedbackEmail') && ids.includes('feedbackIssue'));
   assert.equal(DOORS.feedbackEmail.href.split('?')[0], 'mailto:hello@charlestonhacks.com');
 });
@@ -246,7 +247,11 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.match(ui, /if \(!ALLOWED\.has\(fn\)\) throw/);
   assert.ok(!/innerHTML/.test(ui), 'presence renders text only');
   const html = readFileSync(new URL('index.html', dir), 'utf8');
-  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  // The Clubhouse is the public Member Portal now (indexed); the workspace and moderation pages are not.
+  assert.match(html, /<meta name="robots" content="index, follow">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/charlestonhacks\.com\/clubhouse\/">/);
+  assert.match(readFileSync(new URL('innovation-engine.html', dir), 'utf8'), /<meta name="robots" content="noindex, follow">/);
+  assert.match(readFileSync(new URL('moderate/index.html', dir), 'utf8'), /<meta name="robots" content="noindex, nofollow">/);
   assert.match(html, /Content-Security-Policy/);
   assert.doesNotMatch(html, /frame-src [^;]*https/);
 });
@@ -258,9 +263,14 @@ test('the homepage swaps Chat for Clubhouse and changes nothing else', () => {
   assert.deepEqual(links.map((l) => l[0]), ['Mission', 'Events', 'Innovation Engine', 'Clubhouse', 'Moments', 'About', 'Board', 'Follow', 'Support']);
   assert.deepEqual(links[3], ['Clubhouse', '/clubhouse/']);
   assert.equal(links[2][1], 'https://deckerd451.github.io/innovation-engine/');
-  assert.equal((home.match(/clubhouse/gi) || []).length, 2, 'only the nav link mentions the Clubhouse');
+  // The nav link, and the logo's hidden Member Portal link (formerly /hub.html), are the only mentions.
+  assert.equal((home.match(/clubhouse/gi) || []).length, 3, 'the nav link and the Member Portal link');
+  assert.match(home, /<a href="\/clubhouse\/" class="member-portal-secret-link" aria-label="Member Portal" title="Member Portal"><\/a>/);
+  assert.doesNotMatch(home, /hub\.html/);
   assert.doesNotMatch(home, />Chat</);
-  for (const f of ['../sitemap.xml', '../robots.txt']) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /clubhouse/i, f);
+  assert.match(readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8'), /<loc>https:\/\/charlestonhacks\.com\/clubhouse\/<\/loc>/);
+  assert.doesNotMatch(readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8'), /hub\.html|innovation-engine\.html|moderate/);
+  assert.doesNotMatch(readFileSync(new URL('../robots.txt', import.meta.url), 'utf8'), /clubhouse/i);
 });
 
 test('the Clubhouse does not advertise Zork', () => {
@@ -381,4 +391,168 @@ test('presence has a one-line browser switch that leaves gameplay alone', () => 
   assert.match(ui, /^export const PRESENCE_ENABLED = true;$/m);
   assert.match(ui, /start\(\) \{ if \(!PRESENCE_ENABLED\) return;/);
   assert.match(ui, /if \(!PRESENCE_ENABLED \|\| identity\(\)\.state !== 'member'/);
+});
+
+/* ---------------- the Clubhouse as the Member Portal (desk.js, desk-ui.js, hub.html) */
+import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, eventContext, service as deskService } from '../clubhouse/desk.js';
+import vm from 'node:vm';
+
+// The former card portal's inventory (docs/clubhouse/MEMBER_PORTAL.md): its eleven cards and its Quick Access rail.
+const HUB_CARDS = ['events', 'innovation', 'chat', 'discord', 'nearify', 'sandbox', 'ie-hackathon', 'hacker-theater', 'news', 'swag', 'game'];
+const HUB_QUICK = { donations: '/donations.html', newsletter: '/subscribe.html', linkedin: 'https://www.linkedin.com/company/charlestonhacks', instagram: 'https://www.instagram.com/charlestonhacks/', email: 'mailto:hello@charlestonhacks.com', facebook: 'https://www.facebook.com/charlestonhacks' };
+
+test('every card and control of the former portal has a place, or a stated reason it is gone', () => {
+  const portal = readFileSync(new URL('../assets/js/portal.js', import.meta.url), 'utf8');
+  const cards = [...portal.slice(portal.indexOf('const features = ['), portal.indexOf('];', portal.indexOf('const features = ['))).matchAll(/\{ id: "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(cards, HUB_CARDS, 'the audited card list still matches assets/js/portal.js');
+  for (const id of HUB_CARDS) {
+    const to = HUB_MAP[id]; assert.ok(to && to.startsWith('service:'), id);
+    const s = deskService(to.slice(8)); assert.ok(s, id);
+  }
+  for (const [q, href] of Object.entries(HUB_QUICK)) {
+    const to = HUB_MAP['quick:' + q]; assert.ok(to, q);
+    const door = to.startsWith('service:') ? deskService(to.slice(8)).door : to.slice(7);
+    assert.equal(SERVICE_DOORS[door].href, href, q);
+  }
+  for (const [k, v] of Object.entries(HUB_MAP)) if (!/^(service|follow):/.test(v)) assert.match(v, /^(desk|kept|retired):/, k);
+  // Same destinations as the cards (a card's same-site page may gain ?returnTo=clubhouse).
+  const srcs = Object.fromEntries([...portal.matchAll(/\{ id: "([^"]+)"[^}]*src: "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  for (const [id, src] of Object.entries(srcs)) assert.equal(SERVICE_DOORS[deskService(id).door].href.split('?')[0], src, id);
+  const hub = readFileSync(new URL('../hub.html', import.meta.url), 'utf8');
+  assert.ok(!/iframe|swiper|portal\.js/.test(hub), 'the card deck is gone from /hub.html');
+});
+
+test('the desk in index.html lists every service with its real link, without frames, and opens without play', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
+  assert.ok(d.length > 1000);
+  const esc = (s) => s.replace(/&/g, '&amp;');
+  for (const s of SERVICES) {
+    const li = d.slice(d.indexOf(`<li data-service="${s.id}">`), d.indexOf('</li>', d.indexOf(`<li data-service="${s.id}">`)));
+    assert.ok(li.length > 20, s.id);
+    assert.ok(li.includes(`href="${esc(SERVICE_DOORS[s.door].href)}"`), s.id + ' link');
+    if (!SERVICE_DOORS[s.door].sameTab) assert.match(li, /target="_blank" rel="noopener noreferrer"/, s.id + ' new tab');
+    assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
+  }
+  for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
+  assert.ok(d.includes('data-auth="google"') && d.includes('data-auth="github"') && d.includes('id="deskSignout"'));
+  assert.doesNotMatch(html, /<iframe/);
+  assert.match(html, /frame-src 'none'/);
+  assert.match(html, /<button id="deskBtn" type="button" class="desk-btn"/);
+  assert.ok(html.indexOf('id="deskBtn"') < html.indexOf('id="panelBtn"'), 'the Desk button is in the status bar, before Panel');
+  // The Autonomous Evolution Program's planned exact edits still apply to this page (_evolution/audit.py RULES).
+  for (const before of ['id="snd" type="button"', 'id="chips" aria-label=', 'placeholder="type a command, like LOOK"']) assert.equal(html.split(before).length, 2, before);
+});
+
+test('every service also lives somewhere in the building, and works from anywhere', () => {
+  for (const s of SERVICES) {
+    const h = harness();
+    begin(h);
+    h.run('go to ' + s.place.room); h.take();
+    h.run('examine ' + s.place.thing);
+    const out = h.take();
+    const ids = [...out.matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map((m) => m[2]);
+    if (s.id === 'events') { assert.match(out, /BULLETIN BOARD/); continue; }
+    if (s.id === 'chat') { assert.match(out, /BBS|Guestbook/); continue; }
+    if (s.id === 'innovation') { assert.ok(ids.includes('ieWorkspace'), s.id); continue; }
+    if (s.id === 'nearify') { assert.ok(ids.includes('nearify')); continue; }
+    assert.ok(ids.includes(s.door), `${s.id}: ${out}`);
+    ids.forEach((id) => assert.ok(DOORS[id], id));
+  }
+  const h = harness();
+  begin(h);
+  ['discord', 'news', 'swag', 'posters', 'newsletter', 'hackathon', 'theater', 'avatar game', 'experiments'].forEach((c) => h.run(c));
+  const ids = [...h.text().matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map((m) => m[2]);
+  for (const id of ['discord', 'news', 'swag', 'posters', 'newsletter', 'donate', 'hackathon', 'theater', 'avatarGame', 'lab']) assert.ok(ids.includes(id), id);
+  assert.equal(h.game.state.room, 'porch', 'none of them needed a walk');
+});
+
+test('DESK opens the desk in any mode and is never taken as a name or a move', () => {
+  let opened = 0;
+  const h = harness({ io: { desk: { open: () => { opened++; } } } });
+  h.game.boot();
+  h.run('desk');
+  assert.equal(opened, 1);
+  assert.equal(h.game.mode, 'name', 'still waiting for a name');
+  assert.ok(!h.game.state.name);
+  h.run('Sam'); h.run('skip');
+  const moves = h.game.state.moves;
+  ['member portal', 'Menu', 'hub', 'services.'].forEach((c) => h.run(c));
+  assert.equal(opened, 5);
+  assert.equal(h.game.state.moves, moves);
+  h.run('n'); h.run('x member desk');
+  assert.equal(opened, 6);
+  h.run('x desk'); // HOST's desk, as before
+  assert.match(h.text(), /HOST is the lobby terminal/);
+  for (const w of ['desk', 'member desk', 'portal', 'menu', 'hub']) assert.ok(DESK_WORDS.test(w), w);
+  for (const w of ['sit at desk', 'deskx', 'x desk', 'look']) assert.ok(!DESK_WORDS.test(w), w);
+  const plain = harness(); begin(plain); plain.run('desk');
+  assert.match(plain.text(), /ieWorkspace/, 'without the dialog, DESK still prints the services');
+});
+
+test('the boot text and HELP point at the desk', () => {
+  const h = harness();
+  h.game.boot();
+  assert.match(h.text(), /Member Portal/);
+  assert.match(h.text(), /\[\[MEMBER DESK\|desk\]\]/);
+  begin(h); h.run('help');
+  assert.match(h.text(), /DESK opens every member service/);
+});
+
+test('/hub.html is a working entrance: bookmarks, the neuron link and sign-in returns', () => {
+  const html = readFileSync(new URL('../hub.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.match(html, /<link rel="canonical" href="https:\/\/charlestonhacks\.com\/clubhouse\/">/);
+  assert.match(html, /<meta name="robots" content="noindex, follow">/);
+  assert.match(html, /<noscript><meta http-equiv="refresh" content="0; url=\/clubhouse\/"><\/noscript>/);
+  const now = Date.parse('2026-12-16T15:00:00Z');
+  const go = (search, store = {}) => {
+    let to = null;
+    const ctx = { window: { location: { search, replace: (u) => { to = u; } } }, URLSearchParams, Number, isFinite, localStorage: { getItem: (k) => (k in store ? store[k] : null) }, Date: { now: () => now } };
+    vm.runInNewContext(script, ctx);
+    return to;
+  };
+  assert.equal(go(''), '/clubhouse/#desk');
+  assert.equal(go('?utm_source=x&coop=1'), '/clubhouse/?utm_source=x&coop=1#desk');
+  assert.equal(go('?source=neuron&x=1'), '/neural.html?x=1');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now - 60000) }), '/clubhouse/innovation-engine.html');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now - 11 * 60000) }), '/clubhouse/#desk', 'an old sign-in marker is ignored');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': String(now + 60000) }), '/clubhouse/#desk', 'a future marker is ignored');
+  assert.equal(go('', { 'ch:portal-return-to-buildspace': 'junk' }), '/clubhouse/#desk');
+});
+
+test('the Innovation Engine workspace keeps the card portal\'s signed-in handoff, and only it may frame', () => {
+  const page = readFileSync(new URL('../clubhouse/innovation-engine.html', import.meta.url), 'utf8');
+  const csp = page.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /frame-src https:\/\/deckerd451\.github\.io;/);
+  assert.match(csp, /object-src 'none'; base-uri 'none'; form-action 'none'/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+  assert.doesNotMatch(page, /<script>|\son\w+=/);
+  // portal-auth-bridge.js (unchanged) finds its elements here.
+  for (const id of ['portal-buildspace-frame', 'portal-account-controls', 'portal-account-name', 'portal-sign-out', 'portal-buildspace-auth-gate', 'portal-buildspace-auth-feedback']) assert.ok(page.includes(`id="${id}"`), id);
+  assert.ok(page.includes('data-portal-provider="google"') && page.includes('data-portal-provider="github"'));
+  assert.match(page, /src="\/assets\/js\/portal-auth-bridge\.js\?v=/);
+  const bridge = readFileSync(new URL('../assets/js/portal-auth-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /redirectTo: new URL\("\/bbs\.html", window\.location\.origin\)/, 'sign-in still returns through the allow-listed /bbs.html');
+  assert.match(bridge, /const BUILDSPACE_ORIGIN = "https:\/\/deckerd451\.github\.io";/);
+  const ws = readFileSync(new URL('../clubhouse/ie-workspace.js', import.meta.url), 'utf8');
+  assert.match(ws, /if \(event\.origin !== IE_ORIGIN \|\| event\.source !== frame\.contentWindow\) return;/);
+  assert.match(ws, /postMessage\(\{ channel: 'chs-portal-event-v1', type: 'EVENT_CONTEXT', event \}, IE_ORIGIN\)/);
+  assert.doesNotMatch(ws, /innerHTML|access_token|refresh_token/, 'tokens stay in portal-auth-bridge.js');
+});
+
+test('Follow up in Innovation Engine carries only the event, in the card portal\'s format', () => {
+  const ctx = eventContext({ title: 'Hack Night', startDate: '2026-12-18T23:00:00.000Z', link: 'https://www.meetup.com/charlestonhacks/events/1', isCharlestonHacks: true, nearifyUrl: 'javascript:alert(1)', when: 'Thu', badge: 'in 2 days' }, 5);
+  assert.deepEqual(ctx, { savedAt: 5, event: { title: 'Hack Night', startDate: '2026-12-18T23:00:00.000Z', link: 'https://www.meetup.com/charlestonhacks/events/1', source: 'CharlestonHacks', nearifyJoinUrl: '' } });
+  assert.equal(eventContext({ title: '  ' }), null);
+  assert.equal(eventContext({ title: 'x'.repeat(500) }).event.title.length, 200);
+});
+
+test('pages opened from the portal link home to the Clubhouse', () => {
+  const src = readFileSync(new URL('../assets/js/portal-return.js', import.meta.url), 'utf8');
+  assert.match(src, /returnTo !== "hub" && returnTo !== "clubhouse"/);
+  assert.match(src, /link\.href = "\/clubhouse\/";/);
+  for (const f of ['news.html', 'swag.html', 'Poster.html', 'experimental.html', 'cardmatchgame.html']) {
+    assert.match(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /\/assets\/js\/portal-return\.js/, f);
+  }
 });

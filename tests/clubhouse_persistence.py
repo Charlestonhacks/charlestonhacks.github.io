@@ -89,9 +89,9 @@ def inventory(page):
 def sign_in(page, provider, mobile):
     if mobile:
         page.tap('#signinTop'); page.wait_for_timeout(300)
-        page.tap(f'[data-auth="{provider}"]')
+        page.tap(f'#signinBox [data-auth="{provider}"]')
     else:
-        page.click(f'[data-auth="{provider}"]')
+        page.click(f'#signinBox [data-auth="{provider}"]')
     page.wait_for_url('**/clubhouse/**'); page.wait_for_timeout(1500)
 
 

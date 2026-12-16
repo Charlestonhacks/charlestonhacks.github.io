@@ -3,28 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="robots" content="noindex, nofollow">
+  <meta name="robots" content="index, follow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data: https://mqbsjlgnsirqsmfnreqd.supabase.co/storage/v1/object/public/; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev https://www.google-analytics.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>The Clubhouse · CharlestonHacks (early access)</title>
-  <meta name="description" content="An early-access text adventure clubhouse for the CharlestonHacks community.">
+  <title>Member Portal · The Clubhouse · CharlestonHacks</title>
+  <meta name="description" content="The CharlestonHacks Member Portal: Innovation Engine, community chat, Discord, events and posters, news and more, inside the Clubhouse, a playable text-adventure home for Charleston's builders, hackers and makers.">
+  <link rel="canonical" href="https://charlestonhacks.com/clubhouse/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://charlestonhacks.com/clubhouse/">
+  <meta property="og:title" content="CharlestonHacks Member Portal · The Clubhouse">
+  <meta property="og:description" content="Every CharlestonHacks member service in one place, inside a living text-adventure clubhouse.">
+  <meta property="og:image" content="https://charlestonhacks.com/images/websitepanel.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#140c05">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220c">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220d">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
   <div id="app">
     <main id="crt" aria-label="The Clubhouse text adventure">
+      <h1 class="sr">CharlestonHacks Member Portal: the Clubhouse</h1>
       <div id="status">
         <span id="stRoom">The Clubhouse</span>
+        <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk">Desk</button>
         <button id="ea" type="button" class="ea" data-c="feedback" title="Early access: send feedback">Early access</button>
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
         <span id="stScore"></span>
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
       </div>
       <div id="out" role="log" aria-live="polite" aria-relevant="additions">
-        <noscript><p>The Clubhouse is a text adventure and needs JavaScript. Meanwhile: <a href="/bbs.html">the BBS</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
+        <noscript><p>The Clubhouse is the CharlestonHacks Member Portal. Its adventure needs JavaScript. Meanwhile: <a href="https://deckerd451.github.io/innovation-engine/">Innovation Engine</a>, <a href="/bbs.html">the BBS</a>, <a href="/news.html">News</a>, <a href="/Poster.html">event posters</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
       </div>
       <div id="inrow">
         <label for="cmd"><span aria-hidden="true">&gt;</span><span class="sr">Command</span></label>
@@ -56,7 +67,8 @@
         <div id="nextEvent" class="line">Loading the calendar…</div>
         <p class="gb-openrow"><button id="guestbookOpen" type="button" class="link">Open the Guestbook</button> <span class="dim">community messages, kept</span></p>
         <nav class="doors" aria-label="Real CharlestonHacks destinations">
-          <a href="https://deckerd451.github.io/innovation-engine/" target="_blank" rel="noopener noreferrer">Innovation Engine ↗<span class="sr"> (opens in a new tab)</span></a>
+          <button id="deskOpenPanel" type="button" class="link">Member Desk</button>
+          <a href="/clubhouse/innovation-engine.html">Innovation Engine</a>
           <a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a>
         </nav>
         <p><button type="button" class="link" data-c="real">What's real here?</button></p>
@@ -76,6 +88,50 @@
       </section>
     </aside>
   </div>
-  <script type="module" src="/clubhouse/app.js?v=20261220c"></script>
+  <dialog id="desk" class="desk" aria-labelledby="deskTitle">
+    <div class="desk-head"><h2 id="deskTitle" tabindex="-1" autofocus>Member Desk</h2><button type="button" id="deskClose" class="desk-close">Close</button></div>
+    <p class="legend">Every CharlestonHacks member service, one tap each. No puzzles needed; the adventure is still here when you close the desk.</p>
+    <section class="desk-sec" aria-labelledby="deskAcctH"><h3 id="deskAcctH">Your account</h3>
+      <p id="deskWho" class="line">Checking sign-in…</p>
+      <p id="deskSignin" class="auth-row" hidden><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
+      <p id="deskSignoutRow" hidden><button type="button" id="deskSignout" class="link">Sign out</button></p>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-happening"><h3 id="deskH-happening">Happening</h3>
+      <div id="deskEvents" class="desk-evbox">Loading the calendar…</div>
+      <ul class="desk-list">
+        <li data-service="events"><a href="/Poster.html?returnTo=clubhouse">Events &amp; posters</a> · <a href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer">All events on Meetup ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">Upcoming community events on this desk, the dated poster archive, and every event on Meetup.</span><button type="button" class="link desk-place" data-go="lobby" data-thing="bulletin board">Lobby: bulletin board</button></li>
+      </ul>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-build"><h3 id="deskH-build">Build</h3>
+      <ul class="desk-list">
+        <li data-service="innovation"><a href="/clubhouse/innovation-engine.html">Innovation Engine</a><span class="desk-blurb">Projects, connections and collaboration, signed in with your member account.</span><button type="button" class="link desk-place" data-go="workshop" data-thing="pneumatic tube">Workshop: pneumatic tube</button></li>
+        <li data-service="sandbox"><a href="/experimental.html?returnTo=clubhouse">Sandbox experiments</a><span class="desk-blurb">Experimental projects and prototypes.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="lab shelf">Sandbox: lab shelf</button></li>
+        <li data-service="ie-hackathon"><a href="https://hackathon-chs-git-main-maxs-projects-ff8c32db.vercel.app/" target="_blank" rel="noopener noreferrer">IE Hackathon ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">The Innovation Engine hackathon project.</span><button type="button" class="link desk-place" data-go="workshop" data-thing="hackathon banner">Workshop: hackathon banner</button></li>
+        <li data-service="hacker-theater"><a href="/hackertheater/">Hacker Theater</a><span class="desk-blurb">The interactive presentation demo.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="projector">Sandbox: projector</button></li>
+      </ul>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-talk"><h3 id="deskH-talk">Talk</h3>
+      <ul class="desk-list">
+        <li data-service="chat"><a href="/bbs.html">Community Chat</a> · <button type="button" class="link" data-run="guestbook">Read the Guestbook here</button><span class="desk-blurb">The CharlestonHacks BBS. Its general board is also the Guestbook, readable right here.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="terminal">Lounge: terminal</button></li>
+        <li data-service="discord"><a href="https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384" target="_blank" rel="noopener noreferrer">Discord ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">The CharlestonHacks Discord community.</span><button type="button" class="link desk-place" data-go="lounge" data-thing="speaker">Lounge: speaker</button></li>
+        <li data-service="nearify"><a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a><span class="desk-blurb">Meet people at events and follow up with context.</span><button type="button" class="link desk-place" data-go="roof" data-thing="pocket radio">Roof: pocket radio</button></li>
+      </ul>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-community"><h3 id="deskH-community">Community</h3>
+      <ul class="desk-list">
+        <li data-service="news"><a href="/news.html?returnTo=clubhouse">News</a><span class="desk-blurb">CharlestonHacks updates and community stories.</span><button type="button" class="link desk-place" data-go="porch" data-thing="newspaper">Front Porch: newspaper</button></li>
+        <li data-service="swag"><a href="/swag.html?returnTo=clubhouse">Swag Vote</a><span class="desk-blurb">Browse and vote on CharlestonHacks swag.</span><button type="button" class="link desk-place" data-go="lobby" data-thing="swag rack">Lobby: swag rack</button></li>
+        <li data-service="game"><a href="/cardmatchgame.html?returnTo=clubhouse">Avatar Matching Game</a><span class="desk-blurb">The community avatar matching game.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="card table">Sandbox: card table</button></li>
+      </ul>
+    </section>
+    <section class="desk-sec" aria-labelledby="deskH-support"><h3 id="deskH-support">Support and follow</h3>
+      <ul class="desk-list">
+        <li data-service="newsletter"><a href="/subscribe.html">Newsletter</a><span class="desk-blurb">Event news by email.</span><button type="button" class="link desk-place" data-go="porch" data-thing="mailbox">Front Porch: mailbox</button></li>
+        <li data-service="donations"><a href="/donations.html">Sponsorship &amp; donations</a><span class="desk-blurb">Back CharlestonHacks events.</span><button type="button" class="link desk-place" data-go="porch" data-thing="mailbox">Front Porch: mailbox</button></li>
+      </ul>
+      <p class="desk-follow"><a href="https://www.linkedin.com/company/charlestonhacks" target="_blank" rel="noopener noreferrer">LinkedIn ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.instagram.com/charlestonhacks/" target="_blank" rel="noopener noreferrer">Instagram ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.facebook.com/charlestonhacks" target="_blank" rel="noopener noreferrer">Facebook ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="mailto:hello@charlestonhacks.com">Email us</a></p>
+    </section>
+  </dialog>
+  <script type="module" src="/clubhouse/app.js?v=20261220d"></script>
 </body>
 </html>
