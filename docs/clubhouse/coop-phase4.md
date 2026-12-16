@@ -81,41 +81,41 @@ It **does not need room talk switched on**. Multiplayer starts **off**.
 
 | Threat | Protection |
 |---|---|
-| Forged | Identity comes from the signed-in session, never from the client. A seat is bound to one member **and one presence session (tab)**: the same member in another tab is refused. Only the server sets seat, sequence, names and seed. Actions are a fixed verb with fixed argument values (thing, corner, seat): no free text, at most 200 bytes. |
+| Forged | Identity comes from the signed-in session, never from the client. A seat is bound to one member **and one presence session (tab)**: the same member in another tab is refused, and sees nothing of the round. Only the server sets seat, sequence, names and seed. Actions are a fixed verb with fixed argument values (thing, corner, seat): no free text, at most 200 bytes. |
 | Duplicate | Each action carries a client id, unique per round. A retry returns the original sequence number, so it's recorded once. Accepting twice returns the same seat. Leaving is safe to repeat. |
 | Conflicting | One total order per round (row lock plus `next_seq`). The rules resolve conflicts identically in every browser. For example, two people moving to the same dark corner: the first move wins, and the second person is told privately that it's taken. |
 | Unauthorized | Refused for visitors; hidden, private, incomplete or disabled members; silenced members; blocked pairs (refused generically); the wrong room; a full round; a different rules version ("refresh"); and the switch off. Members have no table privileges; access is only through 6 RPCs. |
-| Abuse | 4 actions per second per seat, 400 actions per round, one invitation per 10 minutes. |
+| Abuse | 4 actions per second per seat, about 400 actions per round (then a graceful conclusion), one invitation per 10 minutes. |
 
 ### Efficient synchronization
 
 - **One request, as now.** While multiplayer is on, the browser's existing sync calls `clubhouse_coop_sync` (presence + social + coop) instead of `clubhouse_social_sync`. At rest that adds **19 bytes** per sync (measured: 138 B vs 119 B body), and no extra requests.
 - **In a round,** the client sends its cursor (last sequence) and roster version. The answer contains **only new actions**, and the roster **only when it changed**. With nothing new, no actions and no roster are sent. Sync runs every 3 s while in a round, like conversation.
-- **Joining or rejoining** fetches the log once, in pages of 100. The worst case, a full 400-action round, measured 5 requests and 20 KB raw (4 KB gzip).
+- **Joining or rejoining** fetches the log once, in pages of 100. The worst case, a round at the action cap (398 actions), measured 4 requests and 20 KB raw (4 KB gzip).
 
 ### Departures, continuation and conclusion
 
 - **Who can leave how:** anyone, any time (LEAVE, QUIT, closing the tab). A lapsed lease (lost connection, idle tab), hiding a profile or exploring privately, a silence, a block of a seat-mate (the blocker leaves) or the switch going off are handled on the next sync by anyone in the round, and by the cleanup job.
 - **What others see:** in every case, "X hangs up their lantern". The reason is never shown.
 - **What carries on:** things the person carried are set down in their corner. The remaining players carry on; one person alone can finish or step out. If everyone remaining is READY, the room opens without waiting for someone who has gone. When nobody is left, the round ends.
-- **Retention:** rounds, seats and actions are deleted 10 minutes after the end, or after 30 minutes with no actions.
+- **Retention and lifetime:** see the review findings below: rounds conclude gracefully at their time or action limits, and everything is deleted 10 minutes after the end.
 
-### Measured operating costs (local Supabase stack, real Auth and Data API; #555 CI)
+### Measured operating costs (local Supabase stack, real Auth and Data API; #555 CI, hardened draft)
 
 Lively play: an action every ~6 s per player, sync every 3 s, 8 bystanders syncing every 10 s.
 
 | Rounds of 4 | Player requests/min | Player egress per hour (raw / gzip) | Latency p50 / p95 | Delivered | Delivery p50 / p95 | Replays agree | Tables |
 |---|---|---|---|---|---|---|---|
-| 1 | 25.3 | 977 / 842 KB | 5 / 10 ms | 100% | 1.5 / 2.7 s | yes | 240 KB |
-| 3 | 25.8 | 998 / 862 KB | 4 / 7 ms | 100% | 1.6 / 3.0 s | yes | 344 KB |
-| 6 | 25.6 | 987 / 853 KB | 4 / 5 ms | 100% | 1.5 / 3.0 s | yes | 432 KB |
+| 1 | 25.6 | 1,024 / 874 KB | 5 / 6 ms | 100% | 1.5 / 2.7 s | yes | 392 KB |
+| 3 | 25.4 | 1,014 / 864 KB | 4 / 5 ms | 100% | 1.5 / 2.9 s | yes | 416 KB |
+| 6 | 25.7 | 1,026 / 874 KB | 4 / 4 ms | 100% | 1.5 / 3.0 s | yes | 472 KB |
 
 **About 1 MB of egress per player-hour.** Projected from the measured rate, without compression:
 
 | | Assumption | Egress per month | Share of the free plan's 5 GB |
 |---|---|---|---|
-| Realistic | ~8 rounds a week, 3 players, 30 minutes | **~51 MB** | ~1% |
-| Busy | ~30 rounds a week, 4 players, 45 minutes | **~376 MB** | ~7.5% |
+| Realistic | ~8 rounds a week, 3 players, 30 minutes | **~52 MB** | ~1% |
+| Busy | ~30 rounds a week, 4 players, 45 minutes | **~389 MB** | ~7.8% |
 
 The free plan is never billed for egress, and the quota is shared with the rest of the organization (BBS, Innovation Engine). Storage is transient: under 0.5 MB even with 6 rounds open, and deleted after.
 
@@ -123,20 +123,35 @@ The free plan is never billed for egress, and the quota is shared with the rest 
 
 **A bug the measurement caught:** the first run found the "more to fetch" flag was set on empty answers, which made the catch-up loop spin. That is fixed, and a test checks it.
 
-### Still to build after approval
+### Server review findings (15 Dec 2026, 18:27) and how the draft answers them
 
-The multiplayer client is not built yet. It needs:
-- invitation UI
-- seeded `freshRoom` (exporting the same `mulberry32`)
-- seat ids `s0`–`s3` and canonical thing ids (the rules already accept them)
-- name-free postcards
-- switching the sync call while multiplayer is on
+All of these are exercised by adversarial checks on a throwaway local Supabase stack (#555 CI, real Auth and Data API; also on a scratch Postgres). Two deliberate weakenings of the draft (dropping the tab binding of a seat; dropping the duplicate-id binding) each made six checks fail, so the checks do detect these regressions.
+
+| Finding | Response in the draft |
+|---|---|
+| `sync` and `view` must authorize per round; knowing a round id grants nothing | Every read goes through `clubhouse_coop_view(round, member, tab, …)`. Unless the caller holds a **live seat bound to that tab**, it returns only `{ id, state: 'not_member' }`: no status, roster, seed, seat or actions. An outsider's call doesn't reconcile or change the round. Tested: an outsider in the same room, one in another room, the same member from another tab, and a visitor. |
+| Enforce membership, visibility, room, tab, silence and block on every operation | `clubhouse_coop_seat_problem` checks each seat: switches on; not silenced; active, visible, complete, named profile; a live presence lease **for that seat's own tab, in the round's room**; not the blocker of a seat-mate. The caller check covers the same for the caller. |
+| Former or revoked participants must not keep receiving history | Leaving, a lapsed lease, a disabled or hidden profile, moving rooms, a silence, a block or the switch going off steps the seat out. Its next read is `not_member`. Tested for each. |
+| Reconcile before accepting actions, starting rounds or accepting invitations | `accept`, `start` and `act` lock the round, reconcile every seat, then re-check the caller's seat. Tested: a lapsed member doesn't count toward starting; a block made mid-round removes the blocker before the next action; a blocked pair can't join each other. |
+| Tab isolation in leave | `leave(session, round)` only removes the seat held by **that tab**. Another tab of the same member does nothing. Tested. |
+| Explicit completion and bounded lifetime, with graceful completion at the action cap | Status `forming → open → done` (or `ended` when everyone has gone). The server marks a round done by mirroring the rules' READY rule: the rules were simplified so that any attempt at a plan-changing action clears READY, and a seat that is taken again starts not ready. A random-play property check confirms after every action that the server and every browser's replay agree (111 actions in 6 rounds per run). Bounds: forming lapses after 10 minutes. Open rounds **conclude gracefully** after 60 minutes, after 20 minutes without an action, or at 399 actions; the server writes `conclude` and every browser shows the room as it stands ("The lanterns are burning low…"). Done rounds stay readable by their seated participants for 10 minutes, then everything is deleted. |
+| Bind duplicate action ids to the participant and check retries | A reused client id from another seat, or with different content, returns `client_id_conflict`. An identical retry returns the original sequence number. Tested. |
+
+### The multiplayer client (built, off by default; site branch `feat/clubhouse-coop-client`)
+
+- **Off by default.** `COOP_ENABLED = false` in `clubhouse/coop.js`. On this machine only, `?coop=1` on `localhost`/`127.0.0.1` turns it on for local integration testing. The server switch is separate and also starts off. With multiplayer off, the page behaves exactly as now; a real-browser check confirms it never calls a multiplayer function.
+- **One request, as now.** While on, the existing sync calls `clubhouse_coop_sync`. If the database lacks it, the sync steps down to social, then presence, by itself (tested). Multiplayer arguments are only sent to the multiplayer function.
+- **Invitation UI.** LANTERN HOUR WITH OTHERS (and a link behind the bookshelf) lights a lantern. Others visible in the lounge see one line, once: `Ada● has lit a lantern … It's optional. [[JOIN LANTERN]] · [[NOT NOW]]`. NOT NOW is local; nothing is sent. JOIN LANTERN also appears as a chip in the lounge.
+- **Play.** Typed commands become fixed actions with canonical thing ids, seat ids (`s0`–`s3`) and corners, so free text never leaves the browser. LOOK, EXAMINE, PANEL and HELP are answered locally. Every browser replays the same log through `lantern.js` (rules version 2) and prints the lines meant for everyone or for its own seat. It refreshes every 3 s in a round. An action that hits a dropped connection is retried once with the same id.
+- **Leaving.** QUIT, hiding, exploring privately (in any tab of the account), signing out (before the sign-out) and closing the page leave the round. An account switch forgets it locally; the old tab's lease lapses on the server. A `not_member` answer ends the round in the browser with a plain line.
+- **Names and postcards.** Members' names are plain text with the ● mark, with markup characters removed. Lines are cleared with the other real-member lines. Postcards from shared evenings say "with other members" and carry no names.
+- **Tests:** unit tests against an in-memory server, the full existing browser suites (all pass with multiplayer off), and a real-browser end-to-end on the local stack in #555 CI.
 
 ### Release steps (each separately approved)
 
-1. Review innovation-engine #555 (draft migration, 64 real-stack checks, measured costs).
-2. Build the client behind `COOP_ENABLED = false`, with browser tests against the local stack.
-3. Apply the migration (multiplayer stays off), then a supervised pilot, then a review.
+1. Review innovation-engine #555 (hardened draft migration, adversarial real-stack checks, browser end-to-end, measured costs).
+2. Merge the client with `COOP_ENABLED = false` (no change for members).
+3. Apply the migration with multiplayer off, then a supervised pilot, then a review.
 
 ## Questions for the operator
 
