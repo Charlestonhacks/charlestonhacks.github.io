@@ -46,6 +46,7 @@ export function boardEvent(event, now) {
 
 export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220e') } = {}) {
   let feed;
+  let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
   let identity = { state: 'checking', name: '' };
   let needs = { status: 'loading', items: [] };
@@ -64,6 +65,15 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     const t = now();
     const { featured, others } = selectHomepageEvents(feed.events, t);
     const last = selectLastCharlestonHacksEvent(feed.events, t);
+    // A continuously visible tab gets no visibilitychange at the seven-day
+    // cutoff. Recompute from the same public feed without polling the worker.
+    clearTimeout(expiryTimer);
+    if (last) {
+      expiryTimer = setTimeout(() => {
+        updateCalendar();
+        onChange('events');
+      }, last.endMs + 7 * 86400000 - t);
+    }
     events = {
       // An ended event is for follow-up only, never RSVP or check-in.
       recent: last ? {

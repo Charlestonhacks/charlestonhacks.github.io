@@ -67,6 +67,28 @@ def run(browser, width, account):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
+    # Cross the cutoff without a reload, a tab switch or a second calendar request.
+    ctx, page, errors, outside = context(b, VISITOR, mobile=390)
+    cutoff = END.timestamp() + 7 * 86400
+    page.clock.install(time=cutoff - 60)
+    page.clock.pause_at(cutoff - 1)
+    requests = []
+    def recent_only(route):
+        requests.append(route.request.url)
+        route.fulfill(json={'events': [dict(RECENT, notes='PRIVATE', attendees=['PRIVATE'],
+                                            location='PRIVATE', email='PRIVATE')]})
+    page.route('**/charlestonhacks-events.**', recent_only)
+    page.goto(BASE + '/clubhouse/#desk')
+    box = page.locator('#deskEvents')
+    expect(box).to_contain_text('Harbor Demo Night')
+    assert 'PRIVATE' not in box.inner_html() and 'nearify.org' not in box.inner_html()
+    page.clock.run_for(999)
+    expect(box).to_contain_text('Harbor Demo Night')
+    page.clock.run_for(1)
+    expect(box).to_contain_text('No events')
+    assert len(requests) == 1 and not errors and not outside
+    ctx.close()
+    print('PASS open Desk expires at exactly seven days without another request')
     run(b, None, VISITOR)
     run(b, 390, MEMBER)
     run(b, 320, VISITOR)
