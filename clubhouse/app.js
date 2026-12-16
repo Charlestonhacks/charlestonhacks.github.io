@@ -3,17 +3,18 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261219i';
-import { createReal, safeHttps } from './real.js?v=20261219i';
-import { createPresenceUI } from './presence-ui.js?v=20261219i';
-import { createPresenceStory } from './presence-story.js?v=20261219i';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261219i';
-import { createWorkshopUI } from './workshop-ui.js?v=20261219i';
-import { createYarnWall } from './yarnwall-view.js?v=20261219i';
-import { createGuestbook } from './guestbook-view.js?v=20261219i';
-import { createAnalytics } from './analytics.js?v=20261219i';
-import { createAccount, PROVIDERS } from './account.js?v=20261219i';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261219i';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220a';
+import { createReal, safeHttps } from './real.js?v=20261220a';
+import { createPresenceUI } from './presence-ui.js?v=20261220a';
+import { createPresenceStory } from './presence-story.js?v=20261220a';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220a';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220a';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220a';
+import { createYarnWall } from './yarnwall-view.js?v=20261220a';
+import { createGuestbook } from './guestbook-view.js?v=20261220a';
+import { createAnalytics } from './analytics.js?v=20261220a';
+import { createAccount, PROVIDERS } from './account.js?v=20261220a';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220a';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -173,7 +174,7 @@ function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
   const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
-  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : [];
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(s.room === 'lounge' && coop.invitation() ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
   $('#chips').replaceChildren(...list.map((c) => {
     const b = document.createElement('button'); b.type = 'button';
     if (typeof c === 'object') { // Workshop chips: a command, or text to finish typing
@@ -308,11 +309,21 @@ const socialUI = createSocialUI({
   identity: () => real.identity(),
   onChange: () => renderSide(),
 });
+// The Lantern Hour with other members (coop.js). Off unless COOP_ENABLED, or on this machine with ?coop=1
+// for local integration testing. The server has its own switch, which also starts off.
+const COOP_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('coop') === '1';
+const coop = createCoop({
+  enabled: COOP_ENABLED || COOP_LOCAL,
+  call: (fn, args) => presenceUI.call(fn, args),
+  syncNow: () => presenceUI.syncNow(),
+  room: () => game.state.room,
+  print: (text, cls) => { print({ kind: 'text', text, cls }); renderSide(); },
+});
 // The Workshop: real Innovation Engine projects, opportunities, skills and collaborators (workshop-ui.js).
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -322,7 +333,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -331,7 +342,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -356,6 +367,7 @@ const presenceUI = createPresenceUI({
   identity: () => real.identity(),
   onChange: () => { renderSide(); narrate(); },
   social: { args: () => socialUI.args(), onData: (d) => socialUI.onData(d), interval: () => socialUI.interval() },
+  coop,
 });
 /* ---------------- account: sign in, sign out, return (account.js) */
 const account = createAccount();
@@ -388,7 +400,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI,
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop,
     yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },

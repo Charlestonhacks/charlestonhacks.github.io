@@ -18,6 +18,10 @@
  */
 
 export const AMPS = 5;
+/** Verbs that clear everyone's READY (mirrored by the server; see clubhouse_coop_complete in innovation-engine). */
+export const PLAN_VERBS = Object.freeze(['use', 'take', 'give', 'move', 'power', 'unplug']);
+/** The rules version. A shared round pins it; a browser with a different one is asked to refresh. */
+export const RULES_VERSION = 2;
 export const CORNERS = ['stage', 'kitchen', 'bench', 'window'];
 export const CORNER_NAMES = { stage: 'the little stage', kitchen: 'the kitchenette', bench: 'the workbench', window: 'the window nook' };
 const SIGNALS = { ooh: 'Ooh, look at this.', 'try it': 'Let\'s try it.', wait: 'Wait for me.', 'not sure': 'Not sure.', 'your call': 'Your call.', ha: 'Ha!' };
@@ -78,7 +82,7 @@ export function outcome(s) {
   return { id: scored[0].id, name: scored[0].name, line: scored[0].line };
 }
 
-function findThing(words) {
+export function findThing(words) {
   const w = String(words || '').toLowerCase().trim();
   if (!w) return null;
   for (const [id, t] of Object.entries(THINGS)) if (t.aliases.some((a) => a === w)) return id;
@@ -95,14 +99,38 @@ export function freshRoom(seats, random = Math.random) {
   for (let i = corners.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [corners[i], corners[j]] = [corners[j], corners[i]]; }
   const s = {
     v: 1,
-    seats: seats.slice(0, 4).map((p, i) => ({ id: p.id, name: p.name, human: !!p.human, corner: corners[i], present: true })),
+    order: corners, // the order lanterns are dealt corners in (from the shared seed)
+    seats: [],
     known: [], seen: {}, powered: [], ready: [],
     at: { knife: 'bench', keys: 'hidden', note: 'hidden' }, // where carried things are: a corner, a seat id, 'hidden' or 'used'
     flags: { station: -1, piano: 'missing', skylight: false, looked: false, recipe: false, moonpie: false, chirped: false, pops: 0 },
     done: false, result: null,
   };
-  for (const p of s.seats) see(s, p);
+  for (const p of seats.slice(0, 4)) seat(s, p.id, p.name, !!p.human);
   return s;
+}
+
+/** A lantern is lit: a new seat, or a seat someone left taken again. It gets its old corner if that's
+ * free, otherwise the first free corner in the dealt order. Returns false if all four corners are lit. */
+function seat(s, id, name, human = false) {
+  const taken = (c) => s.seats.some((p) => p.present && p.corner === c);
+  let p = s.seats.find((x) => x.id === id);
+  const corner = p && !taken(p.corner) ? p.corner : (s.order || CORNERS).find((c) => !taken(c));
+  if (!corner) return false;
+  if (p) Object.assign(p, { name, corner, present: true, human });
+  else { p = { id, name, human, corner, present: true }; s.seats.push(p); }
+  see(s, p);
+  return p;
+}
+
+/** Someone joins a shared round (logged by the server, with their verified name). */
+export function join(s, seatId, name) {
+  if (s.done) return [];
+  const already = s.seats.find((x) => x.id === seatId && x.present);
+  if (already) return [];
+  const p = seat(s, seatId, String(name || 'Someone').slice(0, 80));
+  if (!p) return [];
+  return [{ to: 'all', text: `${p.name} lights a lantern at ${CORNER_NAMES[p.corner]}.`, cls: 'amb' }];
 }
 /** A lantern sees its own corner: those things are remembered by that seat (but not yet shown to anyone). */
 function see(s, seat) {
@@ -126,6 +154,9 @@ export function act(s, seatId, verb, arg = {}) {
   const visible = (id) => here(id) || s.known.includes(id);
   const learn = (id) => { if (!s.known.includes(id)) s.known.push(id); };
   const unready = () => { if (s.ready.length) { s.ready = []; all('(Plans changed, so everyone\'s READY is cleared.)', 'amb'); } };
+  // Any attempt at a plan-changing action clears READY, whether or not it succeeds. Simple on purpose:
+  // the server mirrors exactly this rule to know when a shared round is complete (PLAN_VERBS).
+  if (PLAN_VERBS.includes(verb)) unready();
 
   switch (verb) {
     case 'look': {
@@ -288,13 +319,43 @@ function use(s, me, id, lines, all, mine, learn, unready) {
   return lines;
 }
 
-function finish(s, all) {
+function finish(s, all, intro = 'Everyone\'s ready. The lanterns go up on the hooks by the door, and you all look at what you made.') {
   s.done = true;
   s.result = outcome(s);
-  all('Everyone\'s ready. The lanterns go up on the hooks by the door, and you all look at what you made.', 'room');
+  all(intro, 'room');
   all(`THE BACK ROOM became ${s.result.name.toUpperCase()}.`, 'big');
   all(s.result.line);
   all(`${s.flags.pops ? `(The fuse popped ${s.flags.pops === 1 ? 'once' : s.flags.pops + ' times'} along the way. The moth has forgiven you.) ` : ''}It will be there next time anyone comes in. [[KEEP A POSTCARD|keep postcard]] (in this browser only) or [[QUIT|quit]] to step back out.`, 'amb');
+}
+
+/** The round is concluded without everyone being READY: the action cap or the time limit was reached.
+ * The room opens as it stands, gently; it is an ending, not a failure. */
+export function conclude(s) {
+  const lines = [];
+  if (s.done) return lines;
+  finish(s, (text, cls) => lines.push({ to: 'all', text, cls }), 'The lanterns are burning low. You hang them up by the door and look at what you made together.');
+  return lines;
+}
+
+/** Deterministic randomness from a shared seed (every browser deals the same corners). */
+export function mulberry32(a) {
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** Replays a shared round's log (server order) into a room. Seats are s0..s3 with the given names. */
+export function replay({ seed, log, state = null }) {
+  const s = state || freshRoom([], mulberry32(seed));
+  const out = [];
+  for (const [seq, n, verb, arg] of log) out.push(...apply(s, n, verb, arg).map((l) => ({ seq, ...l })));
+  return { state: s, lines: out };
+}
+
+/** One logged action (from the server, in order). Seats are 's0'..'s3'; seat -1 is the server. */
+export function apply(s, n, verb, arg = {}) {
+  if (verb === 'join') return join(s, `s${n}`, arg && arg.name);
+  if (verb === 'conclude') return conclude(s);
+  if (verb === 'leave') return leave(s, `s${n}`);
+  return act(s, `s${n}`, verb, arg || {});
 }
 
 /** Someone leaves, goes idle or disconnects. Their carried things are set down in their corner; the

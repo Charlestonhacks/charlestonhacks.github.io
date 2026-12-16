@@ -78,7 +78,7 @@ export function createPresence({
   // extra arguments, and hand each successful answer to onData. If the
   // database doesn't have it yet, fall back to the presence function for good.
   syncFn = 'clubhouse_presence_sync',
-  fallbackFn = null,
+  fallbackFn = null, // a function name, or a list to step down through (each tried once, in order)
   syncArgs = () => ({}),
   onData = () => {},
 } = {}) {
@@ -140,7 +140,7 @@ export function createPresence({
     if (inFlight) { again = true; return inFlight; }
     clearPoll();
     const gen = generation;
-    const args = { p_session: s.session, p_room: s.room, p_known: s.tag, ...(fn !== 'clubhouse_presence_sync' ? syncArgs() : {}) };
+    const args = { p_session: s.session, p_room: s.room, p_known: s.tag, ...(fn !== 'clubhouse_presence_sync' ? syncArgs(fn) : {}) };
     const usedFn = fn;
     active += 1; if (active > 1) stats.overlaps += 1;
     stats.syncs += 1;
@@ -155,8 +155,10 @@ export function createPresence({
     if (gen !== generation) return; // opted out or switched accounts meanwhile
     const missing = res && res.error && (res.error.code === 'PGRST202' || res.error.status === 404);
     if (missing && usedFn !== 'clubhouse_presence_sync' && fallbackFn) {
-      fn = fallbackFn; // social isn't installed: presence carries on exactly as before
-      return sync();
+      // Not installed (multiplayer, then social): step down the chain for good; presence carries on as before.
+      const chain = [].concat(fallbackFn);
+      const next = chain[chain.indexOf(usedFn) + 1] || chain[0];
+      if (next && next !== usedFn) { fn = next; return sync(); }
     }
     handle(res);
     if (s.status === 'visible' && (s.hidden || !s.online)) { s.status = 'paused'; emit(); }
