@@ -3,18 +3,18 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220a';
-import { createReal, safeHttps } from './real.js?v=20261220a';
-import { createPresenceUI } from './presence-ui.js?v=20261220a';
-import { createPresenceStory } from './presence-story.js?v=20261220a';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220a';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220a';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220a';
-import { createYarnWall } from './yarnwall-view.js?v=20261220a';
-import { createGuestbook } from './guestbook-view.js?v=20261220a';
-import { createAnalytics } from './analytics.js?v=20261220a';
-import { createAccount, PROVIDERS } from './account.js?v=20261220a';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220a';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220b';
+import { createReal, safeHttps } from './real.js?v=20261220b';
+import { createPresenceUI } from './presence-ui.js?v=20261220b';
+import { createPresenceStory } from './presence-story.js?v=20261220b';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220b';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220b';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220b';
+import { createYarnWall } from './yarnwall-view.js?v=20261220b';
+import { createGuestbook } from './guestbook-view.js?v=20261220b';
+import { createAnalytics } from './analytics.js?v=20261220b';
+import { createAccount, PROVIDERS } from './account.js?v=20261220b';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220b';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -309,11 +309,12 @@ const socialUI = createSocialUI({
   identity: () => real.identity(),
   onChange: () => renderSide(),
 });
-// The Lantern Hour with other members (coop.js). Off unless COOP_ENABLED, or on this machine with ?coop=1
-// for local integration testing. The server has its own switch, which also starts off.
-const COOP_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('coop') === '1';
+// The Lantern Hour with other members (coop.js). Off unless COOP_ENABLED, or when the page is opened with
+// ?coop=1 (local integration testing and the supervised pilot). The server decides who may take part: its
+// switch starts off, and once on it admits only the members on its pilot list; everyone else is told it's off.
+const COOP_OPT_IN = new URLSearchParams(location.search).get('coop') === '1';
 const coop = createCoop({
-  enabled: COOP_ENABLED || COOP_LOCAL,
+  enabled: COOP_ENABLED || COOP_OPT_IN,
   call: (fn, args) => presenceUI.call(fn, args),
   syncNow: () => presenceUI.syncNow(),
   room: () => game.state.room,
@@ -323,7 +324,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -333,7 +334,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -342,7 +343,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220a')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220b')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
