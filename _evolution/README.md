@@ -3,18 +3,14 @@
 **Off by default.** This is a deterministic fixed-recipe automation
 framework. It has no unattended general-purpose AI development agent.
 Only prewritten edits are possible. Source and review logic require human
-maintenance. The release and rollback jobs are hard-disabled even if
+maintenance. The draft, release and rollback jobs are hard-disabled even if
 someone sets the release variable.
 
-Keep #599 based on codex/clubhouse-evolution until #598 is merged.
-Verify its merged state, then check or change #599's base to main,
-resolve any conflicts and require fresh Site PR checks on the final SHA.
-The temporary stacked review workflow runs only on PR #599 against
-the foundation. Its read-only head job tests the exact head against
-the PR base. Its audit job independently requires latest built Pages SHA
-equal to main and HTTPS byte equality with that main snapshot. The head job also forbids Clubhouse drift relative to the stacked base.
-Either job failing blocks acceptance. This exercises the audit script,
-not production scheduling, issue delivery or publisher permissions.
+The main branch ruleset for independent development requires a PR,
+resolved conversations and Site PR checks. It blocks deletion and force
+pushes. Zero required approvals means CODEOWNERS is advisory. This
+configuration permits read-only auditing and does not satisfy the stricter
+publication preflight. Keep all three modification jobs locked.
 
 Review both stacked PRs together. The first supplies
 the charter and audit. The second replaces its schedule with the complete
@@ -81,22 +77,11 @@ No general code-writing agent or semantic AI reviewer runs here.
 
 ## Owner setup, in order
 
-1. Leave CLUBHOUSE_MODE unset while reviewing. Merge only when authorized.
-   Configure a main ruleset requiring code owner review and blocking
-   force pushes and deletion. Confirm @deckerd451 is the intended owner.
-   CODEOWNERS alone cannot enforce review. At inspection main was
-   unprotected. Install active rules for main with at least one independent
-   approval, mandatory code-owner review, stale approvals dismissed,
-   approval of the most recent push by another reviewer, no force pushes
-   and no deletion. Require Site PR checks from GitHub Actions. Confirm
-   ownership on the base branch and test an unauthorized control edit
-   in a disposable repository. The listed owner must have write access.
-   An author cannot approve their own PR. Arrange a second authorized
-   owner and update the checker by review if necessary. Inspect bypass
-   lists including administrators and apps separately. The preflight
-   checks effective branch rules and the exact CODEOWNERS file and API
-   errors. Missing or unreadable evidence denies publication. It cannot
-   prove every actor restriction. No settings are installed by this PR.
+1. Verify the main ruleset above. For any future automated changes,
+   require independent review, stale approval dismissal, last-push
+   approval and code-owner enforcement before unlocking the jobs.
+   Review bypass lists separately and arrange an independent code owner
+   if the sole owner authors protected changes.
 2. In Settings → Secrets and variables → Actions → Variables set
    CLUBHOUSE_MODE to audit for read-only runs. From Actions → Clubhouse
    evolution run on main without an undo input. Confirm the live HTML
@@ -107,11 +92,9 @@ No general code-writing agent or semantic AI reviewer runs here.
    to on. Enable failed workflow notifications too. Weekly comments,
    failures, releases and reversals link to the run. No private details
    belong there. Delivery depends on GitHub notification settings.
-4. For draft only, allow Actions to create PRs, ensure its token cannot
-   bypass main protection and set mode to draft. A token-created PR
-   may not launch downstream checks. Validation already ran before push.
-   If PR creation fails, inspect the existing evolution branch before
-   retrying. Do not approve bot PRs automatically.
+4. Draft creation is locked. A separate reviewed change would have to
+   enable draft mode and remove the draft interlock. Do not grant PR
+   creation privileges for the audit stage.
 5. **Production is locked. Do not provision a credential.** A future
    separately reviewed PR would have to remove both literal false guards
    and add release to the allowed modes. Before that, require a main-only

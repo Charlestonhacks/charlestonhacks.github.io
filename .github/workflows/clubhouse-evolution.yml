@@ -19,7 +19,7 @@ jobs:
   audit:
     if: >-
       github.ref == 'refs/heads/main' && !inputs.undo &&
-      contains(fromJSON('["audit","draft"]'), vars.CLUBHOUSE_MODE)
+      vars.CLUBHOUSE_MODE == 'audit'
     permissions:
       actions: read
       contents: read
@@ -50,7 +50,7 @@ jobs:
           echo "weekly=$(date -u +%u)" >> "$GITHUB_OUTPUT"
           key=$(python3 _evolution/cycle.py choose)
           echo "Recommendation: ${key:-no change}" >> "$GITHUB_STEP_SUMMARY"
-          if [[ $MODE != audit && -n $key ]]; then
+          if [[ $MODE == draft && -n $key ]]; then
             existing=$(gh pr list --state all --limit 100 --json headRefName,state --jq               ".[] | select(.headRefName | startswith(\"evolution/\")) | select(.state == \"OPEN\" or (.headRefName | endswith(\"-$key\")))")
             if [[ -z $existing ]]; then echo "key=$key" >> "$GITHUB_OUTPUT"; fi
           fi
@@ -69,6 +69,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
       - id: test
         env:
           KEY: ${{ needs.audit.outputs.key }}
@@ -100,7 +103,7 @@ jobs:
           git diff
   draft:
     needs: [audit, validate, review]
-    if: needs.audit.outputs.mode == 'draft' && vars.CLUBHOUSE_MODE == 'draft'
+    if: false && needs.audit.outputs.mode == 'draft' && vars.CLUBHOUSE_MODE == 'draft'
     permissions:
       contents: write
       pull-requests: write
