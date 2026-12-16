@@ -230,13 +230,13 @@ def main():
         ctx, page, errors, outside = cp.page_for(b, MEMBER)
         start(page)
         held = []
-        page.route('**/clubhouse/vendor/d3-yarn.js', lambda route: held.append(route))  # hold the request, without blocking
+        page.route('**/clubhouse/vendor/d3-yarn.js*', lambda route: held.append(route))  # hold the request, without blocking
         page.click('#yarnOpen'); page.wait_for_timeout(400)
         page.keyboard.press('Escape'); page.wait_for_timeout(100)
         check(len(held) == 1, 'the d3 bundle was requested and is still on its way')
         for r in held:
             r.continue_()
-        page.unroute('**/clubhouse/vendor/d3-yarn.js')
+        page.unroute('**/clubhouse/vendor/d3-yarn.js*')
         page.wait_for_timeout(1200)
         check(page.locator('#yarnwall').is_hidden() and page.locator('#yarnwall .yw-node').count() == 0, 'a late d3 bundle draws nothing on a closed wall')
         page.click('#yarnOpen'); wall_ready(page)

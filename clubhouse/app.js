@@ -3,17 +3,17 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js';
-import { createReal, safeHttps } from './real.js';
-import { createPresenceUI } from './presence-ui.js';
-import { createPresenceStory } from './presence-story.js';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js';
-import { createWorkshopUI } from './workshop-ui.js';
-import { createYarnWall } from './yarnwall-view.js';
-import { createGuestbook } from './guestbook-view.js';
-import { createAnalytics } from './analytics.js';
-import { createAccount, PROVIDERS } from './account.js';
-import { createProgress, storedUserId, slotKey } from './progress.js';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261219i';
+import { createReal, safeHttps } from './real.js?v=20261219i';
+import { createPresenceUI } from './presence-ui.js?v=20261219i';
+import { createPresenceStory } from './presence-story.js?v=20261219i';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261219i';
+import { createWorkshopUI } from './workshop-ui.js?v=20261219i';
+import { createYarnWall } from './yarnwall-view.js?v=20261219i';
+import { createGuestbook } from './guestbook-view.js?v=20261219i';
+import { createAnalytics } from './analytics.js?v=20261219i';
+import { createAccount, PROVIDERS } from './account.js?v=20261219i';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261219i';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -173,7 +173,7 @@ function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
   const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
-  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : [];
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : [];
   $('#chips').replaceChildren(...list.map((c) => {
     const b = document.createElement('button'); b.type = 'button';
     if (typeof c === 'object') { // Workshop chips: a command, or text to finish typing
@@ -312,7 +312,7 @@ const socialUI = createSocialUI({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -322,7 +322,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -331,7 +331,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261219i')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

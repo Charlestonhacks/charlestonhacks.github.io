@@ -15,7 +15,7 @@ jobs:
   validate:
     name: Event tests, media inventory, and asset paths
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +34,14 @@ jobs:
       - name: Event tests
         run: node tests/homepage-events.test.mjs
       - name: Clubhouse tests
-        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs tests/clubhouse-presence-story.test.mjs tests/clubhouse-social.test.mjs tests/clubhouse-workshop.test.mjs tests/clubhouse-yarnwall.test.mjs tests/clubhouse-guestbook.test.mjs tests/clubhouse-analytics.test.mjs tests/clubhouse-lantern.test.mjs
+        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs tests/clubhouse-presence-story.test.mjs tests/clubhouse-social.test.mjs tests/clubhouse-workshop.test.mjs tests/clubhouse-yarnwall.test.mjs tests/clubhouse-guestbook.test.mjs tests/clubhouse-analytics.test.mjs tests/clubhouse-lantern.test.mjs tests/clubhouse-versioning.test.mjs
+      - name: Clubhouse mixed-version deployments (Chromium, CDN model)
+        env:
+          PROD_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pip install --quiet playwright==1.49.1
+          python3 -m playwright install --with-deps chromium >/dev/null
+          python3 tests/clubhouse_mixed_version_preview.py
       - name: Checker tests
         env:
           PYTHONDONTWRITEBYTECODE: '1'

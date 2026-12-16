@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Mixed-version deployments, in Chromium with its real HTTP cache.
+
+A test server behaves like GitHub Pages behind its CDN: the CDN caches each full URL (query included),
+the origin ignores the query, and a deploy purges CDN entries one by one, not all at once. Releases:
+  PROD   the Clubhouse as deployed before this change (unversioned module imports)
+  NEW    this tree (every import carries ?v=<version>)
+  NEW2   NEW plus a synthetic next release whose app.js needs a new export from engine.js, with the
+         version bumped by scripts/clubhouse-version.mjs
+  OLD/OLD2  the same two releases with module versions stripped (the old scheme), as a control
+Checks: the old scheme reproduces the blank page (new app.js + cached old engine.js); with one version
+across the chain an upgrade never mixes modules; upgrading from PROD works; an open page keeps working
+through a deploy; a cached old page stays consistently old.
+
+Run: python3 tests/clubhouse_mixed_version_preview.py   (needs git, node and Playwright)
+"""
+import http.server
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+FAILS = []
+
+
+def check(ok, label):
+    print(('PASS ' if ok else 'FAIL ') + label)
+    if not ok:
+        FAILS.append(label)
+
+
+def tree(dst, src_root=ROOT, ref=None):
+    """Copies the site parts the Clubhouse needs (from the working tree, or from a git ref)."""
+    dst.mkdir(parents=True)
+    if ref:
+        out = subprocess.run(['git', '-C', str(ROOT), 'archive', ref, 'clubhouse', 'assets/js', 'scripts'], capture_output=True, check=False)
+        if out.returncode:
+            out = subprocess.run(['git', '-C', str(ROOT), 'archive', ref, 'clubhouse', 'assets/js'], capture_output=True, check=True)
+        subprocess.run(['tar', '-x', '-C', str(dst)], input=out.stdout, check=True)
+    else:
+        for part in ['clubhouse', 'assets/js', 'scripts']:
+            shutil.copytree(src_root / part, dst / part)
+    return dst
+
+
+def next_release(d, version):
+    """A next release whose app.js imports something new from engine.js, version bumped."""
+    eng = d / 'clubhouse/engine.js'
+    eng.write_text(eng.read_text() + "\nexport const RELEASE_PROBE = 'next';\n")
+    app = d / 'clubhouse/app.js'
+    src = app.read_text()
+    src = re.sub(r"import \{ createGame, ", "import { RELEASE_PROBE, createGame, ", src, count=1)
+    app.write_text(src + "\nwindow.__probe = RELEASE_PROBE;\n")
+    if version:
+        subprocess.run(['node', str(d / 'scripts/clubhouse-version.mjs'), version], check=True, capture_output=True)
+
+
+def strip_versions(d, app_version):
+    """The old scheme: module imports unversioned; only index.html's app.js carries a version."""
+    for f in (d / 'clubhouse').rglob('*.js'):
+        if 'vendor' in f.parts:
+            continue
+        s = f.read_text()
+        f.write_text(re.sub(r"((?:from\s+|import\s*\(\s*)['\"](?:\.{1,2}/|/clubhouse/|/assets/js/)[^'\"?]+\.js)\?v=[0-9a-z]+", r"\1", s))
+    idx = d / 'clubhouse/index.html'
+    idx.write_text(re.sub(r'app\.js\?v=[0-9a-z]+', f'app.js?v={app_version}', idx.read_text()))
+
+
+class Pages(http.server.BaseHTTPRequestHandler):
+    """Origin + CDN, like GitHub Pages behind its CDN: the CDN caches each full URL (query included)
+    with the bytes of whichever release was live when it was first requested; a deploy purges
+    entries, but not all at once. The origin ignores the query string."""
+    origin = None
+    cdn = {}
+    seen = []
+
+    def do_GET(self):
+        Pages.seen.append(self.path)
+        key = self.path
+        if key not in Pages.cdn:
+            p = self.path.split('?', 1)[0].split('#', 1)[0]
+            if p.endswith('/'):
+                p += 'index.html'
+            f = Path(Pages.origin) / p.lstrip('/')
+            if not f.is_file():
+                self.send_response(404); self.end_headers(); return
+            ctype = 'text/html' if f.suffix == '.html' else 'text/javascript' if f.suffix == '.js' else 'text/css' if f.suffix == '.css' else 'application/octet-stream'
+            Pages.cdn[key] = (f.read_bytes(), ctype)
+        body, ctype = Pages.cdn[key]
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'max-age=600')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def deploy(root, purge='all'):
+    """Switches the origin; purge='all' empties the CDN, 'partial' purges only the page and app.js
+    (the moment a deploy has reached some edge entries but not others)."""
+    Pages.origin = str(root)
+    if purge == 'all':
+        Pages.cdn.clear()
+    elif purge == 'partial':
+        for k in list(Pages.cdn):
+            if k in ('/clubhouse/', '/clubhouse/index.html') or k.startswith('/clubhouse/app.js'):
+                del Pages.cdn[k]
+
+
+def main():
+    work = Path(tempfile.mkdtemp(prefix='chmix-'))
+    V = re.search(r'app\.js\?v=([0-9a-z]+)', (ROOT / 'clubhouse/index.html').read_text()).group(1)
+    V2 = V[:8] + chr(ord(V[8]) + 1)
+    PROD = tree(work / 'prod', ref=os.environ.get('PROD_REF', 'origin/main'))
+    NEW = tree(work / 'new')
+    NEW2 = tree(work / 'new2'); next_release(NEW2, V2)
+    OLD = tree(work / 'old'); strip_versions(OLD, V)
+    OLD2 = tree(work / 'old2'); next_release(OLD2, None); strip_versions(OLD2, V2)
+    deploy(NEW)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 3311), Pages)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = 'http://127.0.0.1:3311/clubhouse/'
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+
+        def visit(label):
+            """A visitor with an empty browser cache (new, or their 10 minutes are up)."""
+            ctx = b.new_context(); page = ctx.new_page(); errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            Pages.seen.clear()
+            page.goto(base); page.wait_for_timeout(1200)
+            return ctx, page, errors
+
+        # 1. Control: the old scheme reproduces the blank page seen in production.
+        deploy(OLD); c0, _, _ = visit('warm'); c0.close()          # the CDN now holds the old modules
+        deploy(OLD2, purge='partial')                              # the deploy reached the page and app.js first
+        ctx, page, errors = visit('after')
+        check('THE CLUBHOUSE' not in page.inner_text('#out') and any('RELEASE_PROBE' in e or 'SyntaxError' in e for e in errors),
+              f'control (old scheme): new page + app.js with a stale engine.js = blank page, as seen in production ({errors[:1]})')
+        ctx.close()
+
+        # 2. Versioned chain, same partial deploy: never mixed.
+        deploy(NEW); c0, _, _ = visit('warm'); c0.close()
+        deploy(NEW2, purge='partial')
+        ctx, page, errors = visit('after')
+        mods = [x for x in Pages.seen if x.startswith('/clubhouse/') and x.split('?')[0].endswith('.js')]
+        check('THE CLUBHOUSE' in page.inner_text('#out') and page.evaluate('window.__probe') == 'next' and not errors,
+              f'versioned: the same partial deploy boots the new release, with the new export ({errors[:1]})')
+        check(mods and all(x.endswith('?v=' + V2) for x in mods), f'versioned: every module is the new version ({len(mods)} modules)')
+        ctx.close()
+
+        # 3. Upgrading from what is deployed now (unversioned) to this release, mid-propagation.
+        deploy(PROD); c0, _, _ = visit('warm'); c0.close()
+        deploy(NEW, purge='partial')
+        ctx, page, errors = visit('after')
+        mods = [x for x in Pages.seen if x.startswith('/clubhouse/') and x.split('?')[0].endswith('.js')]
+        check('THE CLUBHOUSE' in page.inner_text('#out') and not errors and all(x.endswith('?v=' + V) for x in mods),
+              f'upgrade from the current production release boots, all modules this version ({errors[:1]})')
+        ctx.close()
+
+        # 4. A page left open during a deploy keeps working (static imports are already loaded; lazy ones are unchanged files).
+        deploy(NEW)
+        ctx, page, errors = visit('open')
+        for cmd in ['sam', 'skip']:
+            page.fill('#cmd', cmd); page.press('#cmd', 'Enter'); page.wait_for_timeout(200)
+        deploy(NEW2)
+        page.click('#yarnOpen'); page.wait_for_timeout(1200); page.keyboard.press('Escape'); page.wait_for_timeout(200)
+        for cmd in ['lantern hour', 'panel', 'quit', 'help']:
+            page.fill('#cmd', cmd); page.press('#cmd', 'Enter'); page.wait_for_timeout(250)
+        t = page.inner_text('#out')
+        check('THE FUSE PANEL' in t and 'Moving:' in t and not errors, f'an open page keeps working through a deploy, including the Yarn Wall and the Lantern Hour ({errors[:1]})')
+        ctx.close()
+
+        # 5. A stale page at the edge (not yet purged): the whole load is the old release, never a mix.
+        deploy(NEW); c0, _, _ = visit('warm'); c0.close()
+        deploy(NEW2, purge='none')
+        ctx, page, errors = visit('stale')
+        vs = {x.split('?v=')[1] for x in Pages.seen if '?v=' in x and x.startswith('/clubhouse/')}
+        check('THE CLUBHOUSE' in page.inner_text('#out') and not errors and vs == {V}, f'stale edge: consistently the old release ({sorted(vs)})')
+        ctx.close()
+        b.close()
+    httpd.shutdown()
+    shutil.rmtree(work, ignore_errors=True)
+    print(f"\n{'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAILED'}")
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == '__main__':
+    main()

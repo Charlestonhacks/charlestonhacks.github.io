@@ -183,3 +183,38 @@ test('analytics: only the fixed activity id and steps', () => {
   assert.equal(clean('coop_activity', { activity: 'lantern_hour_solo', step: 'finish', outcome: 'cinema' }), null, 'no outcome, duration or group size');
   assert.ok(Object.values(THINGS).every((t) => !/\b(score|points)\b/i.test(t.see)));
 });
+
+test('engine: LANTERN HOUR at the introductory questions opens the Back Room, never becomes a name', () => {
+  const h = harness();
+  h.game.boot(); h.take();
+  assert.equal(h.game.mode, 'name');
+  h.run('lantern hour');
+  assert.equal(h.game.mode, 'lantern');
+  assert.equal(h.game.state.name, null, 'not taken as a name');
+  assert.match(h.take(), /THE LANTERN HOUR/);
+  h.run('quit');
+  assert.equal(h.game.mode, 'name');
+  assert.match(h.take(), /Back to the question: what should the characters call you/);
+  h.run('sam');
+  assert.equal(h.game.state.name, 'sam');
+  assert.equal(h.game.mode, 'tags');
+  h.run('the lantern hour');
+  assert.equal(h.game.mode, 'lantern'); assert.deepEqual(h.game.state.tags, []);
+  h.run('quit');
+  assert.equal(h.game.mode, 'tags');
+  assert.match(h.take(), /Back to the question: pick a few numbers/);
+  h.run('skip');
+  assert.equal(h.game.mode, 'normal');
+  assert.ok(h.game.state.name === 'sam');
+});
+
+test('engine: the Lounge shows an obvious entrance, and the bookshelf still reveals it', () => {
+  const h = harness();
+  h.game.boot(); h.run('sam'); h.run('skip'); h.run('go to lounge'); h.take();
+  h.run('look');
+  const t = h.take();
+  assert.match(t, /\[\[THE LANTERN HOUR →\|lantern hour\]\]/);
+  assert.match(t, /\{bookshelf\}/);
+  h.run('examine bookshelf');
+  assert.match(h.take(), /BRING COMPANY[\s\S]*\[\[LIGHT A LANTERN\|lantern hour\]\]/);
+});
