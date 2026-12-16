@@ -1,5 +1,6 @@
 """Read-only observations. No external text enters the change planner."""
 import datetime
+import hashlib
 import json
 import re
 import urllib.request
@@ -30,7 +31,7 @@ def get(url):
     with urllib.request.urlopen(url, timeout=10) as response:
         data = response.read(1000001)
         if response.url != url or len(data) > 1000000:
-            raise ValueError('unexpected response')
+            raise ValueError(f"unexpected final URL {response.url} or oversized response")
         return data.decode()
 
 
@@ -64,6 +65,7 @@ def audit(html, today, live, lookup=research):
             errors.append(token)
     if re.search(r'\son\w+=|javascript:|unsafe-eval|unsafe-inline', html, re.I):
         errors.append('active content')
+    print("SHA256 source", hashlib.sha256(html.encode()).hexdigest(), "live", hashlib.sha256(live.encode()).hexdigest())
     if live != html:
         errors.append('Pages HTML drift')
     print('Daily security and Pages', errors or 'OK')

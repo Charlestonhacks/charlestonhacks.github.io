@@ -1,0 +1,55 @@
+name: Clubhouse stacked review
+on:
+  pull_request:
+    branches: [codex/clubhouse-evolution]
+permissions:
+  contents: read
+  pages: read
+jobs:
+  head:
+    if: github.event.pull_request.number == 599
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          pip install --quiet playwright==1.49.1
+          python3 -m playwright install --with-deps chromium
+          PROD_REF="$BASE_SHA" bash _evolution/gate.sh
+  audit:
+    if: github.event.pull_request.number == 599
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify Pages build and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(gh api repos/{owner}/{repo}/branches/main --jq .commit.sha)
+          build=$(gh api repos/{owner}/{repo}/pages/builds/latest)
+          echo "$build" | jq '{commit,status}'
+          echo "main=$main head=$(git rev-parse HEAD)"
+          jq -e --arg sha "$main" '.status=="built" and .commit==$sha' <<< "$build"
+          git fetch --depth=1 origin "$main"
+          git diff --exit-code "$main" HEAD -- clubhouse/
+      - name: Compare live document and run audit even if build metadata failed
+        if: '!cancelled()'
+        shell: bash
+        run: |
+          python3 -B _evolution/audit.py | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code
