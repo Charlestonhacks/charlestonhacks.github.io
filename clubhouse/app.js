@@ -316,6 +316,7 @@ const coop = createCoop({
   enabled: COOP_ENABLED || COOP_LOCAL,
   call: (fn, args) => presenceUI.call(fn, args),
   syncNow: () => presenceUI.syncNow(),
+  room: () => game.state.room,
   print: (text, cls) => { print({ kind: 'text', text, cls }); renderSide(); },
 });
 // The Workshop: real Innovation Engine projects, opportunities, skills and collaborators (workshop-ui.js).

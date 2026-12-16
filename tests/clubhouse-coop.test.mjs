@@ -28,6 +28,7 @@ function fakeServer({ rules = RULES_VERSION } = {}) {
     const R = srv.round; const mine = () => srv.seats.find((x) => x.who === who.id && x.tab === args.p_session && !x.left);
     switch (fn) {
       case 'clubhouse_coop_invite':
+        if (args.p_room !== 'lounge' || args.p_rules !== RULES_VERSION) return { data: null, error: { code: 'PGRST202', status: 404 } };
         srv.round = { id: 'r1', status: 'forming', rules, seed: 12345, rv: 1 };
         srv.seats.push({ who: who.id, tab: args.p_session, name: who.name, seat: 0 });
         return { data: { ok: true, round: 'r1', seat: 0 } };

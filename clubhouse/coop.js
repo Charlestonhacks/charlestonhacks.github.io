@@ -88,6 +88,7 @@ export function createCoop({
   enabled = COOP_ENABLED,
   call, // (fn, args) => Promise<{ data, error }>, with this tab's p_session added (presence-ui)
   syncNow = () => {},
+  room = () => 'lounge', // the room this tab is in (invitations are for one room)
   print = () => {}, // (text, cls) => void
   newId = uuid,
   wait = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -196,7 +197,7 @@ export function createCoop({
     async invite() {
       if (!enabled) return false;
       if (r) { say(reasonText('already_in_round')); return false; }
-      const res = await rpc('clubhouse_coop_invite', { p_rules: RULES_VERSION });
+      const res = await rpc('clubhouse_coop_invite', { p_room: room(), p_rules: RULES_VERSION });
       if (!res.ok) { say(reasonText(res.reason)); return false; }
       r = newRound(res.round, res.seat);
       say('You light a lantern by the bookshelf and wait. Anyone visible here can see you\'re looking for company, and may JOIN. When someone does, say START. QUIT blows out your lantern; nobody is told why.');
