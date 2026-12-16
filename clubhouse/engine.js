@@ -15,8 +15,8 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261219i';
-import { createSolo } from './lantern.js?v=20261219i';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220a';
+import { createSolo } from './lantern.js?v=20261220a';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -420,6 +420,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if ((mode === 'name' || mode === 'tags') && LANTERN_WORDS.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) { startLantern(false); save(); return; }
     if (mode === 'cabinet') { cabinetInput(raw); save(); return; }
     if (mode === 'lantern') { lanternInput(raw); save(); return; }
+    if (mode === 'lantern-shared') {
+      if (io.coop && io.coop.inRound()) { sharedInput(raw); save(); return; }
+      mode = lanternFrom; lanternFrom = 'normal'; // the shared round ended meanwhile (the reason was already printed)
+      if (mode !== 'normal') { modeInput(raw); save(); return; }
+    }
     if (mode !== 'normal') { modeInput(raw); save(); return; }
     let t = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\b(the|a|an|some|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (t === 'g' || t === 'again') { if (!last) { out('Nothing to do again yet.'); return; } t = last; }
@@ -458,6 +463,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
     if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
+    if (io.coop && io.coop.enabled() && SHARED_WORDS.test(t)) { sharedInvite(); return false; }
+    if (io.coop && io.coop.enabled() && JOIN_WORDS.test(t)) { sharedJoin(); return false; }
+    if (io.coop && io.coop.enabled() && /^(not now|not now lantern|lantern not now|no thanks lantern)$/.test(t) && io.coop.invitation()) { io.coop.decline(); return false; }
     if (LANTERN_WORDS.test(t)) return startLantern(false);
     if (t === 'lantern hour new' || t === 'new evening' || t === 'a new evening') return startLantern(true);
     if (['postcards', 'my postcards', 'read postcards'].includes(t)) return postcards();
@@ -907,7 +915,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   let lanternFrom = 'normal'; // the question (name, interests) to return to, if the Back Room was opened from one
   function lanternInvite() {
     if (S.backroom && S.backroom.done) out(`Behind the bookshelf, the Back Room is open now: ${S.backroom.result.name}. [[GO IN|lantern hour]] · [[A NEW EVENING|lantern hour new]] (start the room over, with different company) · or carry on.`);
-    else out(`The bookshelf swings on a hinge. Behind it: a door, a draft, and a row of unlit lanterns. A note on the door says THE LANTERN HOUR: BRING COMPANY. It's a small cooperative puzzle about deciding together what a forgotten room should become. Entirely optional, no score. [[LIGHT A LANTERN|lantern hour]] · or carry on${S.backroom ? ' (your lanterns are still inside, where you left them)' : ''}.`);
+    else out(`The bookshelf swings on a hinge. Behind it: a door, a draft, and a row of unlit lanterns. A note on the door says THE LANTERN HOUR: BRING COMPANY. It's a small cooperative puzzle about deciding together what a forgotten room should become. Entirely optional, no score. [[LIGHT A LANTERN|lantern hour]]${io.coop && io.coop.available() ? (io.coop.invitation() ? ' · [[JOIN THE OTHERS|join lantern]]' : ' · [[WITH OTHER MEMBERS|lantern hour with others]]') : ''} · or carry on${S.backroom ? ' (your lanterns are still inside, where you left them)' : ''}.`);
   }
   function startLantern(fresh) {
     if (S.backroom && S.backroom.done && !fresh) { out(`The Back Room is ${S.backroom.result.name}. ${S.backroom.result.line}`); out('[[A NEW EVENING|lantern hour new]] starts the room over, or carry on.', 'amb'); return false; }
@@ -938,6 +946,27 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       else if (mode === 'tags') out('(Back to the question: pick a few numbers for what you\'re into, or type SKIP.)', 'amb');
       else exits();
     }
+  }
+  /* ---- the Lantern Hour with other members (coop.js; off unless enabled). The server keeps the round;
+     every browser replays the same log. Postcards from shared evenings carry no names. */
+  const SHARED_WORDS = /^(lantern hour with others|lantern with others|light lantern for others|light a lantern for others|invite to lantern hour|lantern hour together)$/;
+  const JOIN_WORDS = /^(join lantern|join lantern hour|join lanterns|lantern join|join back room|take lantern)$/;
+  function enterShared() { lanternFrom = mode === 'lantern-shared' ? lanternFrom : mode; mode = 'lantern-shared'; save(); }
+  function sharedInvite() {
+    if (S.room !== 'lounge') { out('The Lantern Hour starts behind the lounge {bookshelf}. Go to the lounge first.'); return; }
+    io.coop.invite().then((ok) => { if (ok) enterShared(); });
+  }
+  function sharedJoin() {
+    if (S.room !== 'lounge') { out('The Lantern Hour starts behind the lounge {bookshelf}. Go to the lounge first.'); return; }
+    io.coop.accept().then((ok) => { if (ok) enterShared(); });
+  }
+  function sharedInput(v) {
+    const r = io.coop.input(v);
+    if (r.end === 'postcard' && r.result) {
+      S.postcards = (S.postcards || []).concat([{ room: r.result.name, month: new Date(now()).toISOString().slice(0, 7), with: ['other members'], shared: true }]).slice(-12);
+      out(`You keep a postcard: "${r.result.name}", from an evening with other members. No names are on it, and it's saved in this browser only. POSTCARDS shows them.`, 'amb');
+    }
+    if (r.end === 'left') { mode = lanternFrom; lanternFrom = 'normal'; if (mode === 'normal') exits(); }
   }
   function postcards() {
     const list = Array.isArray(S.postcards) ? S.postcards : [];
@@ -1109,7 +1138,7 @@ Not here yet:
     const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); } };
     if (mode === 'normal') { run(c); return; }
     if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
-    out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'lantern' ? 'You\'re in the Back Room. Type QUIT to step out (it waits for you).' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
+    out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'lantern' ? 'You\'re in the Back Room. Type QUIT to step out (it waits for you).' : mode === 'lantern-shared' ? 'You\'re holding a lantern in the shared Back Room. Type QUIT to step out (the others carry on).' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
   }
 
   return {

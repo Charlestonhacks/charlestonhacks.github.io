@@ -10,8 +10,9 @@
  * The only database calls are the two presence functions below.
  */
 
-import { createPresence, ROOMS } from './presence.js?v=20261219i';
-import { readConsent, writeConsent } from './yarnwall.js?v=20261219i';
+import { createPresence, ROOMS } from './presence.js?v=20261220a';
+import { readConsent, writeConsent } from './yarnwall.js?v=20261220a';
+import { COOP_SYNC, COOP_CALLS } from './coop.js?v=20261220a';
 
 // Release switch for the browser side. Set to false (one line, one deploy) to
 // remove presence from the page entirely; gameplay is unaffected. The
@@ -29,7 +30,10 @@ const LEAVE = 'clubhouse_presence_leave';
 export const SOCIAL_ENABLED = true;
 const SOCIAL_SYNC = 'clubhouse_social_sync';
 export const SOCIAL_CALLS = ['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'];
-const ALLOWED = new Set([SYNC, LEAVE, SOCIAL_SYNC, ...SOCIAL_CALLS]);
+// The Lantern Hour with others (coop.js): off unless the page passes an enabled `coop`. When on, the sync
+// goes through clubhouse_coop_sync (presence + social + multiplayer in the same single request),
+// stepping down to social and then presence by itself if the database doesn't have it.
+const ALLOWED = new Set([SYNC, LEAVE, SOCIAL_SYNC, ...SOCIAL_CALLS, COOP_SYNC, ...COOP_CALLS]);
 
 export function createPresenceUI({
   getRoom, // () => the game's current room id
@@ -37,10 +41,14 @@ export function createPresenceUI({
   identity, // () => { state, name } from real.js
   onChange = () => {},
   social = null, // { args: () => ({ p_after }), onData: (data) => void, interval: () => ms }
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261219i'),
+  coop = null, // { enabled: () => bool, args, onData, interval: () => ms | null, leave: () => Promise, drop: () => void }
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261220a'),
   doc = document,
   win = window,
 }) {
+  const coopOn = !!(coop && coop.enabled());
+  // Step out of a shared Lantern Hour whenever this tab stops being visible by choice or signs out.
+  const coopLeave = () => (coopOn ? Promise.resolve(coop.leave()).catch(() => {}) : Promise.resolve());
   let client = null;
   const getClient = async () => {
     if (!client) client = (await loadClient()).supabase;
@@ -56,7 +64,12 @@ export function createPresenceUI({
   const presence = createPresence({
     rpc,
     onChange: () => { render(); onChange(); },
-    ...(SOCIAL_ENABLED && social ? {
+    ...(SOCIAL_ENABLED && social && coopOn ? {
+      syncFn: COOP_SYNC, fallbackFn: [SOCIAL_SYNC, SYNC],
+      syncArgs: (fn) => ({ ...social.args(), ...(fn === COOP_SYNC ? coop.args() : {}) }),
+      onData: (d) => { social.onData(d); coop.onData(d); },
+      refreshMs: () => Math.min(social.interval(), coop.interval() || Infinity),
+    } : SOCIAL_ENABLED && social ? {
       syncFn: SOCIAL_SYNC, fallbackFn: SYNC, syncArgs: social.args, onData: social.onData, refreshMs: social.interval,
     } : {}),
   });
@@ -95,7 +108,7 @@ export function createPresenceUI({
     let m = null; try { m = JSON.parse(e.newValue); } catch (_) { return; }
     if (!m || m.u !== authUser) return; // another account's choice never touches this tab
     const was = presence.state().optedIn;
-    if (was) presence.optOut();
+    if (was) { coopLeave(); presence.optOut(); }
     privateNow = true;
     notice = was ? 'You chose to explore privately in another tab, so this tab is hidden too.' : '';
     render();
@@ -103,6 +116,7 @@ export function createPresenceUI({
   function adopt(userId) {
     authUser = userId || null;
     privateNow = false; rememberWanted = false; notice = '';
+    if (coopOn) coop.drop(); // another account's round is never carried over (its lease lapses on the server)
     presence.setUser(authUser);
     const choice = remembered();
     if (choice === 'appear') presence.optIn(getRoom()); // their own remembered choice
@@ -130,7 +144,7 @@ export function createPresenceUI({
     doc.addEventListener('visibilitychange', () => presence.setHidden(doc.hidden));
     win.addEventListener('online', () => presence.setOnline(true));
     win.addEventListener('offline', () => presence.setOnline(false));
-    win.addEventListener('pagehide', () => presence.pageHide());
+    win.addEventListener('pagehide', () => { coopLeave(); presence.pageHide(); });
     win.addEventListener('pageshow', (e) => { if (e.persisted) presence.setHidden(false); });
     presence.setHidden(doc.hidden);
     if (win.navigator && win.navigator.onLine === false) presence.setOnline(false);
@@ -138,7 +152,7 @@ export function createPresenceUI({
       const s = presence.state();
       notice = '';
       if (s.optedIn && ['visible', 'starting', 'paused', 'error'].includes(s.status)) {
-        presence.optOut(); privateNow = true; hideEverywhere();
+        coopLeave(); presence.optOut(); privateNow = true; hideEverywhere();
         if (wantsRemember()) remember('private'); else if (remembered() === 'appear') remember(null); // hiding never keeps a remembered "appear"
       } else {
         presence.optIn(getRoom()); privateNow = false;
@@ -147,7 +161,7 @@ export function createPresenceUI({
       render();
     });
     const priv = $('presencePrivate');
-    if (priv) priv.addEventListener('click', () => { notice = ''; privateNow = true; hideEverywhere(); if (wantsRemember()) remember('private'); render(); });
+    if (priv) priv.addEventListener('click', () => { coopLeave(); notice = ''; privateNow = true; hideEverywhere(); if (wantsRemember()) remember('private'); render(); });
     const rem = $('presenceRemember');
     if (rem) rem.addEventListener('change', () => {
       rememberWanted = rem.checked;
@@ -242,15 +256,18 @@ export function createPresenceUI({
     },
     /** True while this member explores privately (chosen now, or remembered in this browser). */
     isPrivate() { return privateNow || remembered() === 'private'; },
-    beforeSignOut: () => presence.beforeSignOut(),
+    beforeSignOut: async () => { await coopLeave(); return presence.beforeSignOut(); },
     // Social calls, members only, from this visible tab. Returns { data, error }.
     async call(fn, args = {}) {
-      if (!SOCIAL_ENABLED || !SOCIAL_CALLS.includes(fn)) throw new Error('not a social call');
+      const isCoop = coopOn && COOP_CALLS.includes(fn);
+      if (!isCoop && (!SOCIAL_ENABLED || !SOCIAL_CALLS.includes(fn))) throw new Error('not a social call');
       const s = presence.state();
-      const withSession = ['clubhouse_social_send'].includes(fn) ? { p_session: s.session, ...args } : args;
+      // Every multiplayer call is bound to this tab's presence session (the server checks it).
+      const withSession = fn === 'clubhouse_social_send' || isCoop ? { ...args, p_session: s.session } : args;
       try { return await rpc(fn, withSession); } catch (e) { return { data: null, error: e }; }
     },
     syncNow: () => presence.syncNow(),
-    socialInstalled: () => presence.usingFn() === SOCIAL_SYNC,
+    socialInstalled: () => presence.usingFn() === SOCIAL_SYNC || presence.usingFn() === COOP_SYNC,
+    coopInstalled: () => presence.usingFn() === COOP_SYNC,
   };
 }

@@ -82,7 +82,7 @@ export function outcome(s) {
   return { id: scored[0].id, name: scored[0].name, line: scored[0].line };
 }
 
-function findThing(words) {
+export function findThing(words) {
   const w = String(words || '').toLowerCase().trim();
   if (!w) return null;
   for (const [id, t] of Object.entries(THINGS)) if (t.aliases.some((a) => a === w)) return id;

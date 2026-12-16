@@ -229,7 +229,12 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.match(ws, /insert\(\{ project_id: project\.id, user_id: mine\.id, role: 'pending' \}\)/, 'a join is always a pending request for yourself');
   const ui = readFileSync(new URL('presence-ui.js', dir), 'utf8');
   assert.equal((ui.match(/\.rpc\(/g) || []).length, 1);
-  assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS\]\);/);
+  assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS, COOP_SYNC, \.\.\.COOP_CALLS\]\);/);
+  const co = readFileSync(new URL('coop.js', dir), 'utf8');
+  assert.match(co, /export const COOP_ENABLED = false;/, 'multiplayer ships switched off');
+  assert.match(co, /export const COOP_SYNC = 'clubhouse_coop_sync';/);
+  assert.match(co, /export const COOP_CALLS = Object\.freeze\(\['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave'\]\);/);
+  assert.match(ui, /const isCoop = coopOn && COOP_CALLS\.includes\(fn\);/, 'multiplayer calls only while multiplayer is on');
   assert.match(ui, /const SOCIAL_SYNC = 'clubhouse_social_sync';/);
   assert.match(ui, /export const SOCIAL_CALLS = \['clubhouse_social_send', 'clubhouse_social_block', 'clubhouse_social_blocks', 'clubhouse_social_unblock', 'clubhouse_social_report'\];/);
   assert.ok(!/is_admin|admin_|\.admin\b|\badmin\s*\(/.test(ui), 'no admin calls from the Clubhouse');
