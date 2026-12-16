@@ -1,8 +1,7 @@
 /**
  * clubhouse/desk-ui.js
  * The Member Desk on the page: a dialog with every member service, reachable from the
- * status bar, the DESK command, the lobby's member desk and /clubhouse/#desk (where
- * /hub.html sends people). Its links are plain HTML in index.html, so they work and
+ * status bar, the DESK command, the lobby's member desk and /clubhouse/#desk. Its links are plain HTML in index.html, so they work and
  * can be found even before any script runs.
  *
  * It starts on its own (desk-boot.js), before and independently of the adventure, so the
@@ -13,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220e';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220f';
 
 export function createDeskUI({
   doc = document,
@@ -91,17 +90,18 @@ export function createDeskUI({
     if (!hooks) { box.textContent = failed ? 'The live calendar isn\'t available here right now. The poster archive and Meetup below still work.' : 'Loading the calendar…'; if (filters) filters.hidden = true; return; }
     const ev = hooks.events();
     if (ev.status === 'loading') { box.textContent = 'Loading the calendar…'; if (filters) filters.hidden = true; return; }
-    const all = Array.isArray(ev.all) ? ev.all : [ev.featured, ...(ev.others || [])].filter(Boolean);
+    const upcoming = Array.isArray(ev.all) ? ev.all : [ev.featured, ...(ev.others || [])].filter(Boolean);
+    const all = ev.recent ? [ev.recent, ...upcoming] : upcoming;
     if (filters) filters.hidden = !all.length;
     if (!all.length) { box.textContent = ev.status === 'unavailable' ? 'The calendar couldn\'t be reached just now.' : 'No events are scheduled right now.'; return; }
     const list = all.filter((e) => (e.isCharlestonHacks ? sources.charlestonhacks : sources.community));
-    if (status) status.textContent = `${list.length} of ${all.length} upcoming events shown.`;
+    if (status) status.textContent = `${list.length} of ${all.length} events shown.`;
     if (!list.length) { box.textContent = 'No events match. Turn a source back on above.'; return; }
     const ul = doc.createElement('ul'); ul.className = 'desk-events';
     list.forEach((e) => {
       const li = doc.createElement('li');
-      const t = doc.createElement('div'); t.className = 'evt'; t.textContent = (e.isCharlestonHacks ? '★ ' : '') + e.title;
-      const w = doc.createElement('div'); w.className = 'dim'; w.textContent = [e.isCharlestonHacks ? 'CharlestonHacks' : 'Community', e.when, e.location, e.badge].filter(Boolean).join(' · ');
+      const t = doc.createElement('div'); t.className = 'evt'; t.textContent = (e.recent ? 'Last CharlestonHacks event · ' : e.isCharlestonHacks ? '★ ' : '') + e.title;
+      const w = doc.createElement('div'); w.className = 'dim'; w.textContent = [e.recent ? '' : e.isCharlestonHacks ? 'CharlestonHacks' : 'Community', e.when, e.location, e.badge].filter(Boolean).join(' · ');
       const acts = doc.createElement('div'); acts.className = 'desk-acts';
       if (e.link) acts.appendChild(link(e.linkLabel + ' ↗', e.link, true));
       if (e.nearifyUrl && e.nearifyLabel) acts.appendChild(link(e.nearifyLabel + ' ↗', e.nearifyUrl, true));
@@ -148,7 +148,7 @@ export function createDeskUI({
   const so = $('deskSignout'); if (so) so.addEventListener('click', () => { if (hooks) hooks.onSignOut(); });
   const btn = $('deskBtn'); if (btn) btn.addEventListener('click', () => open());
 
-  /** /clubhouse/#desk (the /hub.html entrance) opens the desk once, then tidies the address. */
+  /** /clubhouse/#desk opens the desk once, then tidies the address. */
   function openFromAddress() {
     if (win.location.hash !== '#desk') return false;
     try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search); } catch (_) {}

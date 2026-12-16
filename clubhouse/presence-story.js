@@ -22,7 +22,7 @@
  *   * Lives in memory only. Nothing here is saved with the adventure.
  */
 
-import { cleanName } from './presence.js?v=20261220e';
+import { cleanName } from './presence.js?v=20261220f';
 
 export const REAL_MARK = '●';
 export const COOLDOWN_MS = 20_000; // two refresh cycles

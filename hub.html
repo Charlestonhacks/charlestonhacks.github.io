@@ -33,7 +33,7 @@
         if (isFinite(at) && at > 0 && at <= now && now - at < 10 * 60 * 1000) target = "/clubhouse/innovation-engine.html";
       } catch (e) {}
       var qs = params.toString();
-      loc.replace(target + (qs ? "?" + qs : "") + (target === "/clubhouse/" ? "#desk" : ""));
+      loc.replace(target + (qs ? "?" + qs : "") + (target === "/clubhouse/" && loc.hash === "#desk" ? "#desk" : ""));
     })();
   </script>
   <noscript><meta http-equiv="refresh" content="0; url=/clubhouse/"></noscript>

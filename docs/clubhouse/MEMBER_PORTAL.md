@@ -79,7 +79,7 @@ Nothing in Supabase Auth changes: no new redirect URLs, providers, tokens or dat
 | Sign in from the Clubhouse (desk, panel, `SIGN IN`) | `clubhouse/account.js` → provider → `/clubhouse/` (already allow-listed). Unchanged. |
 | Sign in from the Innovation Engine workspace | unchanged `portal-auth-bridge.js` → provider → `/bbs.html` (allow-listed) → `/hub.html` → `/clubhouse/innovation-engine.html` |
 | Sign-in cancelled from the workspace | `/bbs.html` → `/hub.html` → workspace, with the same "Sign-in was cancelled" note |
-| Old bookmark `/hub.html` | → `/clubhouse/#desk` (desk opens once; `#desk` is removed from the address); query string kept |
+| Old bookmark `/hub.html` | → `/clubhouse/` with query string kept. Both entrances show the adventure. Explicit `#desk` opens the desk once at either entrance. |
 | `/hub.html?source=neuron` | → `/neural.html` (kept as-is) |
 | Event follow-up | desk saves `ch:portal-event-context` (same key and shape as before) → workspace sends it after Innovation Engine says READY |
 
@@ -114,7 +114,7 @@ page to the repository, so it reports drift only between merge and deploy.
   run with bookmarks, the neuron link, fresh, stale and future sign-in markers; the workspace's CSP,
   element IDs, origins and event hand-off; search and homepage rules; versioning.
 - `python3 tests/clubhouse_portal_preview.py` (local Chromium, synthetic fixtures, real CSP): `/hub.html`
-  → desk open; all 13 services in order; events and follow-up; visitor gate and sign-in return path;
+  → normal adventure, then Desk button; all 13 services in order; events and follow-up; visitor gate and sign-in return path;
   member workspace frame; saved adventure kept through `/hub.html`; 390 px and 320 px layouts, tap
   targets, no sideways scroll; `?returnTo=clubhouse`. Not in CI, because the workflow is in a protected path.
 - The existing previews (`clubhouse_preview.py`, `clubhouse_persistence.py`, mixed-version) pass with
@@ -122,7 +122,7 @@ page to the repository, so it reports drift only between merge and deploy.
 
 ## 7. Release checks (after approval and merge)
 
-1. Open `https://charlestonhacks.com/hub.html` signed out: the desk opens in the Clubhouse.
+1. Open `https://charlestonhacks.com/hub.html` signed out: the Clubhouse opens. Select Desk to see member services.
 2. Sign in from the workspace with Google: you come back to the workspace with Innovation Engine loaded.
 3. Follow up an event from the desk: Innovation Engine receives it.
 4. Old saves: your adventure is still there.

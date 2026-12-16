@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from clubhouse_preview import BASE, EVENTS, FAKE_SUPABASE, NEED, check, FAILS, type_cmds  # noqa: E402
+from clubhouse_preview import BASE, NOW, EVENTS, FAKE_SUPABASE, NEED, check, FAILS, type_cmds  # noqa: E402
 
 VISITOR = {'session': None, 'tables': {'published_community_needs': [NEED]}}
 MEMBER = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000001', 'email': 'synthetic@example.test'}, 'access_token': 'fake-a', 'refresh_token': 'fake-r'},
@@ -65,13 +65,20 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
 
-        # 1. A bookmark to /hub.html lands in the Clubhouse with the desk open (visitor, desktop, real CSP).
+        # 1. A bookmark to /hub.html lands in the Clubhouse with the desk closed (visitor, desktop, real CSP).
         ctx, page, errors, outside = context(b, VISITOR)
+        # This scenario exercises two upcoming events, independent of today's date.
+        page.clock.set_fixed_time(NOW)
         page.goto(BASE + '/hub.html')
         page.wait_for_url('**/clubhouse/')
         page.wait_for_timeout(700)
-        check(page.url == BASE + '/clubhouse/', '/hub.html -> /clubhouse/ (the #desk marker is tidied away)')
-        check(page.evaluate('document.getElementById("desk").open'), 'the Member Desk is open on arrival from /hub.html')
+        check(page.url == BASE + '/clubhouse/', '/hub.html -> /clubhouse/')
+        check(not page.locator('#desk').is_visible() and page.locator('#deskBtn').is_visible(), 'normal entrance from /hub.html')
+        if shots:
+            page.screenshot(path=str(shots / 'entrance-desktop.png'))
+        page.click('#deskBtn')
+        page.wait_for_timeout(200)
+        check(page.locator('#desk').is_visible(), 'Desk opens immediately without a name')
         check(page.locator('#desk li[data-service]').count() == len(SERVICES), 'the desk lists all 13 services')
         check([page.locator('#desk li[data-service]').nth(i).get_attribute('data-service') for i in range(len(SERVICES))] == SERVICES, 'in the audited order')
         check('visiting' in page.inner_text('#deskWho'), 'the desk says you are visiting')
@@ -168,6 +175,10 @@ def main():
             page.goto(BASE + '/clubhouse/')
             page.wait_for_timeout(800)
             check(page.locator('#deskBtn').is_visible() and page.locator('#panelBtn').is_visible() and page.locator('#ea').is_visible(), f'{width}px: Desk, Early access and Panel fit in the status bar')
+            check(not page.locator('#desk').is_visible(), f'{width}px: normal Clubhouse entrance')
+            check(page.inner_text('#out').count('Type YES to use your first name') == 1, f'{width}px: one member name prompt')
+            if shots:
+                page.screenshot(path=str(shots / f'entrance-{width}.png'))
             box = page.locator('#status').bounding_box()
             check(page.evaluate('document.getElementById("status").scrollWidth <= document.getElementById("status").clientWidth + 1'), f'{width}px: the status bar does not overflow')
             page.click('#deskBtn')
@@ -194,10 +205,10 @@ def main():
                     return r.fulfill(status=404, body='') if broken == 'missing' else r.fulfill(status=200, content_type='application/javascript', body='export const x = ;')
                 return r.fallback()
             page.route('**/clubhouse/engine.js*', bad)
-            page.goto(BASE + '/hub.html')
+            page.goto(BASE + '/hub.html#desk')
             page.wait_for_url('**/clubhouse/')
             page.wait_for_timeout(1200)
-            check(page.evaluate('document.getElementById("desk").open'), f'adventure broken ({broken}): /hub.html still opens the desk')
+            check(page.evaluate('document.getElementById("desk").open'), f'adventure broken ({broken}): /hub.html#desk still opens the desk')
             check(page.locator('#deskNote').is_visible() and 'couldn\'t start' in page.inner_text('#deskNote'), f'adventure broken ({broken}): the desk says so plainly')
             check(page.locator('#desk a[href="/clubhouse/innovation-engine.html"]').is_visible() and page.locator('#desk a[href="/news.html?returnTo=clubhouse"]').is_visible(), f'adventure broken ({broken}): its links still work')
             page.keyboard.press('Escape'); page.wait_for_timeout(100)

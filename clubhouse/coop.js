@@ -20,9 +20,9 @@
  * Nothing here is saved. Members' names are plain text with the ● mark, cleared with the other
  * real-member lines when you hide, sign out or switch accounts. Postcards carry no names.
  */
-import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220e';
-import { cleanName } from './presence.js?v=20261220e';
-import { REAL_MARK } from './presence-story.js?v=20261220e';
+import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220f';
+import { cleanName } from './presence.js?v=20261220f';
+import { REAL_MARK } from './presence-story.js?v=20261220f';
 
 /** Multiplayer is off until separately approved. */
 export const COOP_ENABLED = false;
@@ -112,8 +112,11 @@ export function createCoop({
   let invite = null; // { round, host, status, lanterns } from the server
   // Invitations declined in this tab, kept for the rest of the visit (sessionStorage: this tab only, gone when it
   // closes, never sent anywhere). Only round ids, at most 20.
-  const declined = new Set((() => { try { const v = JSON.parse((session && session.getItem(DECLINED_KEY)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.length <= 64).slice(-20) : []; } catch (_) { return []; } })());
-  const keepDeclined = () => { try { if (session) session.setItem(DECLINED_KEY, JSON.stringify([...declined].slice(-20))); } catch (_) { /* best effort */ } };
+  let generation = 0;
+  let declinedKey = DECLINED_KEY;
+  const readDeclined = () => new Set((() => { try { const v = JSON.parse((session && session.getItem(declinedKey)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.length <= 64).slice(-20) : []; } catch (_) { return []; } })());
+  let declined = readDeclined();
+  const keepDeclined = () => { try { if (session) session.setItem(declinedKey, JSON.stringify([...declined].slice(-20))); } catch (_) { /* best effort */ } };
   let hiddenAt = null; // when this tab went into the background while holding a lantern
   let returning = false; // back from the background: say what happened on the next answer
   const announced = new Set();
@@ -188,11 +191,11 @@ export function createCoop({
 
   async function send(verb, arg) {
     if (!r || r.status !== 'open') return;
-    const id = r.id; const clientId = newId();
+    const round = r; const id = r.id; const clientId = newId();
     const args = { p_round: id, p_client: clientId, p_verb: verb, p_arg: arg, p_seq: r.seq };
     let res = await rpc('clubhouse_coop_act', args);
-    if (!res.ok && res.network) { await wait(1000); if (r && r.id === id) res = await rpc('clubhouse_coop_act', { ...args, p_seq: r.seq }); }
-    if (!r || r.id !== id) return;
+    if (!res.ok && res.network) { await wait(1000); if (r === round) res = await rpc('clubhouse_coop_act', { ...args, p_seq: r.seq }); }
+    if (r !== round) return;
     if (res.ok) { ingest(res.round); syncNow(); return; }
     if (res.reason === 'not_member' || res.reason === 'silenced' || res.reason === 'paused') { end(reasonText(res.reason)); syncNow(); return; }
     if (res.reason === 'done') { syncNow(); return; }
@@ -231,7 +234,9 @@ export function createCoop({
       if (!enabled) return false;
       if (r) { say(reasonText('already_in_round')); return false; }
       if (!on) { say(reasonText(reason || 'not_available')); return false; } // nothing is sent until the server says it's on for you
+      const at = generation;
       const res = await rpc('clubhouse_coop_invite', { p_room: room(), p_rules: RULES_VERSION });
+      if (at !== generation || r || !on) return false;
       if (!res.ok) { say(reasonText(res.reason)); return false; }
       r = newRound(res.round, res.seat);
       say('You light a lantern by the bookshelf and wait. Anyone visible here can see you\'re looking for company, and may JOIN. When someone does, say START. QUIT blows out your lantern; nobody is told why.');
@@ -245,7 +250,9 @@ export function createCoop({
       if (!on) { say(reasonText(reason || 'not_available')); return false; }
       const inv = invite && !declined.has(invite.round) ? invite : null;
       if (!inv) { say('Nobody here is looking for company for the Lantern Hour right now. LANTERN HOUR WITH OTHERS lights a lantern so others can join you.'); return false; }
+      const at = generation;
       const res = await rpc('clubhouse_coop_accept', { p_round: inv.round, p_rules: RULES_VERSION });
+      if (at !== generation || r || !on) return false;
       if (!res.ok) { say(reasonText(res.reason)); return false; }
       r = newRound(res.round, res.seat);
       say(inv.status === 'open' ? 'You take a lantern from the hook and slip into the Back Room.' : `You take a lantern from the hook. ${inv.host} smiles. When you're both ready to begin, either of you can say START.`);
@@ -272,21 +279,27 @@ export function createCoop({
     },
     async start() {
       if (!r) return false;
-      const id = r.id;
-      const res = await rpc('clubhouse_coop_start', { p_round: id });
-      if (!r || r.id !== id) return false;
+      const round = r;
+      const res = await rpc('clubhouse_coop_start', { p_round: round.id });
+      if (r !== round) return false;
       if (!res.ok) { if (res.reason === 'not_member') end(reasonText('not_member')); else say(reasonText(res.reason)); return false; }
       syncNow();
       return true;
     },
     /** Step out (QUIT, hiding, signing out). Safe to repeat. */
     async leave() {
+      generation++; hiddenAt = null; returning = false;
       if (!r) return;
       const id = r.id; r.leaving = true; r = null;
       await rpc('clubhouse_coop_leave', { p_round: id });
     },
     /** Forget the round in this tab without asking the server (account switch: the old lease lapses). */
-    drop() { r = null; on = false; invite = null; announced.clear(); hiddenAt = null; returning = false; },
+    drop(owner) {
+      generation++;
+      r = null; on = false; reason = null; invite = null; announced.clear(); hiddenAt = null; returning = false;
+      declinedKey = owner ? DECLINED_KEY + ':' + owner : DECLINED_KEY;
+      declined = readDeclined();
+    },
 
     /** Typed input while holding a lantern. Returns { end: 'left' | 'postcard' | null, result? }. */
     input(text) {

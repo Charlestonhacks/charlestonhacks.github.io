@@ -339,3 +339,31 @@ test('the ending describes only what happened (no beanbags nobody touched)', () 
   const r = freshRoom([{ id: 's0', name: 'Ada●' }, { id: 's1', name: 'Ben●' }], () => 0);
   assert.match(lanternLeave(r, 's1', 'away')[0].text, /burns low and goes out while they're away/);
 });
+
+test('a delayed host or join reply cannot restore a seat after a switch or withdrawal', async () => {
+  for (const action of ['invite', 'accept']) for (const cancel of ['drop', 'leave']) {
+    let reply;
+    const lines = [];
+    const c = createCoop({ enabled: true, call: () => new Promise(resolve => { reply = resolve; }),
+      print: text => lines.push(text), syncNow: () => assert.fail('stale sync') });
+    c.onData({ coop: { on: true, invite: { round: 'r1', host: 'Ada', status: 'forming' } } });
+    const pending = c[action]();
+    await c[cancel]();
+    lines.length = 0;
+    reply({ data: { ok: true, round: 'r1', seat: 1 } });
+    assert.equal(await pending, false);
+    assert.equal(c.inRound(), false);
+    assert.deepEqual(lines, []);
+  }
+});
+
+test('NOT NOW is scoped to the signed-in member across reloads in a shared tab', async () => {
+  const store = new Map();
+  const session = { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) };
+  const srv = fakeServer(); srv.invite = { round: 'r1', host: 'Ada', status: 'forming', lanterns: 1 };
+  const t = tab(srv, 'b', 'Ben', { session });
+  t.c.drop('b'); await t.sync(); t.c.decline();
+  t.c.drop('c'); await t.sync(); assert.equal(t.c.invitation()?.round, 'r1');
+  const reload = tab(srv, 'b', 'Ben', { session });
+  reload.c.drop('b'); await reload.sync(); assert.equal(reload.c.invitation(), null);
+});
