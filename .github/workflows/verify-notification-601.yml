@@ -1,0 +1,35 @@
+name: Verify Clubhouse notification settings
+on:
+  push:
+    branches: [codex/verify-reports-601]
+permissions: {}
+env:
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify exact audit mode, reporting switch and issue
+        env:
+          MODE: ${{ vars.CLUBHOUSE_MODE }}
+          REPORTS: ${{ vars.CLUBHOUSE_REPORTS }}
+          ISSUE: ${{ vars.CLUBHOUSE_REPORT_ISSUE }}
+        run: |
+          [[ "$MODE" == audit && "$REPORTS" == on && "$ISSUE" == 601 ]]
+  report:
+    needs: settings
+    if: github.run_attempt == '1' && vars.CLUBHOUSE_REPORTS == 'on' && vars.CLUBHOUSE_REPORT_ISSUE == '601'
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ vars.CLUBHOUSE_REPORT_ISSUE }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          [[ $ISSUE =~ ^[0-9]+$ ]]
+          summary=$(jq -r 'to_entries | map(select(.value.result != "skipped") | .key + " " + .value.result) | join(", ")' <<< "$RESULTS")
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "Clubhouse · Notification test only · $summary · [Evidence and changes]($RUN_URL)"
