@@ -12,10 +12,29 @@ pushes. Zero required approvals means CODEOWNERS is advisory. This
 configuration permits read-only auditing and does not satisfy the stricter
 publication preflight. Keep all three modification jobs locked.
 
-Review both stacked PRs together. The first supplies
-the charter and audit. The second replaces its schedule with the complete
-controller. Neither changes the served Clubhouse. The underscore folder is
-excluded by default Jekyll rules. There is no server or new data store.
+The audit and controls landed through #598 and #599. The underscore
+folder is excluded by default Jekyll rules.
+
+## Clubhouse audit notifications
+
+[View workflow runs](https://github.com/Charlestonhacks/charlestonhacks.github.io/actions/workflows/clubhouse-evolution.yml) · [Maintenance warning](https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/602)
+
+GitHub schedules the audit daily at **09:23 UTC**. Successful Monday runs post a summary on [issue #601](https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/601) after weekly checks. Other successful days are quiet. Failures trigger a report attempt when the reporting job can run. Manual runs follow the same UTC calendar. A delayed, cancelled or missing run may produce no comment.
+
+The audit reads the site. Only the reporting job has issue write permission. Draft creation, publishing and rollback are locked. Keep member information and credentials out of this public issue.
+
+### Verification record
+
+- [First manual main audit](https://github.com/Charlestonhacks/charlestonhacks.github.io/actions/runs/49702988888) passed on 72b3fe4. Its report job correctly skipped a non-Monday success.
+- [Isolated delivery check](https://github.com/Charlestonhacks/charlestonhacks.github.io/actions/runs/49704310779) confirmed `CLUBHOUSE_MODE=audit`, `CLUBHOUSE_REPORTS=on` and `CLUBHOUSE_REPORT_ISSUE=601`. The bot [posted this test](https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/601#issuecomment-7757326049) at 02:46:01 UTC on 16 December 2026 without an @mention. The test exercised the reporting command separately from the production trigger.
+- At setup, the first scheduled run and actual device receipt remained unobserved.
+
+### If an alert is missing
+
+1. Open the workflow and check for a run with event **schedule** on main. Open the run and inspect **audit**, **validate** and **report**. A successful manual run alone cannot confirm scheduling.
+2. If a report was due, check the three repository variables, the issue number, whether comments are locked and the report job log. A failure of the reporting job itself needs separate GitHub Actions notifications.
+3. If the comment exists, check your GitHub inbox, issue subscription, GitHub Mobile notification preferences, OS permissions and quiet hours. Subscription does not guarantee a push for ordinary comments. Compare the test timestamp with the device alert.
+4. To mute issue reports only, set `CLUBHOUSE_REPORTS=off`. To pause the entire cycle, disable **Clubhouse evolution** in Actions and cancel any pending runs. Re-enable with audit mode only. Investigate two consecutive failures before resetting suspension.
 
 ## Evidence and design
 
@@ -87,11 +106,9 @@ No general code-writing agent or semantic AI reviewer runs here.
    evolution run on main without an undo input. Confirm the live HTML
    matches Pages. Look at Summary and job logs. Keep reports off for
    strictly read-only operation.
-3. For phone delivery subscribe in GitHub Mobile to one dedicated public
-   issue, set CLUBHOUSE_REPORT_ISSUE to its number and CLUBHOUSE_REPORTS
-   to on. Enable failed workflow notifications too. Weekly comments,
-   failures, releases and reversals link to the run. No private details
-   belong there. Delivery depends on GitHub notification settings.
+3. To receive reports, use the settings in the verification record.
+   Subscribe to #601 and enable GitHub Actions failure notifications.
+   Reporting is the only enabled workflow function that writes to GitHub.
 4. Draft creation is locked. A separate reviewed change would have to
    enable draft mode and remove the draft interlock. Do not grant PR
    creation privileges for the audit stage.
@@ -155,10 +172,6 @@ Pause immediately, inspect main, Pages builds, logs and live content,
 and escalate to a maintainer. Cancellation, timeout, concurrent commits
 or rejected pushes can leave manual recovery necessary. Even verified
 automatic recovery leaves a failed run. No claim of arbitrary reversibility.
-
-GitHub Mobile delivery remains unverified. A future opt-in drill should
-compare a test issue comment URL and timestamp with the subscribed
-owner's actual device alert. A successful API response alone is insufficient.
 
 ## Reproduce and cost
 
