@@ -28,6 +28,39 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, new
 
 function begin(h, name = 'sam') { h.game.boot(); h.run(name); h.run('1 2'); h.take(); }
 
+test('Lost + Found returns reveal character stories and keep track of objects still out', () => {
+  const saved = { v: 1, name: 'Sam', room: 'lobby', npc: { june: { room: 'lounge' } } };
+  const h = harness({ saved });
+  h.run('x box');
+  assert.match(h.text(), /6 items are still waiting here/);
+  h.take();
+
+  h.run('search box');
+  assert.match(h.text(), /one red sneaker with an NFC tag in the laces/);
+  h.take();
+  h.run('take red sneaker');
+  assert.match(h.text(), /Taken/);
+  h.take();
+
+  h.run('w');
+  h.take();
+  h.run('give red sneaker to june');
+  assert.match(h.text(), /NFC tag still points to a tiny modem recording Bit/);
+  assert.match(h.text(), /Ask June◇ about sneaker/);
+  assert.ok(h.game.state.returned.includes('lost0'));
+  h.take();
+
+  h.run('ask june about sneaker');
+  assert.match(h.text(), /first night this place opened/);
+  h.take();
+
+  h.run('e');
+  h.take();
+  h.run('x box');
+  assert.match(h.text(), /5 items are still waiting here/);
+  assert.doesNotMatch(h.text(), /one item is out in the Clubhouse/);
+});
+
 test('onboarding asks for a name and labels the fiction', () => {
   const h = harness();
   h.game.boot();
