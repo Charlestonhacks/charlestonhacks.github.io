@@ -42,6 +42,14 @@ jobs:
           pip install --quiet playwright==1.49.1
           python3 -m playwright install --with-deps chromium >/dev/null
           python3 tests/clubhouse_mixed_version_preview.py
+      - name: Upload progressive-discovery browser captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clubhouse-progressive-discovery-captures
+          path: artifacts/clubhouse-progressive-discovery/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Checker tests
         env:
           PYTHONDONTWRITEBYTECODE: '1'
