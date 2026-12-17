@@ -27,7 +27,7 @@ export const CHARACTER_MARK = '◇';
 export const DOORS = {
   bbs: { href: '/bbs.html', label: 'CharlestonHacks BBS' },
   ie: { href: 'https://deckerd451.github.io/innovation-engine/', label: 'Innovation Engine' },
-  ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects', label: 'Innovation Engine projects' },
+  ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects&ch_origin=clubhouse', label: 'Innovation Engine projects' },
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
   nearify: { href: 'https://nearify.org/', label: 'Nearify' },
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'CharlestonHacks on Meetup' },
