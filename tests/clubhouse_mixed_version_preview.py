@@ -168,6 +168,16 @@ def main():
                 page.press('#cmd', 'Enter')
                 page.wait_for_timeout(250)
             page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-lounge.png'), full_page=True)
+            if label == 'after':
+                # The progressive prototype keeps three primary actions and retains the full command set.
+                assert page.locator('#chips > button').count() <= 3, 'Lounge shows more than three primary actions'
+                disclosure = page.locator('#chips details.chip-more')
+                assert disclosure.count() == 1, 'Lounge has no More commands disclosure'
+                disclosure.locator('summary').click()
+                available = {b.get_attribute('data-c') for b in page.locator('#chips button[data-c]').all()}
+                assert {'look', 'lantern hour', 'e', 'inventory', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
+                disclosure.locator('summary').click()
+                assert not disclosure.evaluate('(el) => el.open'), 'More commands did not collapse'
             print(f'CAPTURE {label} {"mobile" if mobile else "desktop"}: {len(errors)} page errors')
             ctx.close()
 
