@@ -682,3 +682,40 @@ test('progressive discovery: arrival is brief, LOOK restores the full room, VERB
   h.run('verbose'); h.run('e'); h.take(); h.run('w');
   assert.match(h.take(), /question card/);
 });
+
+
+test('Clubhouse-origin pages show a direct return link without changing ordinary visits', () => {
+  const script = readFileSync(new URL('../assets/js/portal-return.js', import.meta.url), 'utf8');
+  const makeDocument = () => {
+    const nav = { children: [], appendChild(node) { this.children.push(node); } };
+    const body = { prepend(node) { this.prepended = node; } };
+    const doc = {
+      body,
+      querySelectorAll: () => [],
+      querySelector: (selector) => selector === '[data-clubhouse-return]' ? null : nav,
+      createElement: (tag) => ({ tagName: tag, style: '', attributes: {}, setAttribute(k, v) { this.attributes[k] = v; } }),
+    };
+    return { doc, nav, body };
+  };
+  const marked = makeDocument();
+  vm.runInNewContext(script, {
+    window: { location: { search: '?returnTo=clubhouse' } },
+    document: marked.doc,
+    URLSearchParams, URL,
+  });
+  assert.equal(marked.nav.children.length, 1);
+  assert.equal(marked.nav.children[0].href, '/clubhouse/');
+  assert.equal(marked.nav.children[0].textContent, '← Back to Clubhouse');
+
+  const ordinary = makeDocument();
+  vm.runInNewContext(script, {
+    window: { location: { search: '' } },
+    document: ordinary.doc,
+    URLSearchParams, URL,
+  });
+  assert.equal(ordinary.nav.children.length, 0, 'ordinary page visits get no extra navigation');
+
+  const bbs = readFileSync(new URL('../bbs.html', import.meta.url), 'utf8');
+  assert.match(bbs, /src="\\/assets\\/js\\/portal-return\\.js"/);
+  assert.match(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /bbs: \\{ href: '\\/bbs\\.html\\?returnTo=clubhouse'/);
+});
