@@ -175,7 +175,7 @@ def main():
                 assert disclosure.count() == 1, 'Lounge has no More commands disclosure'
                 disclosure.locator('summary').click()
                 available = {b.get_attribute('data-c') for b in page.locator('#chips button[data-c]').all()}
-                assert {'look', 'lantern hour', 'e', 'inventory', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
+                assert {'look', 'lantern hour', 'e', 'i', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
                 disclosure.locator('summary').click()
                 assert not disclosure.evaluate('(el) => el.open'), 'More commands did not collapse'
             print(f'CAPTURE {label} {"mobile" if mobile else "desktop"}: {len(errors)} page errors')
