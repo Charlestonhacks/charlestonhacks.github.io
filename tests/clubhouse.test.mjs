@@ -15,7 +15,8 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, new
   const snap = {
     identity: () => identity,
     events: () => events || { status: 'unavailable', featured: null, others: [] },
-    needs: () => needs || { status: 'unavailable', items: [] },\n    news: () => news || { status: 'unavailable', items: [] },
+    needs: () => needs || { status: 'unavailable', items: [] },
+    news: () => news || { status: 'unavailable', items: [] },
     ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
