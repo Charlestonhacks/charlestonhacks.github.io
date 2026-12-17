@@ -393,7 +393,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       return;
     }
     paper.items.slice(0, 5).forEach((story) => {
-      rich([story.title + (story.publisher || story.date ? '\\n  ' + [story.publisher, story.date].filter(Boolean).join(' · ') : '') + '\\n  ', { text: 'Read story ↗', href: story.url }]);
+      rich([story.title + (story.publisher || story.date ? '\n  ' + [story.publisher, story.date].filter(Boolean).join(' · ') : '') + '\\n  ', { text: 'Read story ↗', href: story.url }]);
     });
     out('The full archive is still there: ' + door('news', 'CharlestonHacks News') + '.', 'amb');
     award('doors');
