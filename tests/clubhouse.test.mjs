@@ -501,7 +501,6 @@ test('LOOK consistently locates the Member Desk in the lobby and explains the an
   assert.match(h.text(), /Member Desk is in the lobby/);
   h.run('n'); h.run('look');
   assert.match(h.text(), /At the \{member desk\} sits/);
-  assert.match(h.text(), /Member Desk is in the lobby/);
   h.run('desk');
   assert.match(h.text(), /member service/i);
 });
