@@ -209,7 +209,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     swing: { n: ['swing', 'porch swing'], at: 'porch', fixed: 1, x: 'A slatted porch swing. People have decided big things on this swing. [[SIT ON SWING|sit on swing]].' },
     doormat: { n: ['doormat', 'mat'], at: 'porch', fixed: 1, x: () => 'A bristly doormat reading HI, HACKER.' + (S.flags.mat ? '' : ' One corner is lumpy.') },
     mailbox: { n: ['mailbox', 'green mailbox', 'letters'], at: 'porch', fixed: 1, x: () => { serviceDoor('mailbox'); return null; } },
-    newspaper: { n: ['newspaper', 'paper', 'news'], at: 'porch', fixed: 1, x: () => { serviceDoor('news'); return null; } },
+    newspaper: { n: ['newspaper', 'paper', 'news'], at: 'porch', fixed: 1, x: () => { readNews(); return null; } },
     door: { n: ['door', 'front door'], at: 'porch', fixed: 1, x: 'A heavy door propped open with a brick. Nobody remembers it ever being closed.' },
     lanyard: { n: ['lanyard', 'badge'], at: 'hidden', treasure: 1, x: 'A faded conference lanyard: CHARLESTON HACKER MEET 1989. A prop, but a lovely one.' },
     host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal. It reads the real CharlestonHacks calendar and knows whether you\'re signed in. [[TALK TO HOST|talk to host]].' },
@@ -301,7 +301,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   /* ---- member services (desk.js): each one also has a place in the building, and works from anywhere */
   const SERVICE_TEXT = {
-    news: () => out(`The newspaper is the real CharlestonHacks News: updates and community stories. Read it: ${door('news', 'Open News')}.`),
+    news: () => readNews(),
     mailbox: () => out(`The mailbox takes real letters. ${door('newsletter', 'Get the newsletter')} · ${door('donate', 'Sponsor or donate')} · ${door('email', 'Email hello@charlestonhacks.com')}\nFollow along: ${door('linkedin', 'LinkedIn')} · ${door('instagram', 'Instagram')} · ${door('facebook', 'Facebook')}`),
     swag: () => out(`Sample tees on hangers, each with a tally card. The vote is real: ${door('swag', 'Open Swag Vote')}.`),
     discord: () => out(`The speaker carries the real CharlestonHacks Discord, with its own sign-in and rules. The Clubhouse doesn't read it. ${door('discord', 'Open Discord')}.`),
@@ -378,6 +378,27 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     award('board');
     return false;
   }
+  function readNews() {
+    const paper = real.news ? real.news() : { status: 'unavailable', items: [] };
+    out('THE NEWSPAPER · from the CharlestonHacks news archive', 'room');
+    if (paper.status === 'loading') { out('The ink is still drying. Try [[READ NEWSPAPER|read newspaper]] again in a moment.'); return; }
+    if (paper.status === 'unavailable') {
+      out('The archive couldn\'t be reached just now. Nothing has been guessed or filled in.');
+      out('Open the ' + door('news', 'full news archive') + ' when you need it.');
+      return;
+    }
+    if (!paper.items.length) {
+      out('No stories are listed in the archive right now.');
+      out('Open the ' + door('news', 'full news archive') + ' to browse.');
+      return;
+    }
+    paper.items.slice(0, 5).forEach((story) => {
+      rich([story.title + (story.publisher || story.date ? '\\n  ' + [story.publisher, story.date].filter(Boolean).join(' · ') : '') + '\\n  ', { text: 'Read story ↗', href: story.url }]);
+    });
+    out('The full archive is still there: ' + door('news', 'CharlestonHacks News') + '.', 'amb');
+    award('doors');
+  }
+
   function readNeeds() {
     const nd = real.needs();
     out('THE PEGBOARD · community needs published on Innovation Engine', 'room');
