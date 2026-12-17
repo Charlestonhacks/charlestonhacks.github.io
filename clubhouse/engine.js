@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220f';
-import { createSolo } from './lantern.js?v=20261220f';
-import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220f';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220g';
+import { createSolo } from './lantern.js?v=20261220g';
+import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220g';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -168,7 +168,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     last = '';
     mode = S.name ? 'normal' : 'name';
     if (message) out(message, 'amb');
-    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); } else boot();
+    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); } else boot();
   }
   const rOf = (p) => S.npc[p.id].room;
   const here = () => CHARACTERS.filter((p) => rOf(p) === S.room);
@@ -394,6 +394,20 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
 
   /* ---- describing */
+  // Arrival is a short invitation; explicit LOOK remains the complete room inventory.
+  function arrival() {
+    if (!['porch', 'lounge'].includes(S.room) || S.flags.discoveryVerbose) { look(true); return; }
+    out(ROOMS[S.room].name, 'room');
+    if (S.room === 'porch') {
+      out('A harbor breeze stirs the {swing} beneath a haint-blue ceiling. The {door} is propped open.');
+    } else {
+      out('Steam sighs from the espresso machine. Two teal {couches} face each other. A cool draft comes from the {bookshelf}.');
+      if (S.flags.rug) out(S.flags.trap ? 'The rolled-back rug reveals an open {trap door}.' : 'The rolled-back rug reveals a closed {trap door}.');
+    }
+    realHere();
+    out('[[Look around|look]] for the whole room.', 'amb');
+    exits();
+  }
   function look(full = true) {
     const r = ROOMS[S.room];
     out(r.name, 'room');
@@ -530,8 +544,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       out(yarnText()); return false;
     }
     if (t === 'yarn text' || t === 'yarn list') { out(yarnText()); return false; }
-    if (t === 'verbose') { S.verbose = true; out('Full room descriptions.'); return false; }
-    if (t === 'brief') { S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
+    if (t === 'verbose') { S.flags.discoveryVerbose = 1; S.verbose = true; out('Full room descriptions.'); return false; }
+    if (t === 'brief') { delete S.flags.discoveryVerbose; S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
     if (['restart', 'new game', 'reset', 'reset progress', 'start over'].includes(t)) { askRestart(); return false; }
     if (t === 'save' || t === 'restore') { out('The Clubhouse saves your adventure in this browser after every move.'); return false; }
     if (t === 'sound on' || t === 'sound') { io.sound && io.sound('on'); return false; }
@@ -589,7 +603,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function enter(to) {
     S.room = to; S.flags.dark = 0;
-    look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
+    if (['porch', 'lounge'].includes(to)) arrival(); else look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
     if (to === 'roof') award('roof');
     if (to === 'cellar' && lit()) award('cellar');
     return true;
@@ -1118,7 +1132,7 @@ Not here yet:
       S.tags = [...new Set(nums)].slice(0, 5);
       out(S.tags.length ? `Noted: ${S.tags.map((t) => TAGS[t]).join(', ')}.` : 'No problem. You can be a mystery.');
       out(`Everyone you'll meet in here is a character, marked ${CHARACTER_MARK}. The calendar, the community needs${io.guestbook ? ', the Guestbook' : ''} and the doors to ${io.guestbook ? '' : 'the BBS, '}Innovation Engine and Nearify are real. Type REAL any time to check which is which.`, 'amb');
-      look(true); S.flags.seen_porch = 1; return;
+      arrival(); S.flags.seen_porch = 1; return;
     }
     if (m === 'sign') { sign(v); return; }
     if (m === 'answer') { answer(v); return; }
@@ -1161,10 +1175,11 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('The CharlestonHacks Member Portal, as an interactive fiction · EARLY ACCESS · type FEEDBACK to tell us what you think\nThe characters are made up. The calendar, the community needs and the doors are real.', 'amb');
-    out(`Every member service is at the [[MEMBER DESK|desk]] (the Desk button at the top): Innovation Engine, chat, Discord, events, news and more. No puzzles needed; the adventure is here whenever you want it.`, 'amb');
+    out('The CharlestonHacks Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
+    out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
+    out('[[MEMBER DESK|desk]] — every member service, no puzzles needed.', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
-    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); look(true); }
+    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); }
     else {
       mode = 'name';
       const id = real.identity();

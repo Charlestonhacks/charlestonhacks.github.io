@@ -3,19 +3,19 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220f';
-import { createReal, safeHttps } from './real.js?v=20261220f';
-import { createPresenceUI } from './presence-ui.js?v=20261220f';
-import { createPresenceStory } from './presence-story.js?v=20261220f';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220f';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220f';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220f';
-import { createYarnWall } from './yarnwall-view.js?v=20261220f';
-import { createGuestbook } from './guestbook-view.js?v=20261220f';
-import { createAnalytics } from './analytics.js?v=20261220f';
-import { createAccount, PROVIDERS } from './account.js?v=20261220f';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220f';
-import { desk } from './desk-boot.js?v=20261220f';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220g';
+import { createReal, safeHttps } from './real.js?v=20261220g';
+import { createPresenceUI } from './presence-ui.js?v=20261220g';
+import { createPresenceStory } from './presence-story.js?v=20261220g';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220g';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220g';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220g';
+import { createYarnWall } from './yarnwall-view.js?v=20261220g';
+import { createGuestbook } from './guestbook-view.js?v=20261220g';
+import { createAnalytics } from './analytics.js?v=20261220g';
+import { createAccount, PROVIDERS } from './account.js?v=20261220g';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220g';
+import { desk } from './desk-boot.js?v=20261220g';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -175,9 +175,27 @@ function renderSide() {
 function chips(s) {
   const DN = { n: 'N', s: 'S', e: 'E', w: 'W', u: 'UP', d: 'DOWN', sw: 'SW', se: 'SE' };
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
+  const invitation = game.mode === 'normal' && s.room === 'lounge' && coop.invitation();
   const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
-  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(s.room === 'lounge' && coop.invitation() ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
-  $('#chips').replaceChildren(...list.map((c) => {
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(invitation ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
+  const root = $('#chips');
+  const wasExpanded = !!root.querySelector('details')?.open;
+  const progressive = game.mode === 'normal' && ['porch', 'lounge'].includes(s.room);
+  let primary = list;
+  let secondary = [];
+  if (progressive) {
+    const preferred = ['LOOK'];
+    if (invitation) preferred.push('JOIN LANTERN');
+    else if (talk) preferred.push('WAVE', 'SAY…');
+    else if (s.room === 'lounge') preferred.push('LANTERN HOUR');
+    const direction = s.exits.length ? DN[s.exits[0]] : null;
+    if (direction) preferred.push(direction);
+    if (s.room === 'porch' && preferred.length < 3) preferred.push('HELP');
+    const selected = new Set(preferred.slice(0, 3));
+    primary = list.filter((c) => typeof c !== 'object' && selected.has(c));
+    secondary = list.filter((c) => typeof c === 'object' || !selected.has(c));
+  }
+  const makeChip = (c) => {
     const b = document.createElement('button'); b.type = 'button';
     if (typeof c === 'object') { // Workshop chips: a command, or text to finish typing
       b.className = 'chip-ws'; b.textContent = c.label;
@@ -188,7 +206,22 @@ function chips(s) {
     b.dataset.c = c.toLowerCase(); b.textContent = c === 'I' ? 'INVENTORY' : c;
     if (c === 'WAVE' && talk) { b.className = 'chip-real'; b.setAttribute('aria-label', 'Wave to everyone here, real members included'); }
     return b;
-  }));
+  };
+  const nodes = primary.map(makeChip);
+  if (secondary.length) {
+    const more = document.createElement('details');
+    more.className = 'chip-more';
+    more.open = wasExpanded;
+    const summary = document.createElement('summary');
+    summary.textContent = 'More commands';
+    more.appendChild(summary);
+    const listNode = document.createElement('div');
+    listNode.className = 'chip-more-list';
+    secondary.forEach((c) => listNode.appendChild(makeChip(c)));
+    more.appendChild(listNode);
+    nodes.push(more);
+  }
+  root.replaceChildren(...nodes);
 }
 
 /* ---------------- sound (generative, starts only on request) */
@@ -335,7 +368,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220f')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220g')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -345,7 +378,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220f')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220g')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -354,7 +387,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220f')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220g')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

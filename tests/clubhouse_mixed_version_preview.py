@@ -141,6 +141,50 @@ def main():
             page.goto(base); page.wait_for_timeout(1200)
             return ctx, page, errors
 
+        # Actual Chromium captures of the current main experience versus this PR.
+        # These are guest-flow captures against the same local Pages/CDN simulation used below.
+        captures = ROOT / 'artifacts' / 'clubhouse-progressive-discovery'
+        captures.mkdir(parents=True, exist_ok=True)
+
+        def capture_discovery(root, label, width, height, mobile=False):
+            deploy(root)
+            ctx = b.new_context(
+                viewport={'width': width, 'height': height},
+                device_scale_factor=2 if mobile else 1,
+                is_mobile=mobile,
+                has_touch=mobile,
+            )
+            page = ctx.new_page()
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base); page.wait_for_timeout(1200)
+            for command in ['Sam', 'SKIP']:
+                page.fill('#cmd', command)
+                page.press('#cmd', 'Enter')
+                page.wait_for_timeout(250)
+            page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-porch.png'), full_page=True)
+            for command in ['NORTH', 'WEST']:
+                page.fill('#cmd', command)
+                page.press('#cmd', 'Enter')
+                page.wait_for_timeout(250)
+            page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-lounge.png'), full_page=True)
+            if label == 'after':
+                # The progressive prototype keeps three primary actions and retains the full command set.
+                assert page.locator('#chips > button').count() <= 3, 'Lounge shows more than three primary actions'
+                disclosure = page.locator('#chips details.chip-more')
+                assert disclosure.count() == 1, 'Lounge has no More commands disclosure'
+                disclosure.locator('summary').click()
+                available = {b.get_attribute('data-c') for b in page.locator('#chips button[data-c]').all()}
+                assert {'look', 'lantern hour', 'e', 'i', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
+                disclosure.locator('summary').click()
+                assert not disclosure.evaluate('(el) => el.open'), 'More commands did not collapse'
+            print(f'CAPTURE {label} {"mobile" if mobile else "desktop"}: {len(errors)} page errors')
+            ctx.close()
+
+        for width, height, mobile in [(1280, 900, False), (390, 844, True)]:
+            capture_discovery(PROD, 'before', width, height, mobile)
+            capture_discovery(NEW, 'after', width, height, mobile)
+
         # 1. Control: the old scheme reproduces the blank page seen in production.
         deploy(OLD); c0, _, _ = visit('warm'); c0.close()          # the CDN now holds the old modules
         deploy(OLD2, purge='partial')                              # the deploy reached the page and app.js first

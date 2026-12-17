@@ -46,6 +46,10 @@ a.door, .doors a { color: var(--real); text-shadow: 0 0 6px #3f9a; text-decorati
 #chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 20px 14px; position: relative; z-index: 4; }
 #chips button { background: #ffb34714; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; min-height: 40px; min-width: 44px; font-size: 19px; }
 #chips button:hover { background: #ffb34730; }
+#chips .chip-more { flex-basis: 100%; min-width: 0; }
+#chips .chip-more > summary { color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; min-height: 40px; padding: 2px 10px; text-decoration: underline dotted; text-underline-offset: 3px; font-size: 17px; }
+#chips .chip-more-list { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+#chips .chip-more-list button { font-size: 17px; }
 
 /* mural & effects */
 .m-sky { color: #26304d; } .m-moon { color: #f4f1e8; } .m-star, .m-yellow { color: #ffd166; } .m-teal { color: #4fe0c8; }
