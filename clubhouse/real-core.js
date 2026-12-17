@@ -41,7 +41,7 @@ export function validNews(row) {
     title: row.title.trim().slice(0, 180),
     publisher: typeof row.publisher === 'string' ? row.publisher.trim().slice(0, 80) : '',
     date: typeof row.date === 'string' ? row.date.trim().slice(0, 60) : '',
-    dateTime: typeof row.dateTime === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.dateTime) ? row.dateTime : '',
+    dateTime: typeof row.dateTime === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.dateTime) ? row.dateTime : '',
     url,
   };
 }
