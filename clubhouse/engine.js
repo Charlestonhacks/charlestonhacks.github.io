@@ -435,6 +435,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(r.name, 'room');
     if (!lit()) { out('It is very dark. Somewhere close by, something hums a dial-up handshake. A grue would prefer you came back with a light.'); realHere(); return; }
     if (full || S.verbose) out(r.d());
+    out('The Member Desk is in the lobby. Type DESK to open it from anywhere in the Clubhouse.', 'amb');
     visible().filter((id) => !O[id].fixed && !O[id].quiet && where(id) === S.room).forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     visible().filter((id) => O[id].quiet && where(id) === S.room && S.room !== 'workshop').forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     here().forEach((p) => out(`[[${N(p)}|talk to ${p.id}]] is here, ${p.now}.`));
@@ -1199,7 +1200,7 @@ Not here yet:
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
     out('The CharlestonHacks Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
     out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
-    out('[[MEMBER DESK|desk]] — every member service, no puzzles needed.', 'amb');
+    out('The Member Desk is in the lobby. Type [[DESK|desk]] from anywhere to open every member service; no puzzles needed.', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); }
     else {
