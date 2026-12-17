@@ -21,7 +21,7 @@ import {
   isOngoing,
   formatCountdown,
 } from '/assets/js/events-core.js?v=20261220g';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220g';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220h';
 
 export { safeHttps };
 
