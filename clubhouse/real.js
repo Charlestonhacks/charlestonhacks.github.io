@@ -168,6 +168,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
 
   async function start() {
     refreshEvents();
+    refreshNews();
     await refreshIdentity();
     refreshNeeds();
     try {
@@ -191,5 +192,6 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     events: () => events,
     identity: () => identity,
     needs: () => needs,
+    news: () => news,
   };
 }
