@@ -48,7 +48,7 @@ The machine-checked version is `HUB_MAP` in `clubhouse/desk.js` (tests fail if a
 | Sandbox | `/experimental.html` | Sandbox lab shelf | `EXPERIMENTS` |
 | IE Hackathon | project URL | Workshop hackathon banner | `HACKATHON` |
 | Hacker Theater | `/hackertheater/` | Sandbox projector | `THEATER` |
-| News | `/news.html` | Porch newspaper | `NEWS` |
+| News | `/news.html` | Porch newspaper reads up to five headlines, publishers and dates from the existing public archive; full archive remains available | `NEWS` |
 | Swag Vote | `/swag.html` | Lobby swag rack | `SWAG` |
 | Avatar Matching Game | `/cardmatchgame.html` | Sandbox card table | `AVATAR GAME` |
 | Quick Access rail | Support and follow | Porch mailbox | `NEWSLETTER`, `DONATE` |
