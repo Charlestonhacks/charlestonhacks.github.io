@@ -721,3 +721,10 @@ test('Clubhouse-origin pages show a direct return link without changing ordinary
   assert.ok(bbs.includes('src="/assets/js/portal-return.js"'));
   assert.ok(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8').includes("bbs: { href: '/bbs.html?returnTo=clubhouse'"));
 });
+
+
+test('the Workshop marks its Innovation Engine handoff as originating in the Clubhouse', () => {
+  const source = readFileSync(new URL('../clubhouse/engine.js', import.meta.url), 'utf8');
+  assert.match(source, /innovation-engine\/\?explorer=projects&ch_origin=clubhouse/);
+  assert.match(source, /paste it into the idea box, then choose Discover/);
+});
