@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220h';
-import { createSolo } from './lantern.js?v=20261220h';
-import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220h';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220i';
+import { createSolo } from './lantern.js?v=20261220i';
+import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220i';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
