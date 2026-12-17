@@ -494,6 +494,18 @@ test('every service also lives somewhere in the building, and works from anywher
   assert.equal(h.game.state.room, 'porch', 'none of them needed a walk');
 });
 
+
+test('LOOK consistently locates the Member Desk in the lobby and explains the anywhere command', () => {
+  const h = harness(); begin(h);
+  h.run('look');
+  assert.match(h.text(), /Member Desk is in the lobby/);
+  h.run('n'); h.run('look');
+  assert.match(h.text(), /At the \{member desk\} sits/);
+  assert.match(h.text(), /Member Desk is in the lobby/);
+  h.run('desk');
+  assert.match(h.text(), /member service/i);
+});
+
 test('DESK opens the desk in any mode and is never taken as a name or a move', () => {
   let opened = 0;
   const h = harness({ io: { desk: { open: () => { opened++; } } } });
@@ -521,7 +533,8 @@ test('the boot text and HELP point at the desk', () => {
   const h = harness();
   h.game.boot();
   assert.match(h.text(), /Member Portal/);
-  assert.match(h.text(), /\[\[MEMBER DESK\|desk\]\]/);
+  assert.match(h.text(), /Member Desk is in the lobby/);
+  assert.match(h.text(), /\[\[DESK\|desk\]\]/);
   begin(h); h.run('help');
   assert.match(h.text(), /DESK opens every member service/);
 });
