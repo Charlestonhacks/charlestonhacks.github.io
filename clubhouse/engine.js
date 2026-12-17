@@ -435,7 +435,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(r.name, 'room');
     if (!lit()) { out('It is very dark. Somewhere close by, something hums a dial-up handshake. A grue would prefer you came back with a light.'); realHere(); return; }
     if (full || S.verbose) out(r.d());
-    out('The Member Desk is in the lobby. Type DESK to open it from anywhere in the Clubhouse.', 'amb');
+    if (S.room !== 'lobby') out('The Member Desk is in the lobby. Type DESK to open it from anywhere in the Clubhouse.', 'amb');
     visible().filter((id) => !O[id].fixed && !O[id].quiet && where(id) === S.room).forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     visible().filter((id) => O[id].quiet && where(id) === S.room && S.room !== 'workshop').forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     here().forEach((p) => out(`[[${N(p)}|talk to ${p.id}]] is here, ${p.now}.`));
