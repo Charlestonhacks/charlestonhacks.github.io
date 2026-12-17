@@ -117,7 +117,7 @@ test('the Porch newspaper shows stories from the public news archive without lea
   assert.match(h.text(), /A CharlestonHacks story/);
   assert.match(h.text(), /Charleston City Paper/);
   assert.equal(rich[0].parts.at(-1).href, story.url);
-  assert.match(h.text(), /full news archive/);
+  assert.match(h.text(), /full archive/);
 
   const loading = harness({ news: { status: 'loading', items: [] } });
   begin(loading); loading.run('read newspaper');
