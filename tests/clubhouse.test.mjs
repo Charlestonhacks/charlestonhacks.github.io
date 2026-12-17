@@ -327,9 +327,9 @@ test('the Sandbox cabinet holds original games that can be solved', () => {
   assert.ok(h.game.state.pts.rainbow && h.game.state.pts.tides);
 });
 
-test('early access label and feedback are inside the Clubhouse', () => {
+test('early access feedback remains available without taking top-bar space', () => {
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /data-c="feedback"[^>]*>Early access</);
+  assert.doesNotMatch(html, /id="ea"|>Early access<\/button>/);
   assert.match(html, />Send feedback</);
   const h = harness();
   h.game.boot();
