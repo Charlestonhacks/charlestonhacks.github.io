@@ -49,7 +49,8 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
   let identity = { state: 'checking', name: '' };
-  let needs = { status: 'loading', items: [] };\n  let news = { status: 'loading', items: [] };
+  let needs = { status: 'loading', items: [] };
+  let news = { status: 'loading', items: [] };
   let client = null;
   let identityRun = 0;
 
