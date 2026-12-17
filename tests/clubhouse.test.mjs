@@ -626,3 +626,20 @@ test('POSTCARDS inside the Back Room lists your postcards and keeps you there', 
   assert.match(h.take(), /Postcards \(kept in this browser only\):\n  2026-12: The Night Sky Nook, with other members[\s\S]*Still in the Back Room/);
   assert.equal(h.game.mode, 'lantern');
 });
+
+
+test('progressive discovery: arrival is brief, LOOK restores the full room, VERBOSE opts out', () => {
+  const h = harness();
+  h.game.boot(); h.run('Sam'); h.run('skip');
+  const porch = h.take();
+  assert.match(porch, /harbor breeze stirs/);
+  assert.doesNotMatch(porch, /HI, HACKER/);
+  h.run('look'); assert.match(h.take(), /HI, HACKER/);
+  h.run('n'); h.take(); h.run('w');
+  const lounge = h.take();
+  assert.match(lounge, /Steam sighs/);
+  assert.doesNotMatch(lounge, /question card sits/);
+  h.run('look'); assert.match(h.take(), /question card/);
+  h.run('verbose'); h.run('e'); h.take(); h.run('w');
+  assert.match(h.take(), /question card/);
+});
