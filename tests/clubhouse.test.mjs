@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {} } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, news, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {} } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
@@ -16,6 +16,7 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, pre
     identity: () => identity,
     events: () => events || { status: 'unavailable', featured: null, others: [] },
     needs: () => needs || { status: 'unavailable', items: [] },
+    news: () => news || { status: 'unavailable', items: [] },
     ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
@@ -105,6 +106,32 @@ test('the bulletin board shows only real feed data, and nothing when the feed is
   assert.equal(rich.length, 1);
   assert.deepEqual(rich[0].parts.filter((p) => typeof p !== 'string').map((p) => p.href), [event.link, event.nearifyUrl]);
   assert.match(up.text(), /Show & Tell/);
+});
+
+test('the Porch newspaper shows stories from the public news archive without leaving the Clubhouse', () => {
+  const story = { title: 'A CharlestonHacks story', publisher: 'Charleston City Paper', date: 'October 16, 2026', url: 'https://example.org/story' };
+  const h = harness({ news: { status: 'ok', items: [story] } });
+  begin(h); h.run('read newspaper');
+  const rich = h.printed.filter((i) => i.kind === 'rich');
+  assert.equal(rich.length, 1);
+  assert.match(h.text(), /A CharlestonHacks story/);
+  assert.match(h.text(), /Charleston City Paper/);
+  assert.equal(rich[0].parts.at(-1).href, story.url);
+  assert.match(h.text(), /full archive/);
+
+  const loading = harness({ news: { status: 'loading', items: [] } });
+  begin(loading); loading.run('read newspaper');
+  assert.match(loading.text(), /ink is still drying/);
+  const unavailable = harness({ news: { status: 'unavailable', items: [] } });
+  begin(unavailable); unavailable.run('read newspaper');
+  assert.match(unavailable.text(), /couldn't be reached/);
+});
+
+test('news validation accepts only complete HTTPS stories', () => {
+  const row = { title: ' Story ', publisher: ' Outlet ', date: 'Today', dateTime: '2026-12-17', url: 'https://example.org/story' };
+  assert.deepEqual(validNews(row), { title: 'Story', publisher: 'Outlet', date: 'Today', dateTime: '2026-12-17', url: 'https://example.org/story' });
+  assert.equal(validNews({ ...row, url: 'javascript:alert(1)' }), null);
+  assert.equal(validNews({ ...row, title: '' }), null);
 });
 
 test('the pegboard shows published needs as external content with their own links', () => {

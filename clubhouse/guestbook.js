@@ -15,7 +15,7 @@
  * Shown only to signed-in ACTIVE members (a stricter gate than the server's current read policy,
  * which any signed-in account passes; see docs/clubhouse/README.md, "Guestbook").
  */
-import { Stale, definite } from './workshop.js?v=20261220g';
+import { Stale, definite } from './workshop.js?v=20261220h';
 
 export const MAX_LENGTH = 500; // the BBS limit (policy and bbs.js)
 export const PAGE = 50;

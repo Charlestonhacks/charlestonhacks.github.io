@@ -33,6 +33,19 @@ export function validNeed(row) {
 }
 
 /** Classifies a session and community profile the same way the BBS posting check does. */
+/** Validates one story from the public CharlestonHacks news archive. */
+export function validNews(row) {
+  const url = safeHttps(row && row.url);
+  if (!row || typeof row.title !== 'string' || !row.title.trim() || !url) return null;
+  return {
+    title: row.title.trim().slice(0, 180),
+    publisher: typeof row.publisher === 'string' ? row.publisher.trim().slice(0, 80) : '',
+    date: typeof row.date === 'string' ? row.date.trim().slice(0, 60) : '',
+    dateTime: typeof row.dateTime === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.dateTime) ? row.dateTime : '',
+    url,
+  };
+}
+
 export function identityFrom(user, profile) {
   if (!user) return { state: 'visitor', name: '' };
   if (!profile) return { state: 'no-profile', name: '' };
