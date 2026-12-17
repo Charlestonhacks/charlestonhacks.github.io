@@ -716,6 +716,6 @@ test('Clubhouse-origin pages show a direct return link without changing ordinary
   assert.equal(ordinary.nav.children.length, 0, 'ordinary page visits get no extra navigation');
 
   const bbs = readFileSync(new URL('../bbs.html', import.meta.url), 'utf8');
-  assert.match(bbs, /src="\\/assets\\/js\\/portal-return\\.js"/);
-  assert.match(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /bbs: \\{ href: '\\/bbs\\.html\\?returnTo=clubhouse'/);
+  assert.ok(bbs.includes('src="/assets/js/portal-return.js"'));
+  assert.ok(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8').includes("bbs: { href: '/bbs.html?returnTo=clubhouse'"));
 });
