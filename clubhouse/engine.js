@@ -27,7 +27,7 @@ export const CHARACTER_MARK = '◇';
 export const DOORS = {
   bbs: { href: '/bbs.html', label: 'CharlestonHacks BBS' },
   ie: { href: 'https://deckerd451.github.io/innovation-engine/', label: 'Innovation Engine' },
-  ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects', label: 'Innovation Engine projects' },
+  ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects&ch_origin=clubhouse', label: 'Innovation Engine projects' },
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
   nearify: { href: 'https://nearify.org/', label: 'Nearify' },
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'CharlestonHacks on Meetup' },
@@ -866,7 +866,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function sendIdea() {
     const idea = S.flags.lastIdea;
     if (!idea) { out('There\'s no idea card yet. PROPOSE one, or pull the Spark Machine lever.'); return false; }
-    out('To make it a real project, open Innovation Engine and create it there. You\'ll sign in with your CharlestonHacks account, and Innovation Engine handles teams and permissions. The Clubhouse sends nothing by itself.');
+    out('To make it a real project, open Innovation Engine. Copy this idea, paste it into the idea box, then choose Discover. You\'ll sign in with your CharlestonHacks account; Innovation Engine handles teams and permissions.');
     rich([{ text: 'Copy idea and open Innovation Engine ↗', action: 'idea', value: idea, href: DOORS.ieProjects.href }]);
     if (io.workshop) out('Or develop it right here: [[NEW PROJECT|new project]] puts it on an idea card you can pitch to the room and make real.', 'amb');
     return false;
