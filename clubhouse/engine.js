@@ -111,6 +111,14 @@ const LOST = [
   ['notebook', 'a notebook titled "Pitch #14 (the good one)"', 'theo'],
   ['guitar pick', 'a guitar pick printed with "git push --force"', 'leo'],
 ];
+const LOST_STORIES = {
+  lost0: { topic: 'sneaker', returned: 'June◇ turns the sneaker over. The NFC tag still points to a tiny modem recording Bit◇ gave her. "I was going to make it play when someone came through the door."', followup: 'June◇ grins. "Bit◇ says the recording is from the first night this place opened. I think he made that up, but I like the story."' },
+  lost1: { topic: 'resistors', returned: 'Maya◇ checks the bag. "These are the parts for the tide sensor. Dev◇ sorted them with me, then labelled half of them as possibly capacitors. We are not letting the bot near the soldering iron."', followup: 'Maya◇ lays out a little circuit sketch. "The sensor is still pretend, but the problem is real: salt water and old brick make radio difficult. Dev◇ is helping me think it through."' },
+  lost2: { topic: 'cassette', returned: 'Bit◇ holds the cassette up to the light. "That squeal at the start? Rosa◇ sampled it for the copper-thread instrument. She said it sounded like the harbor at night."', followup: 'Bit◇ taps the cassette case. "Rosa◇ has the musical version. I keep the original because every place should remember how it sounded when it began."' },
+  lost3: { topic: 'sketchbook', returned: 'Rosa◇ opens the sketchbook to a page of tide-chart flowers. In the margin, Leo◇ has drawn a tiny melody. "He said it was a joke. Then he played it for three hours."', followup: 'Rosa◇ points to the margin. "Leo◇ turned that little scribble into a melody for the copper-thread basket. We still disagree about whether it sounds like water or a modem."' },
+  lost4: { topic: 'notebook', returned: 'Theo◇ flips to the last page. It is not a pitch. It is a list of people he owes coffee. "I think I was trying to build a company when what I really wanted was a reason to invite people over."', followup: 'Theo◇ laughs. "Pitch fourteen was the first one with no slides. Just a porch, a question, and someone willing to listen. Still my favorite."' },
+  lost5: { topic: 'pick', returned: 'Leo◇ turns the guitar pick over. A tiny wave is carved into the back. "Rosa◇ did that before our first jam. She claims it is a waveform. I say it is the harbor. We have not settled it."', followup: 'Leo◇ plucks a quiet chord. "Rosa◇ carved that wave before we made the copper-thread instrument. I think she was already hearing the song before either of us knew it."' },
+};
 export const TREASURES = ['lanyard', 'bridge', 'pineapple', 'modem', 'coil'];
 export const AWARDS = {
   lanyard_f: 5, bridge_f: 5, pineapple_f: 5, modem_f: 5, coil_f: 5,
@@ -219,7 +227,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       ? 'A coffee-ringed leather guestbook. The front pages are the real community Guestbook: what members write here is kept for the community. [[OPEN THE GUESTBOOK|guestbook]] [[SIGN IT|sign guestbook]]\nThe back pages hold the characters\' old entries and margin doodles from this browser: [[READ THE OLD PAGES|old pages]]'
       : 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.') },
     board: { n: ['bulletin board', 'board', 'calendar', 'flyers', 'events'], at: 'lobby', fixed: 1, x: () => { readEvents(); return null; } },
-    box: { n: ['box', 'lost and found', 'lost + found'], at: 'lobby', fixed: 1, x: 'A cardboard box of other people\'s (fictional) stories. [[SEARCH BOX|search box]].' },
+    box: { n: ['box', 'lost and found', 'lost + found'], at: 'lobby', fixed: 1, x: () => { const waiting = LOST.filter((_, i) => where('lost' + i) === 'hidden').length; const outThere = LOST.filter((_, i) => where('lost' + i) !== 'hidden' && where('lost' + i) !== 'gone').length; return `A cardboard box labelled LOST + FOUND. ${waiting ? `${waiting} ${waiting === 1 ? 'item is' : 'items are'} still waiting here. ` : ''}${outThere ? `${outThere} ${outThere === 1 ? 'item is' : 'items are'} out in the Clubhouse, waiting to find its owner. ` : ''}${!waiting && !outThere ? 'The box is empty for now. Someone has added a note: LEAVE SOMETHING HERE IF IT BELONGS TO SOMEONE. ' : ''}[[SEARCH BOX|search box]].`; } },
     case: { n: ['trophy case', 'case', 'trophies'], at: 'lobby', fixed: 1, x: () => { const t = TREASURES.filter((id) => where(id) === 'case'); return `A polished glass case: FOR THINGS WORTH SHOWING OFF. ${t.length ? 'Inside: ' + t.map((id) => O[id].n[0]).join(', ') + '.' : 'Empty, waiting.'} ${TREASURES.length - t.length} spaces left. Use PUT (thing) IN CASE.`; } },
     couches: { n: ['couch', 'couches', 'sofa'], at: 'lounge', fixed: 1, x: 'Two teal couches, deeply comfortable. [[SIT ON COUCH|sit on couch]].' },
     rug: { n: ['rug', 'carpet'], at: 'lounge', fixed: 1, x: () => (S.flags.rug ? 'The rug is rolled back against a couch.' : 'A big oval rug, red with a gold border. One edge curls up, as if it has been lifted many times.') },
@@ -689,7 +697,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function search(w) {
     if (/box|lost/.test(w) && S.room === 'lobby') {
       const i = LOST.findIndex((_, k) => where('lost' + k) === 'hidden');
-      if (i < 0) { out('The box is empty. Everyone got their things back.'); return undefined; }
+      if (i < 0) {
+        const stillOut = LOST.filter((_, k) => where('lost' + k) !== 'gone').length;
+        out(stillOut ? 'The remaining objects are already out in the Clubhouse. Return them to their owners; each tag points home.' : 'The box is empty for now. Someone has left a note: LEAVE SOMETHING HERE IF IT BELONGS TO SOMEONE.');
+        return undefined;
+      }
       put('lost' + i, 'lobby'); out(`You pull out ${LOST[i][1]}. A tag says: return to ${LOST[i][2][0].toUpperCase()}. The {${LOST[i][0]}} is here now.`); return undefined;
     }
     if (/pit|balls/.test(w) && S.room === 'sandbox') { if (!S.flags.cutters) { S.flags.cutters = 1; put('cutters', 'sandbox'); out('You wade into the ball pit. Your hand closes on cold metal: the good {flush cutters}.'); return undefined; } out('Balls. And the duck, watching.'); return undefined; }
@@ -765,6 +777,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (/duck/.test(who)) return duck();
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
+    const returnedIndex = LOST.findIndex(([, , owner], i) => owner === p.id && S.returned.includes('lost' + i));
+    const returnedStory = returnedIndex >= 0 ? LOST_STORIES['lost' + returnedIndex] : null;
+    if (returnedStory && topic.includes(returnedStory.topic)) { out(returnedStory.followup); yarn(p.id, 1, 'shared the story behind the returned ' + returnedStory.topic); return undefined; }
     const key = Object.keys(p.ask).find((k) => topic.includes(k));
     if (key) { out(`${N(p)}: "${p.ask[key]}"`); yarn(p.id, 1, 'talked about ' + key); return undefined; }
     if (/project|making|building/.test(topic)) { out(`${N(p)}: "${p.proj}"`); return undefined; }
@@ -783,7 +798,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
     if (O[id].drink) { put(id, 'gone'); out(`${N(p)}: "${pick(['Exactly what I needed.', 'For me? I owe you one bug fix.'])}"`); yarn(p.id, 2, 'shared a ' + O[id].n[0]); award('gift'); return undefined; }
     if (O[id].owner) {
-      if (O[id].owner === p.id) { put(id, 'gone'); S.returned.push(id); out(`${N(p)}: "No way! I\'ve been looking everywhere. Thank you!"`); yarn(p.id, 3, 'returned their ' + O[id].n[0]); award('return'); return undefined; }
+      if (O[id].owner === p.id) { put(id, 'gone'); S.returned.push(id); const story = LOST_STORIES[id]; out(story ? story.returned + ' Ask ' + N(p) + ' about ' + story.topic + ' if you want the rest.' : `${N(p)}: "No way! I\\'ve been looking everywhere. Thank you!"`); yarn(p.id, 3, 'returned their ' + O[id].n[0]); award('return'); return undefined; }
       out(`${N(p)}: "Not mine. Pretty sure that's ${N(byId(O[id].owner))}'s."`); return undefined;
     }
     if (id === 'cutters' && p.id === 'maya') { put(id, 'gone'); out('Maya◇ clutches the flush cutters to her chest. "The GOOD ones."'); yarn('maya', 3, 'returned the good cutters'); award('cutters'); return undefined; }
