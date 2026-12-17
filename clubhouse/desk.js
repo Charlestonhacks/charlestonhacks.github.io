@@ -12,7 +12,7 @@
 /** Where the services live. Same-site pages get ?returnTo=clubhouse, so their home link comes back here. */
 export const SERVICE_DOORS = {
   ieWorkspace: { href: '/clubhouse/innovation-engine.html', label: 'Innovation Engine (member workspace)', sameTab: true },
-  bbs: { href: '/bbs.html', label: 'Community Chat (BBS)', sameTab: true },
+  bbs: { href: '/bbs.html?returnTo=clubhouse', label: 'Community Chat (BBS)', sameTab: true },
   discord: { href: 'https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384', label: 'CharlestonHacks Discord' },
   nearify: { href: 'https://nearify.org/', label: 'Nearify' },
   posters: { href: '/Poster.html?returnTo=clubhouse', label: 'Event poster archive', sameTab: true },
