@@ -602,9 +602,9 @@ test('review: the Guestbook is the one primary discussion place on the desk; the
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
   const li = d.slice(d.indexOf('<li data-service="chat">'), d.indexOf('</li>', d.indexOf('<li data-service="chat">')));
-  assert.match(li, /^<li data-service="chat"><button type="button" class="desk-primary" data-run="guestbook" data-href="\/bbs\.html">Community discussion: the Guestbook<\/button> · <a class="desk-legacy" href="\/bbs\.html">The full BBS \(legacy page\)<\/a>/);
+  assert.match(li, /^<li data-service="chat"><button type="button" class="desk-primary" data-run="guestbook" data-href="\\/bbs\\.html">Community discussion: the Guestbook<\\/button> · <a class="desk-legacy" href="\\/bbs\\.html\\?returnTo=clubhouse">The full BBS \\(legacy page\\)<\\/a>/);
   assert.equal((d.match(/desk-primary/g) || []).length, 1, 'one primary discussion interface');
-  assert.equal((d.match(/ href="\/bbs\.html"/g) || []).length, 1, 'the BBS appears once, as the legacy link');
+  assert.equal((d.match(/ href="\\/bbs\\.html\\?returnTo=clubhouse"/g) || []).length, 1, "the BBS appears once, as the legacy link");
   assert.doesNotMatch(d, />Community Chat</);
   const h = harness({ io: { guestbook: { command: () => null } } }); begin(h); h.run('doors');
   assert.match(h.text(), /\[\[THE GUESTBOOK\|guestbook\]\]/);
