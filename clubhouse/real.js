@@ -21,7 +21,7 @@ import {
   isOngoing,
   formatCountdown,
 } from '/assets/js/events-core.js?v=20261220g';
-import { nearifyLabel, safeHttps, validNeed, identityFrom } from './real-core.js?v=20261220g';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220g';
 
 export { safeHttps };
 
@@ -44,12 +44,12 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220g') } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220g'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
   let identity = { state: 'checking', name: '' };
-  let needs = { status: 'loading', items: [] };
+  let needs = { status: 'loading', items: [] };\n  let news = { status: 'loading', items: [] };
   let client = null;
   let identityRun = 0;
 
@@ -88,6 +88,33 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       // as the former card portal did). The bulletin board keeps its short list above.
       all: (featured ? [featured, ...others] : others).slice().sort((a, b) => a.startMs - b.startMs).slice(0, 60).map((e) => boardEvent(e, t)),
     };
+  }
+
+  // Read the existing public news page as the source of truth. No copied story data,
+  // external article scraping, account lookup or new backend.
+  async function refreshNews() {
+    try {
+      const response = await fetchPage('/news.html', { credentials: 'same-origin', cache: 'no-cache', headers: { Accept: 'text/html' } });
+      if (!response || !response.ok) throw new Error('News archive unavailable');
+      const html = await response.text();
+      const page = new DOMParser().parseFromString(html, 'text/html');
+      const items = [...page.querySelectorAll('#gallery > a.gallery-item')].map((card) => {
+        const meta = card.querySelector('.news-story-caption p');
+        const time = meta && meta.querySelector('time');
+        const publisher = meta ? [...meta.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join(' ').replace(/[·\\s]+$/g, '').trim() : '';
+        return validNews({
+          title: card.querySelector('.news-story-caption h2')?.textContent || '',
+          url: card.getAttribute('href'),
+          publisher,
+          date: time?.textContent || '',
+          dateTime: time?.getAttribute('datetime') || '',
+        });
+      }).filter(Boolean).slice(0, 8);
+      news = { status: 'ok', items };
+    } catch (_) {
+      news = { status: 'unavailable', items: [] };
+    }
+    onChange('news');
   }
 
   async function getClient() {
