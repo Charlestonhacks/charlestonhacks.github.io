@@ -102,7 +102,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       const items = [...page.querySelectorAll('#gallery > a.gallery-item')].map((card) => {
         const meta = card.querySelector('.news-story-caption p');
         const time = meta && meta.querySelector('time');
-        const publisher = meta ? [...meta.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join(' ').replace(/[·\\s]+$/g, '').trim() : '';
+        const publisher = meta ? [...meta.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join(' ').replace(/[·\s]+$/g, '').trim() : '';
         return validNews({
           title: card.querySelector('.news-story-caption h2')?.textContent || '',
           url: card.getAttribute('href'),
