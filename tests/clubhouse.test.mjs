@@ -592,7 +592,7 @@ test('pages opened from the portal link home to the Clubhouse', () => {
   const src = readFileSync(new URL('../assets/js/portal-return.js', import.meta.url), 'utf8');
   assert.match(src, /returnTo !== "hub" && returnTo !== "clubhouse"/);
   assert.match(src, /const returnUrl = "\\/clubhouse\\/";/);
-  assert.match(src, /link\\.href = returnUrl;/);
+  assert.match(src, /link\.href = returnUrl;/);
   for (const f of ['news.html', 'swag.html', 'Poster.html', 'experimental.html', 'cardmatchgame.html']) {
     assert.match(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /\/assets\/js\/portal-return\.js/, f);
   }
