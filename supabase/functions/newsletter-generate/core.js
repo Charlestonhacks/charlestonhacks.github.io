@@ -43,6 +43,7 @@ export function buildNewsletterPrompt(items, date) {
     'Use a warm, curious, observant voice. Be interested in why people make things, what they discover, and what might happen when ideas meet.',
     'Find one compelling organizing idea in this issue. Let the material determine the structure; do not force fixed sections or include every source.',
     'Use a Devpost project description or a detailed public Build update as the basis for a reported story. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
+    'Do not use newsletter production, Ama prompt changes, editorial tooling, source curation, or email workflow changes as community stories. Those are internal publishing operations, not stories about what the community is making.',
     'A From the Unclaimed item is a published community notice, not a reported story or evidence of broad public sentiment. State the request accurately and briefly. Never turn one notice into a claim that a wider group is calling for, discussing, or already doing something.',
     'If the packet contains only community notices, headlines, releases, and events, write a concise bulletin with those items clearly separated. Do not inflate a short notice into a reflective feature or invent a larger theme.',
     'Treat events as practical service information, not evidence for an essay about community spirit. Put them in a compact, clearly separate Coming up section after any substantive story.',
