@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame } from '../clubhouse/engine.js';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat, beatHits, stepSeconds, createBeatPlayer } from '../clubhouse/theremin-beats.js';
-import { STYLE_VOICE, VOICES, CLASSIC, pitchMidi, resolveSynth, createVoice, soundtrackChoice, soundtrackNotes, createSoundtrack } from '../clubhouse/sound-lab.js';
+import { BEAT_STYLES, DEFAULT_BEAT, GROOVES, validBeat, beatHits, grooveHits, grooveStepTime, stepSeconds, createBeatPlayer } from '../clubhouse/theremin-beats.js';
+import { STYLE_VOICE, VOICES, CLASSIC, midiHz, pitchMidi, resolveSynth, createVoice, soundtrackChoice, soundtrackNotes, createSoundtrack } from '../clubhouse/sound-lab.js';
 import { createTheremin, createThereminAudio, frequency, parseTake, parseRecording, MAX_FRAMES, FRAME_MS, TAKE_PREFIX } from '../clubhouse/theremin.js';
 
 test('PLAY THEREMIN opens the instrument only in the Sandbox and retains its one-time award', () => {
@@ -65,7 +65,7 @@ test('audio is lazy, volume capped, replay ends on the audio clock, and silence 
 });
 
 function fixture({ start = () => Promise.resolve(true), storage: suppliedStorage } = {}) {
-  const nodes = new Map(), timers = new Map(), storage = new Map(), sound = [], opened = [], configured = [], soundtrack = [];
+  const nodes = new Map(), timers = new Map(), storage = new Map(), sound = [], opened = [], configured = [], soundtrack = [], plays = [];
   let t = 0, id = 0, owner = 'guest';
   function node() {
     const events = new Map();
@@ -88,13 +88,13 @@ function fixture({ start = () => Promise.resolve(true), storage: suppliedStorage
   const ui = createTheremin({ doc, win, slot: () => owner,
     storage: suppliedStorage || { getItem: k => storage.get(k), setItem: (k, val) => storage.set(k, val), removeItem: k => storage.delete(k) },
     now: () => t, every: fn => { timers.set(++id, fn); return id; }, cancel: k => timers.delete(k),
-    makeAudio: () => ({ configure: value => configured.push(value), start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: (frames, beat) => { sound.push(beat ? ['play', frames, beat] : ['play', frames]); return 0; }, startBeat: beat => { sound.push(['beat', { ...beat }]); return true; }, beatVolume: vol => sound.push(['beat volume', vol]), stopBeat: () => sound.push(['beat stop']), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
+    makeAudio: () => ({ configure: value => configured.push(value), start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: (frames, beat, full, modern) => { plays.push({full, modern}); sound.push(beat ? ['play', frames, beat] : ['play', frames]); return 0; }, startBeat: beat => { sound.push(['beat', { ...beat }]); return true; }, beatVolume: vol => sound.push(['beat volume', vol]), stopBeat: () => sound.push(['beat stop']), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
     onOpenChange: flag => opened.push(flag), onSoundtrack: choice => soundtrack.push(choice),
   });
   const advance = ms => { t += ms; for (const f of [...timers.values()]) f(); };
   const click = (key, e = { detail: 0 }) => el(key).fire('click', e);
   const pointer = (type, x = 50, y = 25, pointerId = 1) => el('thereminPad').fire(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y });
-  return { doc, win, ui, el, click, pointer, advance, storage, sound, opened, configured, soundtrack, timers, opener, setOwner: x => { owner = x; } };
+  return { doc, win, ui, el, click, pointer, advance, storage, sound, opened, configured, soundtrack, plays, timers, opener, setOwner: x => { owner = x; } };
 }
 const micro = async () => { await Promise.resolve(); await Promise.resolve(); };
 const unlock = async f => { f.click('thereminEnable'); await micro(); };
@@ -368,7 +368,7 @@ test('style auto-matches its voice, snapped pitches stay in A minor pentatonic, 
   assert.deepEqual(soundtrackChoice({style:'constructor',bpm:90,volume:60}),DEFAULT_BEAT);
 });
 
-test('v3 take preserves a resolved voice, effect, play mode and tempo; legacy takes still replay classic', async () => {
+test('v4 takes preserve the new groove and synth; older takes retain their original sound', async () => {
   const f=fixture(); f.ui.open();
   f.el('thereminStyle').value='techno'; f.el('thereminStyle').fire('change');
   f.el('thereminMode').value='pulse'; f.el('thereminMode').fire('change');
@@ -385,14 +385,20 @@ test('v3 take preserves a resolved voice, effect, play mode and tempo; legacy ta
   f.el('thereminPreset').value='classic'; f.el('thereminPreset').fire('change');
   f.pointer('pointerdown'); await micro(); f.advance(100); f.pointer('pointerup'); f.click('thereminRecord');
   const key=TAKE_PREFIX+'guest', raw=JSON.parse(f.storage.get(key));
-  assert.equal(raw.v,3); assert.deepEqual(raw.synth,expected);
+  assert.equal(raw.v,4); assert.deepEqual(raw.synth,expected);
+  assert.equal(parseRecording(JSON.stringify(raw)).groove,true);
+  assert.equal(parseRecording(JSON.stringify({...raw,v:3})).groove,undefined);
   assert.deepEqual(parseRecording(JSON.stringify(raw)).synth,expected);
   for(const synth of [{...expected,preset:'missing'},{...expected,effect:'constructor'},{...expected,mode:'random'},{...expected,bpm:84},null]) {
     assert.equal(parseRecording(JSON.stringify({...raw,synth})),null);
   }
   f.ui.close(); f.ui.open(); await unlock(f); f.click('thereminReplay'); await micro();
   assert.deepEqual(f.configured.at(-1),expected);
+  assert.deepEqual(f.plays.at(-1),{full:true,modern:true});
   f.advance(raw.frames.length*FRAME_MS); assert.equal(f.configured.at(-1).preset,'harbor');
+  f.ui.close(); f.storage.set(key,JSON.stringify({...raw,v:3}));
+  f.ui.open(); await unlock(f); f.click('thereminReplay'); await micro();
+  assert.deepEqual(f.plays.at(-1),{full:true,modern:false});
   f.ui.close(); f.storage.set(key,JSON.stringify({v:1,frames:[[500,500]]}));
   f.ui.open(); await unlock(f); f.click('thereminReplay'); await micro();
   assert.deepEqual(f.configured.at(-1),CLASSIC);
@@ -448,4 +454,61 @@ test('backing players share drum/note clock, honor volume and stop all timers an
   const end=100.15+.3;
   assert.ok(f.events.some(e=>e[1]==='gain'&&e[2]==='value'&&e[3]===0&&Math.abs(e[4]-end)<1e-9));
   track.stop();
+});
+
+test('modern grooves are distinct four-bar loops with controlled accents and stable swing',()=>{
+  const patterns=[];
+  for(const style of Object.keys(GROOVES)){
+    const beat={...DEFAULT_BEAT,style,bpm:120};
+    const bars=Array.from({length:64},(_,i)=>grooveHits(beat,i));
+    assert.notDeepEqual(bars.slice(0,16),bars.slice(48,64),style+' has a fill');
+    assert.deepEqual(bars,Array.from({length:64},(_,i)=>grooveHits(beat,i+64)));
+    const hits=bars.flat();
+    assert.ok(new Set(hits.map(h=>h.velocity)).size>3);
+    assert.ok(hits.some(h=>h.kind==='open'));
+    assert.ok(hits.some(h=>h.kind==='rim'));
+    assert.ok(hits.every(h=>h.velocity>0&&h.velocity<=1.05&&h.offset>=0&&h.offset<.1));
+    assert.ok(grooveStepTime(beat,1)>stepSeconds(120));
+    assert.equal(grooveStepTime(beat,1,0,false),stepSeconds(120));
+    assert.equal(grooveStepTime(beat,64),64*stepSeconds(120));
+    for(let i=1;i<64;i++) assert.ok(grooveStepTime(beat,i)>grooveStepTime(beat,i-1));
+    patterns.push(JSON.stringify(bars));
+  }
+  assert.equal(new Set(patterns).size,4);
+  assert.deepEqual(grooveHits(null,0),[]);
+  assert.deepEqual(grooveHits(DEFAULT_BEAT,-1),[]);
+});
+
+test('each modern percussion kit layers original synthesis with bounded envelopes',()=>{
+  for(const style of Object.keys(GROOVES)){
+    const beat={...DEFAULT_BEAT,style,bpm:120};
+    const modern=graphFixture(), old=graphFixture(), start=10.1, seconds=4.17, end=start+seconds;
+    for(const [f,enabled] of [[modern,true],[old,false]]){
+      const player=createBeatPlayer(f.ctx,{modern:enabled,every:f.every,cancel:f.cancel});
+      assert.equal(player.replay(beat,start,seconds),true);
+      assert.equal(f.timers.size,0);
+      const ends=f.events.filter(e=>e[1]==='stop');
+      assert.ok(ends.length>0);
+      assert.ok(ends.every(e=>e[2]<=end));
+      assert.ok(f.events.some(e=>e[0]===f.nodes[0].id&&e[1]==='gain'&&e[2]==='value'&&e[3]===0&&e[4]===end));
+      player.stop();
+    }
+    assert.ok(modern.nodes.filter(n=>n.kind==='osc').length>old.nodes.filter(n=>n.kind==='osc').length);
+    assert.ok(modern.nodes.some(n=>n.kind==='filter'&&n.frequency.value===GROOVES[style].open[0]));
+    assert.ok(modern.nodes.some(n=>n.kind==='osc'&&n.type==='triangle'));
+  }
+});
+
+test('funk bass and percussion lock to the same swung step while classic replay stays straight',()=>{
+  const choice={...DEFAULT_BEAT,style:'funk',bpm:120}, start=10.1;
+  const bass=midiHz(soundtrackNotes('funk',3)[0].midi);
+  for(const modern of [true,false]){
+    const f=graphFixture(),track=createSoundtrack(f.ctx,{every:f.every,cancel:f.cancel});
+    assert.equal(track.replay(choice,start,1,modern),true);
+    const at=grooveStepTime(choice,3,start,modern);
+    const starters=new Set(f.events.filter(e=>e[1]==='start'&&Math.abs(e[2]-at)<1e-9).map(e=>e[0]));
+    assert.ok(f.nodes.some(n=>starters.has(n.id)&&n.kind==='osc'&&n.frequency.value===bass));
+    assert.ok(f.events.some(e=>starters.has(e[0])&&e[1]==='frequency'&&e[2]==='value'&&e[3]===(modern?GROOVES.funk.kick[0]:145)));
+    track.stop();
+  }
 });

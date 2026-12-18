@@ -12,8 +12,8 @@
  *   * remembers the delivery cursor, mutes (this tab, this visit) and, for the
  *     ⋯ menu, each message's id and receipt. Memory only: never saved.
  */
-import { realPart } from './presence-story.js?v=20261220r';
-import { cleanName } from './presence.js?v=20261220r';
+import { realPart } from './presence-story.js?v=20261220s';
+import { cleanName } from './presence.js?v=20261220s';
 
 export const SAY_MAX = 280;
 export const ACTIVE_MS = 60_000; // "talking" for 60 s after a message

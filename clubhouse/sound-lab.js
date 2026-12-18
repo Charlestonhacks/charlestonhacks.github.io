@@ -1,5 +1,5 @@
 /** Original synth voices and a shared, A-minor-pentatonic soundtrack. No audio files. */
-import { DEFAULT_BEAT, validBeat, stepSeconds, createBeatPlayer } from './theremin-beats.js?v=20261220r';
+import { DEFAULT_BEAT, validBeat, stepSeconds, grooveStepTime, createBeatPlayer } from './theremin-beats.js?v=20261220s';
 
 export const VOICES = Object.freeze({
   harbor: { name: 'Harbor Drift', wave: 'triangle', cutoff: 1600, detune: 8, vibrato: 5, effect: 'echo' },
@@ -145,25 +145,29 @@ export function createSoundtrack(ctx, { destination = ctx.destination, level = .
       o.start(at); o.stop(end);
     }
   }
-  function make(choice) {
+  function make(choice, modern) {
     stop();
     const bus=ctx.createGain(); bus.gain.value=level*choice.volume/100; bus.connect(destination);
-    return session={bus,drums:createBeatPlayer(ctx,{destination:bus,every,cancel}),sources:new Set(),timer:null};
+    return session={bus,drums:createBeatPlayer(ctx,{destination:bus,every,cancel,modern}),sources:new Set(),timer:null};
   }
-  function start(choice,begin=ctx.currentTime+.06) {
+  function start(choice,begin=ctx.currentTime+.06,modern=true) {
     stop();
     if (!validBeat(choice) || ctx.state !== 'running') return false;
     try {
-      const s=make(choice), dt=stepSeconds(choice.bpm);
+      const s=make(choice,modern), dt=stepSeconds(choice.bpm);
       if (!s.drums.start({...choice,volume:100},begin)) { stop(); return false; }
       let index=0;
       function tick() {
         if (session!==s) return;
         try {
           const now=ctx.currentTime;
-          if (begin+index*dt<now-.04) index=Math.max(index,Math.ceil((now-begin)/dt));
-          while (begin+index*dt<now+.14) {
-            schedule(s,choice.style,index,Math.max(now,begin+index*dt),dt);
+          const when=i=>grooveStepTime(choice,i,begin,modern);
+          if (when(index)<now-.04) {
+            index=Math.max(index,Math.floor((now-begin)/dt)-1);
+            while(when(index)<now-.04)index++;
+          }
+          while (when(index)<now+.14) {
+            schedule(s,choice.style,index,Math.max(now,when(index)),dt);
             index++;
           }
         } catch (_) { stop(); }
@@ -172,13 +176,13 @@ export function createSoundtrack(ctx, { destination = ctx.destination, level = .
       s.timer=every(tick,25); return true;
     } catch (_) { stop(); return false; }
   }
-  function replay(choice,begin,seconds) {
+  function replay(choice,begin,seconds,modern=true) {
     stop();
     if (!validBeat(choice) || !Number.isFinite(seconds) || seconds<=0 || seconds>30) return false;
     try {
-      const s=make(choice), dt=stepSeconds(choice.bpm), end=begin+seconds;
+      const s=make(choice,modern), dt=stepSeconds(choice.bpm), end=begin+seconds;
       if (!s.drums.replay({...choice,volume:100},begin,seconds)) { stop(); return false; }
-      for(let i=0;begin+i*dt<end;i++) schedule(s,choice.style,i,begin+i*dt,dt,end);
+      for(let i=0;grooveStepTime(choice,i,begin,modern)<end;i++) schedule(s,choice.style,i,grooveStepTime(choice,i,begin,modern),dt,end);
       s.bus.gain.setValueAtTime(0,end);
       return true;
     } catch (_) { stop(); return false; }
