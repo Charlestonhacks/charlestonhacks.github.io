@@ -168,7 +168,7 @@ export function createWorkshopUI({
         `\n  ${teammates} · `,
         { cmd: `project ${p.id}`, label: 'OPEN' },
         ' ',
-        { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
+        p.yours ? { dim: 'YOUR PROJECT' } : { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
     });
     quiet('These are real Innovation Engine projects. ASK TO JOIN sends a pending request to the creator; it does not add you automatically.', at);
     line([{ cmd: 'projects', label: 'ALL PROJECTS' }, { href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
