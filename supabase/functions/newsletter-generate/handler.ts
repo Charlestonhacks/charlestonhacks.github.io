@@ -27,7 +27,7 @@ const SCHEMA = {
 export interface Dependencies {
   env: (name: string) => string | undefined;
   authenticate: (url: string, anon: string, token: string) => Promise<string | null>;
-  isMember: (url: string, service: string, actor: string) => Promise<boolean | null>;
+  isEditor: (url: string, service: string, actor: string) => Promise<boolean | null>;
   reserve: (url: string, service: string, actor: string) => Promise<boolean | null>;
   fetch: typeof fetch;
 }
@@ -91,8 +91,8 @@ export function createNewsletterHandler(deps: Dependencies): (req: Request) => P
       if (!token) return reply(origin, 401, { error: "Sign in required." });
       const actor = await deps.authenticate(url, anon, token);
       if (!actor) return reply(origin, 401, { error: "Sign in required." });
-      const member = await deps.isMember(url, service, actor);
-      if (member !== true) return reply(origin, 403, { error: "An active CharlestonHacks member account is required." });
+      const editor = await deps.isEditor(url, service, actor);
+      if (editor !== true) return reply(origin, 403, { error: "A CharlestonHacks administrator account is required." });
 
       const body = await readBody(req);
       if (!body || Object.keys(body).sort().join(",") !== "date,items"
