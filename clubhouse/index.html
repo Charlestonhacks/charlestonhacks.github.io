@@ -270,12 +270,31 @@
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
   </dialog>
   <dialog id="newsletterDesk" class="newsletter-desk" aria-labelledby="newsletterTitle">
-    <header class="newsletter-head"><div><p class="legend">Clubhouse editorial room · Ama◇</p><h2 id="newsletterTitle" tabindex="-1">The Editor's Desk</h2></div><button type="button" id="newsletterDeskClose" class="desk-close">Close</button></header>
-    <p class="newsletter-intro">A working draft for Notes from the Clubhouse. Choose public source material and let Ama write a complete first draft with Gemini Free. You review the copy and fact-check notes before anything is used. Ama is fictional; factual details must remain tied to the selected sources.</p>
-    <section class="newsletter-section"><div class="newsletter-section-head"><h3>Worth a look</h3><button type="button" id="newsletterRefresh">Refresh sources</button></div><div id="newsletterSources" class="newsletter-sources"><p>Open the desk to collect current public material.</p></div><div class="newsletter-actions"><button type="button" id="newsletterGenerate">Write newsletter with Gemini Free</button><button type="button" id="newsletterAiBrief">Copy manual AI brief</button><button type="button" id="newsletterAssemble">Assemble a simple source draft</button></div></section>
-    <section class="newsletter-section" aria-labelledby="newsletterDevpostHeading">
-      <h3 id="newsletterDevpostHeading">Add a project from Devpost</h3>
-      <p class="legend">Browse a public gallery, open a project, then add its title, project-page link and (optionally) a short description here. It becomes a selectable newsletter source. Clubhouse does not scrape Devpost or collect participant profiles.</p>
+    <header class="newsletter-head">
+      <div><p class="legend">Clubhouse editorial room · Ama◇</p><h2 id="newsletterTitle" tabindex="-1">The Editor's Desk</h2></div>
+      <button type="button" id="newsletterDeskClose" class="desk-close">Close</button>
+    </header>
+    <p class="newsletter-intro">Choose the stories worth telling. Ama writes; you edit and approve.</p>
+
+    <section class="newsletter-section">
+      <div class="newsletter-section-head"><h3>1. Choose source material</h3><button type="button" id="newsletterRefresh">Refresh</button></div>
+      <p class="newsletter-hint">Events are limited to the next 90 days. Select only what belongs in this issue.</p>
+      <div id="newsletterSources" class="newsletter-sources"><p>Open the desk to collect current public material.</p></div>
+      <div class="newsletter-actions newsletter-primary-actions">
+        <button type="button" id="newsletterGenerate">Write with Ama · Gemini Free</button>
+      </div>
+      <details class="newsletter-tools">
+        <summary>Other ways to start</summary>
+        <div class="newsletter-actions">
+          <button type="button" id="newsletterAssemble">Assemble a simple draft</button>
+          <button type="button" id="newsletterAiBrief">Copy AI writing brief</button>
+        </div>
+      </details>
+    </section>
+
+    <details class="newsletter-section newsletter-devpost-section">
+      <summary class="newsletter-detail-title">Add a project from Devpost</summary>
+      <p class="newsletter-hint">Open a public gallery, then add a project by its title and public project URL. No scraping or participant-profile collection.</p>
       <div class="newsletter-devpost-browser">
         <label class="newsletter-field">Gallery<select id="newsletterDevpostGallery">
           <option value="https://innovation-engine.devpost.com/project-gallery">Innovation Engine</option>
@@ -286,19 +305,30 @@
           <option value="https://charlestonhacks-hfg.devpost.com/project-gallery">Summer Hack 2023</option>
           <option value="https://charlestonhacksharborhack.devpost.com/project-gallery">HarborHack 2023</option>
         </select></label>
-        <button type="button" id="newsletterDevpostOpen">Browse gallery in a new tab</button>
+        <button type="button" id="newsletterDevpostOpen">Open gallery</button>
       </div>
       <form id="newsletterDevpostForm" class="newsletter-devpost-form">
         <label class="newsletter-field">Project title<input id="newsletterDevpostTitle" type="text" maxlength="240" required placeholder="Project name"></label>
-        <label class="newsletter-field">Devpost project URL<input id="newsletterDevpostUrl" type="url" maxlength="500" required placeholder="https://devpost.com/software/…"></label>
-        <label class="newsletter-field">Short description <span class="legend">(optional; use public project information)</span><textarea id="newsletterDevpostDescription" rows="3" maxlength="1200" placeholder="What does the project do?"></textarea></label>
-        <button type="submit">Add project to newsletter sources</button>
+        <label class="newsletter-field">Public project URL<input id="newsletterDevpostUrl" type="url" maxlength="500" required placeholder="https://devpost.com/software/…"></label>
+        <label class="newsletter-field">Short description <span class="legend">(optional)</span><textarea id="newsletterDevpostDescription" rows="2" maxlength="1200" placeholder="What does it do?"></textarea></label>
+        <button type="submit">Add project</button>
       </form>
-      <p class="legend">Projects you add appear in the source list above and are automatically selected. Save your draft to keep them in this browser for the next editing session. CSV export remains available for bulk work, but is not required for individual projects. <a href="https://help.devpost.com/article/86-metrics-export-projects-data" target="_blank" rel="noopener noreferrer">Devpost CSV export instructions</a>.</p>
+    </details>
+
+    <section class="newsletter-section">
+      <h3>2. Review the issue</h3>
+      <label class="newsletter-field">Subject<input id="newsletterSubject" maxlength="180" type="text"></label>
+      <label class="newsletter-field">Newsletter<textarea id="newsletterBody" rows="14" maxlength="30000" placeholder="Ama’s draft will appear here. Edit it before use."></textarea></label>
+      <details class="newsletter-preview"><summary>Fact-check notes · editor only</summary><pre id="newsletterFactCheck">No fact-check notes yet.</pre></details>
+      <div class="newsletter-actions">
+        <button type="button" id="newsletterSave">Save draft</button>
+        <button type="button" id="newsletterCopyEmail">Copy for Mailchimp</button>
+        <button type="button" id="newsletterCopyWeb">Copy web text</button>
+      </div>
+      <p id="newsletterStatus" class="newsletter-status" role="status">Drafts stay in this browser. Nothing is published or sent.</p>
     </section>
-    <section class="newsletter-section"><h3>Working draft</h3><label class="newsletter-field">Email subject<input id="newsletterSubject" maxlength="180" type="text"></label><label class="newsletter-field">Issue text<textarea id="newsletterBody" rows="16" maxlength="30000" placeholder="Ama’s newsletter draft will appear here. You can edit it before saving."></textarea></label><details class="newsletter-preview"><summary>Ama’s fact-check notes (editor only)</summary><pre id="newsletterFactCheck">No fact-check notes yet.</pre></details><div class="newsletter-actions"><button type="button" id="newsletterSave">Save draft</button><button type="button" id="newsletterCopyEmail">Copy email draft</button><button type="button" id="newsletterCopyWeb">Copy web text</button></div><p id="newsletterStatus" class="newsletter-status" role="status">Drafts stay in this browser. Nothing is published or sent.</p></section>
-    <details class="newsletter-preview"><summary>Preview the issue</summary><pre id="newsletterPreview"></pre></details>
-    <p class="newsletter-footnote">Newsletter generation uses the existing server-side Gemini API key and free-tier confirmation gate. There is no paid model, paid fallback, retry, automatic publication, or sending. Selected public source items only are sent; drafts and fact-check notes stay in this browser.</p>
+    <details class="newsletter-preview"><summary>Preview issue</summary><pre id="newsletterPreview"></pre></details>
+    <details class="newsletter-footnote-details"><summary>Editorial and privacy notes</summary><p class="newsletter-footnote">Only selected public source items are sent to Gemini. Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Member stories and project spotlights require opt-in. Drafts stay in this browser. There is no Mailchimp connection, automatic publication or sending.</p></details>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
   <script type="module" src="/clubhouse/desk-boot.js?v=20261220t"></script>
