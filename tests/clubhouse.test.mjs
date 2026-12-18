@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, validDevpostProject } from '../clubhouse/newsletter-editor.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1016,4 +1016,14 @@ test('Ama newsletter prompt uses only selected public sources and guards against
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
  assert.match(prompt, /editor-only fact-check list/);
+});
+
+
+test('Devpost newsletter sources accept only canonical public project pages', () => {
+ const item = validDevpostProject({ title: '  Useful Project ', url: 'https://devpost.com/software/useful-project?ref=gallery#story', description: 'A public project description.' });
+ assert.deepEqual(item, { id: 'devpost:https://devpost.com/software/useful-project', type: 'Devpost project', title: 'Useful Project', detail: 'A public project description.', url: 'https://devpost.com/software/useful-project' });
+ assert.equal(validDevpostProject({ title: 'Missing URL', url: 'https://devpost.com/project-gallery' }), null);
+ assert.equal(validDevpostProject({ title: 'Lookalike', url: 'https://devpost.com.attacker.example/software/demo' }), null);
+ assert.equal(validDevpostProject({ title: 'Wrong host', url: 'https://example.com/software/demo' }), null);
+ assert.equal(validDevpostProject({ title: '', url: 'https://devpost.com/software/demo' }), null);
 });

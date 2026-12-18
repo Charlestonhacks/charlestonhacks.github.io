@@ -373,7 +373,7 @@ let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity') followAccount();
   renderSide();
-  if (newsletterDesk && ['events', 'news', 'needs'].includes(what)) newsletterDesk.render();
+  if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
   if (what === 'identity' && !offeredName && game.mode === 'name' && id.state === 'member') {
     offeredName = true;
