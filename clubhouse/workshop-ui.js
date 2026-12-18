@@ -163,9 +163,9 @@ export function createWorkshopUI({
     list.slice(0, LIMITS.list).forEach((p, i) => {
       const teammates = p.skills.length ? `looking for ${p.skills.join(', ')}` : 'open to another perspective';
       line([`[${tokens[i % tokens.length]}] `, { strong: p.title },
-        `\\n  started by ${p.creator || 'a member'} · creator is the only team member`,
-        p.description ? `\\n  ${p.description}` : '',
-        `\\n  ${teammates} · `,
+        `\n  started by ${p.creator || 'a member'} · creator is the only team member`,
+        p.description ? `\n  ${p.description}` : '',
+        `\n  ${teammates} · `,
         { cmd: `project ${p.id}`, label: 'OPEN' },
         ' ',
         { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
