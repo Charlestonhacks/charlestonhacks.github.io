@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt, validDevpostProject } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, safeNewsletterLink, validDevpostProject } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 
@@ -1031,6 +1031,24 @@ test('Devpost newsletter sources accept only canonical public project pages', ()
 });
 
 
+
+test('newsletter source links resolve same-site relative URLs before the Edge Function receives them', () => {
+ assert.equal(safeNewsletterLink('/events/next'), 'https://charlestonhacks.com/events/next');
+ assert.equal(safeNewsletterLink('news/story.html'), 'https://charlestonhacks.com/news/story.html');
+ assert.equal(safeNewsletterLink('https://example.org/story'), 'https://example.org/story');
+ assert.equal(safeNewsletterLink('//attacker.example/story'), '');
+ assert.equal(safeNewsletterLink('javascript:alert(1)'), '');
+ assert.equal(safeNewsletterLink('/events/next', 'https://preview.example/clubhouse/'), 'https://preview.example/events/next');
+});
+
+test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
+ const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
+ assert.match(prompt, /human question, tension, surprising connection/);
+ assert.match(prompt, /Charleston’s developer, entrepreneur, or creative community/);
+ assert.match(prompt, /source links close to the factual details/);
+ assert.match(prompt, /https:\/\/charlestonhacks\.com\/news\/story\.html/);
+});
+
 test('newsletter Gemini input accepts only bounded selected public source items', () => {
   const source = [{ type: 'Event', title: 'Show & Tell', detail: 'Jan 18 · 5 PM', url: 'https://www.meetup.com/charlestonhacks/events/1/' }];
   assert.deepEqual(normalizeNewsletterItems(source), source);
@@ -1046,6 +1064,8 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /fictional non-human correspondent/);
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
+  assert.match(prompt, /human question, tension, surprising connection/);
+  assert.match(prompt, /source links close to the factual details/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
