@@ -369,16 +369,18 @@ function switchSlot(next) {
   game.load(saved, next ? 'Switched accounts. Showing the adventure saved for this account in this browser.' : 'Signed out. Your adventure stays saved for your account; sign in to pick it up again.');
 }
 
+let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity') followAccount();
   renderSide();
+  if (newsletterDesk && ['events', 'news', 'needs'].includes(what)) newsletterDesk.render();
   const id = real.identity();
   if (what === 'identity' && !offeredName && game.mode === 'name' && id.state === 'member') {
     offeredName = true;
     note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
   }
 } });
-const newsletterDesk = createNewsletterDesk({
+newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs() }),
   identity: () => real.identity(),
 });
