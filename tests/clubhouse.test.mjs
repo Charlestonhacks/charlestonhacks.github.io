@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 
@@ -1168,4 +1168,32 @@ test('newsletter editor keeps the primary flow clear and moves secondary control
  assert.match(html, /Other ways to start/);
  assert.match(html, /Editorial and privacy notes/);
  assert.match(html, /next 90 days/);
+});
+
+test('newsletter curation defaults to current, public, editorially useful material', () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const sources=curateNewsletterSources({
+  events:[
+   {title:'HarborHack',startDate:'2027-02-01T12:00:00Z',when:'Feb 1',location:'Charleston',link:'https://charlestonhacks.com/harborhack'},
+   {title:'Far future event',startDate:'2027-08-01T12:00:00Z',link:'https://charlestonhacks.com/future'},
+   {title:'No link event',startDate:'2027-01-01T12:00:00Z',link:''},
+  ],
+  news:[
+   {title:'A current local story',date:'Dec 10, 2026',dateTime:'2026-12-10',publisher:'Local',url:'https://charlestonhacks.com/news/current'},
+   {title:'Old archive story',date:'May 2, 2024',dateTime:'2024-05-02',url:'https://charlestonhacks.com/news/old'},
+   {title:'Undated story',url:'https://charlestonhacks.com/news/unknown'},
+  ],
+  needs:[
+   {title:'A useful community need',summary:'A current public request',organization:'Local group',capabilities:['design'],actionUrl:'https://charlestonhacks.com/need/1'},
+  ],
+  github:[
+   {type:'Build update',title:'Internal pull request',detail:'Innovation Engine · 2026-12-18',url:'https://github.com/Charlestonhacks/repo/pull/1'},
+   {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
+   {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
+  ],
+  devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
+ },now);
+ assert.deepEqual(sources.map(x=>x.title),['HarborHack','A current local story','A useful community need','A project','Public release']);
+ assert.ok(sources.every(x=>x.url.startsWith('https://')));
+ assert.ok(sources.length<=8);
 });
