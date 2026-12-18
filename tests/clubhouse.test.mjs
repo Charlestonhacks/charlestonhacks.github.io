@@ -9,7 +9,7 @@ import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, news, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {} } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, news, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {}, random = seeded() } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
@@ -21,7 +21,7 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, new
     ...(presence ? { presence: () => presence } : {}),
   };
   let t = now;
-  const game = createGame({ io: { ...io, print: (i) => printed.push(i) }, store, real: snap, random: seeded(), now: () => t, clockHour: () => 10 });
+  const game = createGame({ io: { ...io, print: (i) => printed.push(i) }, store, real: snap, random, now: () => t, clockHour: () => 10 });
   const text = () => printed.map((i) => i.text || (i.parts ? i.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') : '') || '').join('\n');
   const take = () => { const s = text(); printed.length = 0; return s; };
   return { game, printed, text, take, run: (c) => game.run(c), stored: () => stored, advance: (ms) => { t += ms; }, setIdentity: (i) => { identity = i; } };
@@ -943,4 +943,61 @@ test('the pocket radio tunes directly to verified Nearify card, QR, and reconnec
   elsewhere.run('nearify');
   assert.match(elsewhere.text(), /MAKE A CONNECTION/);
   assert.equal(elsewhere.game.state.room, 'lobby', 'the global Nearify shortcut still works without moving the player');
+});
+
+test('the lobby sketchbook is readable, and its clickable take/find/return path completes the original story', () => {
+  const h = harness({ random: () => .75, saved: {
+    v: 1, name: 'Sam', room: 'lobby', loc: { lost2: 'lobby', lost3: 'lobby' },
+    npc: { rosa: { room: 'sandbox' }, dev: { room: 'lobby' } }, cat: 'lobby',
+  }});
+  h.run('look');
+  assert.match(h.text(), /You see the \{cassette\} here/);
+  assert.match(h.take(), /You see the \{sketchbook\} here/);
+  for (const command of ['examine sketchbook', 'open sketchbook', 'read sketchbook', 'use sketch book', 'sketchbook']) {
+    const moves = h.game.state.moves;
+    h.run(command); const out = h.take();
+    assert.match(out, /tide charts drawn as flowers/);
+    assert.match(out, /penciled musical notes/);
+    assert.match(out, /\[\[Take sketchbook\|take sketchbook\]\]/);
+    assert.match(out, /Rosa◇/);
+    assert.equal(h.game.state.loc.lost3, 'lobby');
+    assert.equal(h.game.state.moves, moves, 'looking does not advance time');
+  }
+  h.run('return sketchbook');
+  assert.match(h.take(), /Pick up the sketchbook first/);
+  h.run('take sketchbook');
+  assert.match(h.take(), /\[\[Find Rosa\|follow rosa\]\]/);
+  assert.equal(h.game.state.loc.lost3, 'me');
+  h.run('inventory'); assert.match(h.take(), /\{sketchbook\}/);
+  h.run('return sketchbook'); assert.match(h.take(), /Find Rosa/);
+  assert.equal(h.game.state.room, 'lobby', 'return shortcut does not teleport or give remotely');
+  h.run('follow rosa');
+  assert.match(h.take(), /\[\[Return sketchbook to Rosa\|give sketchbook to rosa\]\]/);
+  h.run('return sketchbook');
+  assert.match(h.text(), /Leo◇ has drawn a tiny melody/);
+  assert.match(h.take(), /\[\[Ask Rosa◇ about sketchbook\|ask rosa about sketchbook\]\]/);
+  assert.equal(h.game.state.loc.lost3, 'gone');
+  assert.deepEqual(h.game.state.returned, ['lost3']);
+  assert.equal(h.game.state.pts.return, 1);
+  assert.equal(h.game.state.loc.lost2, 'lobby', 'cassette remains a separate lost item');
+  h.run('ask rosa about sketchbook'); assert.match(h.take(), /copper-thread basket/);
+  h.run('return sketchbook'); assert.match(h.take(), /already returned/);
+  assert.deepEqual(h.game.state.returned, ['lost3']);
+});
+
+test('lost-item actions respect visibility, existing saves, away owners and accidental wrong recipients', () => {
+  const h = harness({ random: () => .75, saved: {
+    v: 1, name: 'Sam', room: 'lobby', loc: { lost3: 'me', lost2: 'lobby' },
+    npc: { rosa: { room: 'away' }, dev: { room: 'lobby' }, bit: { room: 'sandbox' } },
+  }});
+  h.run('open notebook'); assert.match(h.take(), /don't see that here/);
+  h.run('open sketchbook'); assert.match(h.take(), /Rosa◇ is out for now/);
+  h.run('give sketchbook to dev'); assert.match(h.take(), /Not mine/);
+  assert.equal(h.game.state.loc.lost3, 'me');
+  h.run('return sketchbook'); assert.match(h.take(), /Keep the sketchbook safe/);
+  h.run('examine cassette tape'); assert.match(h.take(), /Take cassette/);
+  h.run('take cassette'); assert.match(h.take(), /Find Bit/);
+  h.run('drop cassette'); assert.equal(h.game.state.loc.lost2, 'lobby');
+  h.run('return cassette'); assert.match(h.take(), /Pick up the cassette first/);
+  assert.deepEqual(h.game.state.returned, []);
 });
