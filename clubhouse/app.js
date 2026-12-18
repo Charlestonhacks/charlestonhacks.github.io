@@ -3,24 +3,23 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220o';
-import { createReal, safeHttps } from './real.js?v=20261220o';
-import { createPresenceUI } from './presence-ui.js?v=20261220o';
-import { createPresenceStory } from './presence-story.js?v=20261220o';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220o';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220o';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220o';
-import { createYarnWall } from './yarnwall-view.js?v=20261220o';
-import { createGuestbook } from './guestbook-view.js?v=20261220o';
-import { createAnalytics } from './analytics.js?v=20261220o';
-import { createAccount, PROVIDERS } from './account.js?v=20261220o';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220o';
-import { desk } from './desk-boot.js?v=20261220o';
-import { createTheremin } from './theremin.js?v=20261220o';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220o';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220o';
-import { createMuralStudio } from './mural-ui.js?v=20261220o';
-import { MURAL_PALETTE } from './mural.js?v=20261220o';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220p';
+import { createReal, safeHttps } from './real.js?v=20261220p';
+import { createPresenceUI } from './presence-ui.js?v=20261220p';
+import { createPresenceStory } from './presence-story.js?v=20261220p';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220p';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220p';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220p';
+import { createYarnWall } from './yarnwall-view.js?v=20261220p';
+import { createGuestbook } from './guestbook-view.js?v=20261220p';
+import { createAnalytics } from './analytics.js?v=20261220p';
+import { createAccount, PROVIDERS } from './account.js?v=20261220p';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220p';
+import { desk } from './desk-boot.js?v=20261220p';
+import { createTheremin } from './theremin.js?v=20261220p';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220p';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220p';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220p';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -54,8 +53,6 @@ function markup(text) {
 function para(cls) { const p = document.createElement('p'); if (cls) p.className = cls; return p; }
 function append(node) { out.appendChild(node); while (out.children.length > 400) out.firstChild.remove(); out.scrollTop = out.scrollHeight; }
 
-const MURAL = Object.fromEntries(Object.entries(MURAL_PALETTE).map(([ch, swatch]) => [ch, swatch.css]));
-
 function linkNode(part) {
   const href = part.href && (part.href.startsWith('/') && !part.href.startsWith('//') ? part.href : safeHttps(part.href));
   if (!href) return document.createTextNode(part.text);
@@ -82,12 +79,11 @@ function print(item) {
   }
   if (item.kind === 'pre') { const pre = document.createElement('pre'); pre.textContent = item.text; append(pre); return; }
   if (item.kind === 'mural') {
-    const pre = document.createElement('pre'); pre.className = 'mural'; pre.setAttribute('role', 'img'); pre.setAttribute('aria-label', 'Your local 44-column by 12-row pixel mural');
-    item.rows.forEach((row, i) => {
-      [...row].forEach((ch) => { const s = document.createElement('span'); s.className = MURAL[ch] || 'm-sky'; s.textContent = '█'; pre.appendChild(s); });
-      if (i < item.rows.length - 1) pre.appendChild(document.createTextNode('\n'));
-    });
-    append(pre); return;
+    const canvas = document.createElement('canvas'); canvas.className = 'mural-transcript';
+    canvas.setAttribute('role','img'); canvas.setAttribute('aria-label','Your local 64-column by 32-row pixel mural');
+    if(renderMuralCanvas(canvas,item.rows,4)) append(canvas);
+    else { const p=para('amb');p.textContent='Open the Mural Studio to view your artwork.';append(p); }
+    return;
   }
   if (item.kind === 'spark') {
     const pre = document.createElement('pre'); pre.className = 'reels'; pre.setAttribute('aria-hidden', 'true'); append(pre);
@@ -419,7 +415,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220p')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -429,7 +425,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220p')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -438,7 +434,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220p')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

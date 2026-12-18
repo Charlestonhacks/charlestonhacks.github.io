@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220o">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220p">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -185,21 +185,41 @@
     </div>
   </dialog>
   <dialog id="muralStudio" class="mural-studio" aria-labelledby="muralTitle">
-    <header class="mural-studio-head"><div><p class="legend">Sandbox · pixel art</p><h2 id="muralTitle" tabindex="-1">Rosa◇’s Mural Studio</h2></div><button type="button" id="muralClose" class="desk-close">Close</button></header>
-    <div class="mural-prompt"><div><span class="legend">Rosa◇ · fictional character</span><p id="muralPrompt">Paint a symbol of something you would love to build in Charleston.</p></div><button type="button" id="muralNextPrompt" class="link">Another prompt</button></div>
-    <div class="mural-tools">
-      <button type="button" id="muralErase" aria-pressed="false">Eraser</button>
-      <button type="button" id="muralUndo" disabled>Undo</button>
-      <button type="button" id="muralZoom" aria-pressed="false">Zoom in</button>
-      <button type="button" id="muralPanLeft" hidden aria-label="Scroll mural left">←</button>
-      <button type="button" id="muralPanRight" hidden aria-label="Scroll mural right">→</button>
+    <header class="mural-studio-head">
+      <div><p class="legend">Sandbox · Rosa◇</p><h2 id="muralTitle" tabindex="-1">Mural Studio</h2></div>
+      <div class="mural-actions"><button type="button" id="muralEdit" aria-pressed="false">Paint mural</button><button type="button" id="muralClose" class="desk-close">Close</button></div>
+    </header>
+    <div class="mural-frame">
+      <div id="muralScroll" class="mural-scroll"><div id="muralBoard" role="grid" aria-label="Mural painting grid" aria-rowcount="32" aria-colcount="64" aria-describedby="muralInstructions"></div></div>
     </div>
-    <p id="muralInstructions" class="legend">Select a color, then press or drag across the mural. Keyboard: Tab into the grid, arrows move, Space/Enter paint, Shift+arrows draw. Erase restores the night sky.</p>
-    <div id="muralScroll" class="mural-scroll"><div id="muralBoard" role="grid" aria-label="Mural painting grid" aria-rowcount="12" aria-colcount="44" aria-describedby="muralInstructions"></div></div>
-    <p id="muralReadout" class="legend mural-readout">Row 1, column 1</p>
-    <div id="muralPalette" class="mural-palette" role="group" aria-label="Paint colors"></div>
-    <div class="mural-footer"><p class="legend">Your local artwork is saved with the adventure. Download a PNG to bring to your next CharlestonHacks event; nothing is posted automatically.</p><button type="button" id="muralExport">Export PNG</button></div>
-    <p id="muralStatus" role="status" class="mural-status">Paint a pixel to begin.</p>
+    <div id="muralGallery" class="mural-gallery"><span>Rosa◇’s wall · Your local artwork</span><span>64 × 32 pixels</span></div>
+    <div id="muralEditor" hidden>
+      <div class="mural-tools">
+        <label>Tool <select id="muralTool"><option value="brush">Brush</option><option value="fill">Fill</option><option value="stamp">Stamp</option></select></label>
+        <label>Size <select id="muralBrushSize"><option value="1">1 px</option><option value="3">3 px</option></select></label>
+        <label>Stamp <select id="muralStamp"></select></label><canvas id="muralStampPreview" width="7" height="7" aria-hidden="true"></canvas>
+        <button type="button" id="muralErase" aria-pressed="false">Eraser</button>
+        <button type="button" id="muralUndo" disabled>Undo</button>
+        <button type="button" id="muralGrid" aria-pressed="true">Hide grid</button>
+        <button type="button" id="muralZoom" aria-pressed="false">Zoom in</button>
+        <button type="button" id="muralPanLeft" hidden aria-label="Scroll mural left">←</button>
+        <button type="button" id="muralPanRight" hidden aria-label="Scroll mural right">→</button>
+      </div>
+      <p id="muralReadout" class="legend mural-readout">Row 1, column 1</p>
+      <div class="mural-color-head"><label for="muralPaletteChoice">Palette</label><select id="muralPaletteChoice"><option value="coastal">Lowcountry dusk</option><option value="neon">Neon circuit</option><option value="garden">Garden</option><option value="all">All colors</option></select></div>
+      <div id="muralPalette" class="mural-palette" role="group" aria-label="Paint colors"></div>
+      <p id="muralInstructions" class="legend">Press or drag to paint. Fill and stamps use one press. Keyboard: Tab into the grid, arrows move, Space/Enter apply, Shift+arrows brush. Erase uses night sky.</p>
+      <details class="mural-starters"><summary>Rosa◇’s starter artworks</summary>
+        <div class="mural-starter-options">
+          <canvas id="muralTemplatePreview" width="64" height="32" role="img" aria-label="Starter artwork"></canvas>
+          <div><label for="muralTemplate">Composition</label><select id="muralTemplate"></select><button id="muralApplyTemplate" type="button">Use starter artwork</button></div>
+        </div>
+        <div id="muralConfirmTemplate" class="mural-confirm" hidden><p>Replace the current artwork? Export it first to keep a copy. You can undo this change while the studio stays open.</p><button type="button" id="muralConfirmYes">Replace artwork</button> <button type="button" id="muralConfirmNo">Cancel</button></div>
+      </details>
+      <div class="mural-prompt"><div><span class="legend">Rosa◇ · fictional character</span><p id="muralPrompt">Paint a symbol of something you would love to build in Charleston.</p></div><button type="button" id="muralNextPrompt" class="link">Another prompt</button></div>
+    </div>
+    <div class="mural-footer"><p class="legend">Download a PNG to bring to your next CharlestonHacks event. Nothing is posted automatically.</p><button type="button" id="muralExport">Export PNG</button></div>
+    <p id="muralStatus" role="status" class="mural-status">Your mural is saved locally.</p>
   </dialog>
   <dialog id="theremin" class="theremin" aria-labelledby="thereminTitle">
     <header class="theremin-head"><div><p class="legend">Theremin · synth + rhythm</p><h2 id="thereminTitle" tabindex="-1">Sandbox Sound Lab</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
@@ -250,7 +270,7 @@
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220o"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220o"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220p"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220p"></script>
 </body>
 </html>
