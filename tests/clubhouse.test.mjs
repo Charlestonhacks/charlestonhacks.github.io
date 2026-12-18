@@ -1046,7 +1046,7 @@ test('newsletter source links resolve same-site relative URLs before the Edge Fu
 
 test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
  const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
- assert.match(prompt, /Start with the strongest specific fact/);
+ assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
  assert.match(prompt, /Treat events as practical service information/);
  assert.match(prompt, /News items contain headline and publication metadata only/);
  assert.match(prompt, /Do not force unrelated sources into a common theme/);
