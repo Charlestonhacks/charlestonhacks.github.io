@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220o';
-import { createSolo } from './lantern.js?v=20261220o';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220o';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220o';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220p';
+import { createSolo } from './lantern.js?v=20261220p';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220p';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220p';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -155,11 +155,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!ROOMS[st.room]) st.room = 'porch';
     if (!Number.isFinite(st.moves)) st.moves = 0;
     if (typeof st.name !== 'string' || !st.name) st.name = null;
+    // Map legacy coordinates and count only real painted cells, not migrated
+    // borders or Rosa's starter artwork. New template selection is unscored.
+    st.muralTouched = migrateTouches(st.mural, saved?.v === 1 ? saved.muralTouched : []);
     st.mural = normalizeMural(st.mural);
-    // Existing paintings migrate by comparing their surviving pixels to the seed.
-    // Preserve previously earned rewards, but no longer count duplicate/no-op dabs.
-    const priorTouches = saved?.v === 1 && Array.isArray(saved.muralTouched) ? saved.muralTouched.filter(validIndex) : [];
-    st.muralTouched = [...new Set([...priorTouches, ...changedPixels(MURAL_SEED, st.mural)])];
     st.paint = Math.max(st.muralTouched.length, st.pts.mural || st.flags.coil ? 3 : 0);
     CHARACTERS.forEach((p) => { if (!st.npc[p.id] || !(st.npc[p.id].room === 'away' || ROOMS[st.npc[p.id].room])) st.npc[p.id] = { room: p.away ? 'away' : p.home }; });
     if (!ROOMS[st.cat]) st.cat = 'lounge';
@@ -209,7 +208,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things under a {hackathon banner}. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
-      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} with Rosa◇’s painting tools. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
+      d: () => 'A long, dim playroom under a neon grid. One whole wall is a glowing pixel {mural} with Rosa◇’s painting tools. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
       d: () => { const t = dayPart(); return `You climb out onto a flat tar roof. ${t === 'night' ? 'The steeples are lit against a deep blue sky, and far off the Ravenel Bridge glows like a harp.' : t === 'dusk' ? 'The sun is going down behind the steeples, turning the harbor pink and gold.' : 'Below, the harbor glitters, and the Ravenel Bridge stretches pale across the Cooper.'} A {hammock} hangs between two vent pipes. A copper {weathervane} spins on the peak${where('pineapple') === 'vane' ? ', topped with a golden pineapple' : ''}. A {pocket radio} sits on the ledge. The ladder leads down.`; } },
     cellar: { name: 'The Archive', dark: true, exits: { u: 'lounge' },
@@ -920,13 +919,13 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     return true;
   }
   function paintMural(input) {
-    const match = input.match(/^([a-z]+(?: sky)?)(?: (\d+) (\d+))?$/);
+    const match = input.match(/^([a-z]+(?: [a-z]+)?)(?: (\d+) (\d+))?$/);
     const ch = match ? ink(match[1]) : null;
-    if (!ch) { out('Choose a color: teal, pink, yellow, gold, blue, green, red, violet, white, leaf, brown or sky. Optionally add row 1–12 and column 1–44.'); return false; }
+    if (!ch) { out('Choose a color: teal, pink, yellow, gold, blue, green, red, violet, white, leaf, brown, sky, coral, cyan, amber or midnight. Optionally add row 1–32 and column 1–64.'); return false; }
     let i;
     if (match[2] !== undefined) {
       const row = Number(match[2]), col = Number(match[3]);
-      if (row < 1 || row > MURAL_HEIGHT || col < 1 || col > MURAL_WIDTH) { out('Choose row 1–12 and column 1–44.'); return false; }
+      if (row < 1 || row > MURAL_HEIGHT || col < 1 || col > MURAL_WIDTH) { out('Choose row 1–32 and column 1–64.'); return false; }
       i = (row - 1) * MURAL_WIDTH + col - 1;
     } else {
       // Keep the original color-only command useful, but prefer a genuinely new cell.
