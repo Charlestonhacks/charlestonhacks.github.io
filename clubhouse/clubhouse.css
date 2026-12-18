@@ -414,3 +414,8 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 #muralExport { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .mural-studio .mural-status { color: var(--hi); margin: 6px 0 0; }
 @media (max-width: 480px) { .mural-studio { padding: 12px; } .mural-studio h2 { font-size: 26px; } .mural-brush { flex: 1 1 28%; padding: 4px 6px; } .mural-tools { gap: 4px; } .mural-tools button { padding: 4px 8px; } }
+
+/* Synth controls share the rhythm grid without overflowing a narrow dialog. */
+.theremin-rhythm-controls label, .theremin-rhythm-controls select { min-width: 0; }
+#thereminVoiceReadout { flex: 1 1 160px; }
+#thereminSoundtrack { width: 100%; }

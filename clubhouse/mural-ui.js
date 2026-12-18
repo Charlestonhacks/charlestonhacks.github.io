@@ -1,5 +1,5 @@
 /** Interactive local mural editor. The engine owns the saved canvas and scoring. */
-import { MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, validMural, sameMural, pixel, setPixel, linePixels } from './mural.js?v=20261220n';
+import { MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, validMural, sameMural, pixel, setPixel, linePixels } from './mural.js?v=20261220o';
 const MAX_UNDO = 40;
 const PROMPTS = [
   'Paint a symbol of something you would love to build in Charleston.',
