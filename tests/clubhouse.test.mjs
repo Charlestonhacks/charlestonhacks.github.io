@@ -1068,7 +1068,7 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /fictional non-human correspondent/);
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
-  assert.match(prompt, /Start with the strongest specific fact/);
+  assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
   assert.match(prompt, /Treat events as practical service information/);
   assert.match(prompt, /News items contain headline and publication metadata only/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
