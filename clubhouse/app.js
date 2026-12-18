@@ -20,7 +20,7 @@ import { createTheremin } from './theremin.js?v=20261220s';
 import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220s';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220s';
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220s';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220s';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220s&ama=free1';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -381,8 +381,9 @@ const real = createReal({ onChange: (what) => {
   }
 } });
 newsletterDesk = createNewsletterDesk({
-  snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs() }),
+  snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220s')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
