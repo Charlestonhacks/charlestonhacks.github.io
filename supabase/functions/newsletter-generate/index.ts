@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { createNewsletterHandler } from "./handler.ts";
+import { createNewsletterHandler } from "./handler.js";
 
 const auth = { persistSession: false, autoRefreshToken: false };
 Deno.serve(createNewsletterHandler({
