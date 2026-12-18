@@ -23,7 +23,6 @@ export const NEWSLETTER_NEWS_WINDOW_DAYS = 120;
 export const NEWSLETTER_RELEASE_WINDOW_DAYS = 180;
 const DAY = 86400000;
 function sourceDate(value) { const time = Date.parse(String(value || '')); return Number.isFinite(time) ? time : NaN; }
-/** Remove stale or low-value inputs before they reach Ama; GitHub PRs are intentionally not editorial sources. */
 /** Curate a story-first packet. Events are useful service information, not a substitute for reporting. */
 export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 10) {
  const recentNews = news.filter(n => {
@@ -86,7 +85,7 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'News items contain headline and publication metadata only, not article text. Never summarize the linked article, infer its findings, or use its headline as proof of a broader trend. Identify it as a story worth reading and link to it.',
   'A GitHub release is evidence that a release exists, not evidence of member adoption, impact, or outcomes. Do not turn release metadata into a user success story.',
   'Do not force unrelated sources into a common theme. If the sources do not genuinely connect, keep them separate. If there is no substantive project or published-need material, write a short, useful dispatch of verified announcements rather than a reflective essay about technology, creativity, or belonging.',
-  'Lead with a concrete detail, not a general meditation. Use a thoughtful editorial question only when it arises naturally from the supplied facts. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.'
+  'Lead with a concrete detail, not a general meditation. Use a thoughtful editorial question only when it arises naturally from the supplied facts. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
   'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
   'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
