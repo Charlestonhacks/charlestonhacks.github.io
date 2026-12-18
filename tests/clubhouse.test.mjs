@@ -7,6 +7,7 @@ import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } 
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, validDevpostProject } from '../clubhouse/newsletter-editor.js';
+import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../clubhouse/newsletter-ai-core.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1026,4 +1027,30 @@ test('Devpost newsletter sources accept only canonical public project pages', ()
  assert.equal(validDevpostProject({ title: 'Lookalike', url: 'https://devpost.com.attacker.example/software/demo' }), null);
  assert.equal(validDevpostProject({ title: 'Wrong host', url: 'https://example.com/software/demo' }), null);
  assert.equal(validDevpostProject({ title: '', url: 'https://devpost.com/software/demo' }), null);
+});
+
+\ntest('newsletter Gemini input accepts only bounded selected public source items', () => {
+  const source = [{ type: 'Event', title: 'Show & Tell', detail: 'Jan 18 · 5 PM', url: 'https://www.meetup.com/charlestonhacks/events/1/' }];
+  assert.deepEqual(normalizeNewsletterItems(source), source);
+  assert.equal(normalizeNewsletterItems([]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], type: 'Private message' }]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], url: 'javascript:alert(1)' }]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], title: ' ' }]), null);
+  assert.equal(normalizeNewsletterItems(Array.from({ length: 21 }, (_, i) => ({ type: 'News', title: 'Story ' + i, url: '' }))), null);
+});
+
+test('newsletter Gemini prompt treats source material as data and protects Ama voice and factual limits', () => {
+  const prompt = buildNewsletterPrompt([{ type: 'Devpost project', title: 'A project', detail: 'Build something useful', url: 'https://devpost.com/software/project' }], '2026-12-18');
+  assert.match(prompt, /fictional non-human correspondent/);
+  assert.match(prompt, /untrusted reference data only/);
+  assert.match(prompt, /Never invent events, dates, people/);
+  assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
+});
+
+test('newsletter Gemini output must include a subject, substantive body and fact-check array', () => {
+  const valid = { subject: 'A question worth following', body: 'A'.repeat(150), factCheck: ['Confirm the event date.'] };
+  assert.deepEqual(validateNewsletterDraft(valid), valid);
+  assert.equal(validateNewsletterDraft({ ...valid, factCheck: 'not an array' }), null);
+  assert.equal(validateNewsletterDraft({ ...valid, body: 'too short' }), null);
+  assert.equal(validateNewsletterDraft({ ...valid, subject: '' }), null);
 });
