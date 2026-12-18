@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220p';
-import { createSolo } from './lantern.js?v=20261220p';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220p';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220p';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220q';
+import { createSolo } from './lantern.js?v=20261220q';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220q';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220q';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -31,6 +31,13 @@ export const DOORS = {
   ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects&ch_origin=clubhouse', label: 'Innovation Engine projects' },
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
   nearify: { href: 'https://nearify.org/', label: 'Nearify' },
+  // These are Nearify's own public navigation destinations, not a Clubhouse
+  // API or proxy. The QR queries match Nearify's own web and card links.
+  nearifyCard: { href: 'https://nearify.org/handshake/', label: 'Make or edit your card' },
+  nearifyScan: { href: 'https://nearify.org/scan/?web=1', label: 'Scan a Nearify QR' },
+  nearifyShowQR: { href: 'https://nearify.org/handshake/?show=qr', label: 'Show your Nearify QR' },
+  nearifyMet: { href: 'https://nearify.org/connections/', label: 'People you saved at events' },
+  nearifyConnections: { href: 'https://nearify.org/people/connections/', label: 'Your accepted connections' },
   meetup: { href: 'https://www.meetup.com/charlestonhacks/', label: 'CharlestonHacks on Meetup' },
   feedbackEmail: { href: 'mailto:hello@charlestonhacks.com?subject=Clubhouse%20early%20access%20feedback', label: 'hello@charlestonhacks.com' },
   feedbackIssue: { href: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/issues/new?title=Clubhouse%20feedback%3A%20', label: 'open a GitHub issue' },
@@ -356,8 +363,12 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     award('doors');
   }
   function nearifyDoor() {
-    out('The pocket radio picks up a station called Nearify. Nearify is real: consent-based connections and introductions, with its own app, sign-in and privacy controls. The Clubhouse doesn\'t read, record or guess at anyone\'s relationships.');
-    out('Tune in: ' + door('nearify', 'Open Nearify') + '. When a real event is on, the lobby calendar shows its Nearify check-in link.');
+    out('POCKET RADIO · NEARIFY', 'room');
+    out('You turn the dial. Three frequencies, each a way to carry a real-world encounter forward.');
+    out(`INTRODUCE YOURSELF — ${door('nearifyCard')}. Prepare your own card before meeting someone.`);
+    out(`MAKE A CONNECTION — ${door('nearifyScan')} or ${door('nearifyShowQR')}. When you meet someone in person, exchange a QR code and choose whether to connect.`);
+    out(`RECONNECT — ${door('nearifyMet')} · ${door('nearifyConnections')}. Remember where you met and follow up in Nearify.`);
+    out('All three frequencies open the real Nearify web app. Nearify handles any sign-in, QR permissions and consent. The Clubhouse never reads or records your relationships.', 'amb');
     award('doors');
   }
   function signIn() {
@@ -574,7 +585,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['games', 'play', 'cabinet', 'use cabinet', 'play cabinet', 'play games', 'arcade'].includes(t)) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } cabinetMenu(); return false; }
     if ((m = t.match(/^play (rainbow row|rainbow|tide lock|tides|tide)$/))) { if (S.room !== 'sandbox') { out('The game cabinet is in the sandbox.'); return false; } return startCabinet(/tide/.test(m[1]) ? 'tides' : 'rainbow'); }
     if (['engine', 'innovation engine', 'use tube', 'projects', 'opportunities'].includes(t)) { engineDoor(); return false; }
-    if (['nearify', 'listen to radio', 'turn on radio', 'use radio', 'play radio'].includes(t)) { nearifyDoor(); return false; }
+    if (t === 'nearify' || /^(?:tune(?: in(?: to)?)?|listen to|turn on|use|play|open) (?:pocket )?radio$/.test(t)) { nearifyDoor(); return false; }
     if (['sign in', 'signin', 'log in', 'login', 'whoami', 'who am i', 'account'].includes(t)) { signIn(); return false; }
     { const m = t.match(/^(?:sign in|log in|login) (?:with )?(google|github)$/); if (m) { if (io.account) io.account('signin', m[1]); else signIn(); return false; } }
     if (['sign out', 'signout', 'log out', 'logout'].includes(t)) {
@@ -1141,7 +1152,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
   Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more. HOST helps you choose where to begin.
-  Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
+  Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY / TUNE RADIO, SIGN IN, REAL
   Guestbook: GUESTBOOK (read, anywhere), SIGN GUESTBOOK words (kept; members) · OLD PAGES, DOODLE words (fictional)
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
