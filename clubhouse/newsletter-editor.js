@@ -19,6 +19,30 @@ const safeLink = safeNewsletterLink;
 const dateLabel = (value) => { if(!value)return ''; const d=new Date(value); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(d); };
 const plain = (s) => String(s||'').replace(/\s+/g,' ').trim();
 export const NEWSLETTER_EVENT_WINDOW_DAYS = 90;
+export const NEWSLETTER_NEWS_WINDOW_DAYS = 120;
+export const NEWSLETTER_RELEASE_WINDOW_DAYS = 180;
+const DAY = 86400000;
+function sourceDate(value) { const time = Date.parse(String(value || '')); return Number.isFinite(time) ? time : NaN; }
+/** Remove stale or low-value inputs before they reach Ama; GitHub PRs are intentionally not editorial sources. */
+export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 8) {
+ const recentNews = news.filter(n => {
+  const date = sourceDate(n?.dateTime || n?.date);
+  return plain(n?.title) && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
+ }).sort((a,b) => sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,3)
+  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.publisher,n.date].filter(Boolean).join(' · '), url:safeLink(n.url) }));
+ const upcoming = events.filter(e => e && plain(e.title) && isNewsletterEventInWindow(e,now) && safeLink(e.link))
+  .sort((a,b) => sourceDate(a.startDate)-sourceDate(b.startDate)).slice(0,4)
+  .map(e => ({ id:'event:'+(e.link||e.title), type:'Event', title:plain(e.title), detail:[e.when,e.location].filter(Boolean).join(' · '), url:safeLink(e.link) }));
+ const activeNeeds = needs.filter(n => plain(n?.title) && plain(n?.summary) && safeLink(n?.actionUrl))
+  .slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
+ const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && safeLink(x.url) && (() => {
+  const match=String(x.detail||'').match(/\\b(20\\d{2}-\\d{2}-\\d{2})\\b/); const date=match&&sourceDate(match[1]);
+  return Number.isFinite(date) && date <= now + DAY && date >= now - RELEASE_WINDOW_DAYS * DAY;
+ })()).slice(0,1).map(x => ({ id:'github:'+x.url, type:'Release', title:plain(x.title), detail:plain(x.detail), url:safeLink(x.url) }));
+ const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && safeLink(x.url)).slice(0,2);
+ const chosen=[...upcoming,...recentNews,...activeNeeds,...projects,...recentReleases].slice(0,Math.max(1,Math.min(12,limit)));
+ return chosen;
+}
 /** Keep the editorial event list timely; allow a short look-back for ongoing events. */
 export function isNewsletterEventInWindow(event, now = Date.now(), days = NEWSLETTER_EVENT_WINDOW_DAYS) {
  const start = Date.parse(event?.startDate || '');
@@ -73,18 +97,26 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
  const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],loaded=false,generationBusy=false;
   function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterAssemble','newsletterSave','newsletterAiBrief','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
  function read(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:null;}catch(_){return null;}}
- function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
  function renderSources(){
-  list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{}; items=[];
-  if(ev.status==='ok')(ev.all||[]).filter(e=>isNewsletterEventInWindow(e)).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link,doc.baseURI)});});
-  if(news.status==='ok')(news.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'news:'+(n.url||n.title),type:'News',title:plain(n.title),detail:[n.publisher,n.date].filter(Boolean).join(' · '),url:safeLink(n.url,doc.baseURI)});});
-  if(needs.status==='ok')(needs.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'need:'+(n.actionUrl||n.title),type:'From the Unclaimed',title:plain(n.title),detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '),url:safeLink(n.actionUrl,doc.baseURI)});});
-  if(gh.status==='ok')(gh.items||[]).forEach(x=>{if(x&&plain(x.title))items.push({id:'github:'+x.url,type:x.type||'GitHub',title:plain(x.title),detail:x.detail||'',url:safeLink(x.url,doc.baseURI)});});
-  devpostItems.forEach(x=>items.push(x));
-  const summary=doc.createElement('p');summary.className='newsletter-source-summary';summary.textContent='Events: next '+NEWSLETTER_EVENT_WINDOW_DAYS+' days · News: '+news.status+' · Unclaimed: '+needs.status+' · GitHub: '+gh.status+'.';list.appendChild(summary);
-  if(!items.length){const p=doc.createElement('p');p.textContent='No eligible public items are available right now. Nothing has been invented to fill the issue.';list.appendChild(p);}
-  items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=20){check.checked=false;status.textContent='Choose up to 20 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);check.disabled=generationBusy;list.appendChild(label);});
-
+  list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{};
+  const curated=curateNewsletterSources({
+   events:ev.status==='ok'?(ev.all||[]):[],
+   news:news.status==='ok'?(news.items||[]):[],
+   needs:needs.status==='ok'?(needs.items||[]):[],
+   github:gh.status==='ok'?(gh.items||[]):[],
+   devpost:devpostItems,
+  });
+  items=curated;
+  selected.clear();
+  curated.forEach(item=>selected.add(item.id));
+  const summary=doc.createElement('p');summary.className='newsletter-source-summary';
+  summary.textContent=curated.length
+   ? 'Ama selected '+curated.length+' current public source'+(curated.length===1?'':'s')+'. Old news, internal pull requests and distant events are excluded.'
+   : 'No sufficiently current public material was found. Nothing has been invented to fill the issue.';
+  list.appendChild(summary);
+  if(!items.length){const p=doc.createElement('p');p.textContent='Try again later or add a public Devpost project. The desk will not pad the newsletter with stale material.';list.appendChild(p);}
+  items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=true;check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=12){check.checked=false;status.textContent='Choose up to 12 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);check.disabled=generationBusy;list.appendChild(label);});
  }
  function compose(){
   const chosen=items.filter(x=>selected.has(x.id)),events=chosen.filter(x=>x.type==='Event'),news=chosen.filter(x=>x.type==='News'),needs=chosen.filter(x=>x.type==='From the Unclaimed');
@@ -94,10 +126,10 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   lines.push('A NOTE BEFORE YOU GO','','If something here catches your attention, follow the source and take the next step. Better still, bring someone with you. A community is mostly made of people who decide to show up.','','See you around,','Ama◇','Clubhouse correspondent (fictional character)','','---','Editorial note: This is an assembled draft. Verify dates, links and details before publication. Member profiles, quotes and project spotlights are absent until their owners opt in.');
   subject.value='Notes from the Clubhouse · '+dateLabel(new Date());body.value=lines.join('\n');if(factCheck)factCheck.textContent='No fact-check notes yet. Verify all dates, links and details before publication.';preview.textContent=body.value;status.textContent='Draft assembled from '+chosen.length+' selected public items. Review every fact before use.';
  }
- function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}if(!who.isAdmin){status.textContent='The Editor’s Desk is limited to CharlestonHacks administrators.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);(Array.isArray(saved.selectedSourceIds)?saved.selectedSourceIds:[]).slice(0,20).forEach(id=>selected.add(id));}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
+ function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}if(!who.isAdmin){status.textContent='The Editor’s Desk is limited to CharlestonHacks administrators.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
  $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);
  $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery','https://harborhack-24.devpost.com/project-gallery','https://hackops.devpost.com/project-gallery','https://hack-nights.devpost.com/project-gallery','https://charlestonhacks-hfg.devpost.com/project-gallery','https://charlestonhacksharborhack.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
- $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}if(selected.size>=20){status.textContent='Choose up to 20 source items for one issue.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();status.textContent='Devpost project added and selected. It will be included in Ama’s writing brief.';});$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);
+ $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}if(selected.size>=20){status.textContent='Choose up to 12 source items for one issue.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();status.textContent='Devpost project added and selected. It will be included in Ama’s writing brief.';});$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);
  $(doc,'newsletterAiBrief').addEventListener('click',async()=>{const chosen=items.filter(x=>selected.has(x.id));if(!chosen.length){status.textContent='Select at least one source item before preparing Ama’s writing brief.';return;}const prompt=buildAmaPrompt({items:chosen});try{await navigator.clipboard.writeText(prompt);status.textContent='Ama’s source-grounded writing brief is copied. Paste it into your AI assistant, then paste the subject and newsletter body back here for review.';}catch(_){status.textContent='Clipboard blocked. Try again from a secure browser context, or copy the source material manually.';}});
  $(doc,'newsletterGenerate').addEventListener('click',async()=>{
   const who=identity(),chosen=items.filter(x=>selected.has(x.id));
