@@ -3,7 +3,19 @@
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
  */
 const $ = (doc, id) => doc.getElementById(id);
-const safeLink = (value) => { const raw=String(value||''); if(raw.startsWith('/')&&!raw.startsWith('//'))return raw; try{const u=new URL(raw);return u.protocol==='https:'?u.href:'';}catch(_){return '';} };
+export function safeNewsletterLink(value, base = 'https://charlestonhacks.com/') {
+ const raw = String(value || '').trim();
+ if (!raw) return '';
+ try {
+  const baseUrl = new URL(base);
+  const url = new URL(raw, baseUrl);
+  if (url.protocol !== 'https:' || url.username || url.password) return '';
+  if (!/^https:\/\//i.test(raw) && url.origin !== baseUrl.origin) return '';
+  url.hash = '';
+  return url.href;
+ } catch (_) { return ''; }
+}
+const safeLink = safeNewsletterLink;
 const dateLabel = (value) => { if(!value)return ''; const d=new Date(value); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(d); };
 const plain = (s) => String(s||'').replace(/\s+/g,' ').trim();
 
@@ -35,6 +47,9 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'Write a genuinely engaging newsletter, not a list of links or a generic nonprofit update.',
   'Use a warm, curious, observant voice. Ama is interested in why people make things, what they discover, and what might happen when ideas meet other people.',
   'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
+  'Find the human question, tension, surprising connection, or change that makes this issue worth opening. Lead with that idea, then develop one to three story threads rather than giving every source its own summary.',
+  'Explain why the selected facts might matter to a curious person in Charleston’s developer, entrepreneur, or creative community, without claiming to know what the community thinks or feels.',
+  'Keep announcements concise, make the editorial thread substantial, and place source links close to the factual details they support. Avoid generic nonprofit language and generic calls to action.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
   'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
   'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
@@ -55,10 +70,10 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
  function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
  function renderSources(){
   list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{}; items=[];
-  if(ev.status==='ok')(ev.all||[]).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link)});});
-  if(news.status==='ok')(news.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'news:'+(n.url||n.title),type:'News',title:plain(n.title),detail:[n.publisher,n.date].filter(Boolean).join(' · '),url:safeLink(n.url)});});
-  if(needs.status==='ok')(needs.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'need:'+(n.actionUrl||n.title),type:'From the Unclaimed',title:plain(n.title),detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '),url:safeLink(n.actionUrl)});});
-  if(gh.status==='ok')(gh.items||[]).forEach(x=>{if(x&&plain(x.title))items.push({id:'github:'+x.url,type:x.type||'GitHub',title:plain(x.title),detail:x.detail||'',url:safeLink(x.url)});});
+  if(ev.status==='ok')(ev.all||[]).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link,doc.baseURI)});});
+  if(news.status==='ok')(news.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'news:'+(n.url||n.title),type:'News',title:plain(n.title),detail:[n.publisher,n.date].filter(Boolean).join(' · '),url:safeLink(n.url,doc.baseURI)});});
+  if(needs.status==='ok')(needs.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'need:'+(n.actionUrl||n.title),type:'From the Unclaimed',title:plain(n.title),detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '),url:safeLink(n.actionUrl,doc.baseURI)});});
+  if(gh.status==='ok')(gh.items||[]).forEach(x=>{if(x&&plain(x.title))items.push({id:'github:'+x.url,type:x.type||'GitHub',title:plain(x.title),detail:x.detail||'',url:safeLink(x.url,doc.baseURI)});});
   devpostItems.forEach(x=>items.push(x));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';summary.textContent='Source status: events '+ev.status+' · news '+news.status+' · published needs '+needs.status+' · GitHub '+gh.status+' · Devpost projects added by you. Unavailable is not treated as empty.';list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='No eligible public items are available right now. Nothing has been invented to fill the issue.';list.appendChild(p);}
@@ -75,7 +90,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
  }
  function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}if(!who.isAdmin){status.textContent='The Editor’s Desk is limited to CharlestonHacks administrators.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);(Array.isArray(saved.selectedSourceIds)?saved.selectedSourceIds:[]).slice(0,20).forEach(id=>selected.add(id));}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
  $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);
- $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
+ $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery','https://harborhack-24.devpost.com/project-gallery','https://hackops.devpost.com/project-gallery','https://hack-nights.devpost.com/project-gallery','https://charlestonhacks-hfg.devpost.com/project-gallery','https://charlestonhacksharborhack.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
  $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}if(selected.size>=20){status.textContent='Choose up to 20 source items for one issue.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();status.textContent='Devpost project added and selected. It will be included in Ama’s writing brief.';});$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);
  $(doc,'newsletterAiBrief').addEventListener('click',async()=>{const chosen=items.filter(x=>selected.has(x.id));if(!chosen.length){status.textContent='Select at least one source item before preparing Ama’s writing brief.';return;}const prompt=buildAmaPrompt({items:chosen});try{await navigator.clipboard.writeText(prompt);status.textContent='Ama’s source-grounded writing brief is copied. Paste it into your AI assistant, then paste the subject and newsletter body back here for review.';}catch(_){status.textContent='Clipboard blocked. Try again from a secure browser context, or copy the source material manually.';}});
  $(doc,'newsletterGenerate').addEventListener('click',async()=>{
