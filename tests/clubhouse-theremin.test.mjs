@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame } from '../clubhouse/engine.js';
-import { createTheremin, createThereminAudio, frequency, parseTake, MAX_FRAMES, FRAME_MS, TAKE_PREFIX } from '../clubhouse/theremin.js';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat, beatHits, stepSeconds, createBeatPlayer } from '../clubhouse/theremin-beats.js';
+import { createTheremin, createThereminAudio, frequency, parseTake, parseRecording, MAX_FRAMES, FRAME_MS, TAKE_PREFIX } from '../clubhouse/theremin.js';
 
 test('PLAY THEREMIN opens the instrument only in the Sandbox and retains its one-time award', () => {
   const opened = [], printed = [];
@@ -23,6 +24,7 @@ test('PLAY THEREMIN opens the instrument only in the Sandbox and retains its one
   game.run('use theramin');
   assert.equal(opened.length, 2);
   assert.equal(game.state.pts.theremin, score);
+  game.run('play sound lab'); assert.equal(opened.length, 3);
 });
 
 test('pitch spans three octaves smoothly; takes are bounded and strictly validated', () => {
@@ -85,7 +87,7 @@ function fixture({ start = () => Promise.resolve(true), storage: suppliedStorage
   const ui = createTheremin({ doc, win, slot: () => owner,
     storage: suppliedStorage || { getItem: k => storage.get(k), setItem: (k, val) => storage.set(k, val), removeItem: k => storage.delete(k) },
     now: () => t, every: fn => { timers.set(++id, fn); return id; }, cancel: k => timers.delete(k),
-    makeAudio: () => ({ start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: frames => sound.push(['play', frames]), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
+    makeAudio: () => ({ start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: (frames, beat) => { sound.push(beat ? ['play', frames, beat] : ['play', frames]); return 0; }, startBeat: beat => { sound.push(['beat', { ...beat }]); return true; }, beatVolume: vol => sound.push(['beat volume', vol]), stopBeat: () => sound.push(['beat stop']), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
     onOpenChange: flag => opened.push(flag),
   });
   const advance = ms => { t += ms; for (const f of [...timers.values()]) f(); };
@@ -168,12 +170,12 @@ test('late audio startup does not play after release/close, and blocked audio re
   assert.equal(blocked.el('thereminPad').attrs['aria-pressed'], 'false');
 });
 
-test('the actual markup exposes the playing field, two sliders, recorder, dialog and instructions', () => {
+test('the actual markup exposes the playing field, rhythm controls, recorder, dialog and instructions', () => {
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   const body = html.slice(html.indexOf('<dialog id="theremin"'), html.lastIndexOf('</dialog>'));
-  for (const id of ['thereminTitle', 'thereminEnable', 'thereminPad', 'thereminPitch', 'thereminVolume', 'thereminRecord', 'thereminReplay', 'thereminDelete', 'thereminClose', 'thereminStatus']) assert.ok(body.includes('id="' + id + '"'), id);
+  for (const id of ['thereminTitle', 'thereminEnable', 'thereminPad', 'thereminPitch', 'thereminVolume', 'thereminBeat', 'thereminStyle', 'thereminBpm', 'thereminDrumVolume', 'thereminRecord', 'thereminReplay', 'thereminDelete', 'thereminClose', 'thereminStatus']) assert.ok(body.includes('id="' + id + '"'), id);
   assert.match(body, /aria-describedby="thereminInstructions thereminKeyboard"/);
-  assert.equal([...body.matchAll(/type="range"/g)].length, 2);
+  assert.equal([...body.matchAll(/type="range"/g)].length, 4);
   assert.match(body, /role="status"/);
   assert.doesNotMatch(body, /\son\w+=|style="/);
 });
@@ -192,4 +194,157 @@ test('muting closes the voice and blocked storage keeps a take only in the same 
   assert.equal(f.el('thereminReplay').disabled, false);
   f.ui.close(); f.setOwner('other'); f.ui.open(); await unlock(f);
   assert.equal(f.el('thereminReplay').disabled, true);
+});
+
+test('four original patterns are distinct, sync to the selected BPM and validate strictly', () => {
+  assert.deepEqual(Object.keys(BEAT_STYLES), ['lofi', 'funk', 'techno', 'ambient']);
+  const patterns = Object.keys(BEAT_STYLES).map(style => Array.from({ length: 16 }, (_, i) => beatHits({ ...DEFAULT_BEAT, style }, i)));
+  assert.equal(new Set(patterns.map(JSON.stringify)).size, 4);
+  assert.deepEqual(beatHits({ ...DEFAULT_BEAT, style: 'techno' }, 4), ['kick', 'snare']);
+  assert.deepEqual(beatHits(DEFAULT_BEAT, 16), beatHits(DEFAULT_BEAT, 0));
+  assert.equal(stepSeconds(60), .25); assert.equal(stepSeconds(120), .125);
+  for (const bad of [{ ...DEFAULT_BEAT, bpm: 59 }, { ...DEFAULT_BEAT, bpm: 161 }, { ...DEFAULT_BEAT, bpm: 80.5 }, { ...DEFAULT_BEAT, volume: 101 }, { ...DEFAULT_BEAT, style: ['lofi'] }, { ...DEFAULT_BEAT, style: 'constructor' }]) assert.equal(validBeat(bad), false);
+});
+
+test('old solo takes are compatible and v2 metadata is bounded, including drum-only recordings', () => {
+  const frames = [[500, 0], [750, 500]];
+  assert.deepEqual(parseRecording(JSON.stringify({ v: 1, frames })), { frames, beat: null });
+  const drumOnly = { v: 2, frames: [[500, 0]], beat: DEFAULT_BEAT };
+  assert.deepEqual(parseRecording(JSON.stringify(drumOnly)), { frames: drumOnly.frames, beat: DEFAULT_BEAT });
+  for (const value of [{ ...drumOnly, beat: { ...DEFAULT_BEAT, bpm: 1000 } }, { ...drumOnly, beat: { ...DEFAULT_BEAT, volume: 0 } }, { ...drumOnly, beat: undefined }, { ...drumOnly, beat: null }, { ...drumOnly, v: 3 }]) assert.equal(parseRecording(JSON.stringify(value)), null);
+});
+
+test('rhythm is optional; note release leaves the beat running; tempo/style restart and volume adjusts in place', async () => {
+  const f = fixture();
+  f.ui.open(); await unlock(f);
+  assert.equal(f.el('thereminBeat').attrs['aria-pressed'], 'false');
+  assert.ok(!f.sound.some(e => e[0] === 'beat'));
+  f.click('thereminBeat');
+  assert.deepEqual(f.sound.at(-1), ['beat', DEFAULT_BEAT]);
+  f.pointer('pointerdown'); await micro(); f.pointer('pointerup');
+  assert.deepEqual(f.sound.at(-1), ['silence']);
+  assert.equal(f.el('thereminBeat').attrs['aria-pressed'], 'true');
+  f.el('thereminStyle').value = 'techno'; f.el('thereminStyle').fire('change');
+  assert.deepEqual(f.sound.at(-1), ['beat', { style: 'techno', bpm: 128, volume: 55 }]);
+  f.el('thereminBpm').value = '140'; f.el('thereminBpm').fire('change');
+  assert.deepEqual(f.sound.at(-1), ['beat', { style: 'techno', bpm: 140, volume: 55 }]);
+  f.el('thereminDrumVolume').value = '42'; f.el('thereminDrumVolume').fire('input');
+  assert.deepEqual(f.sound.at(-1), ['beat volume', 42]);
+  f.click('thereminBeat'); assert.deepEqual(f.sound.at(-1), ['beat stop']);
+  f.click('thereminBeat'); f.win.fire('blur');
+  assert.equal(f.el('thereminBeat').attrs['aria-pressed'], 'false');
+  assert.deepEqual(f.sound.at(-1), ['beat stop']);
+  f.ui.close();
+});
+
+test('recording restarts beat one, keeps settings fixed, and replays the saved rhythm after reopening', async () => {
+  const f = fixture();
+  f.ui.open(); await unlock(f);
+  f.el('thereminStyle').value = 'funk'; f.el('thereminStyle').fire('change');
+  f.el('thereminBpm').value = '115'; f.el('thereminBpm').fire('change');
+  f.el('thereminDrumVolume').value = '65'; f.el('thereminDrumVolume').fire('input');
+  const expected = { style: 'funk', bpm: 115, volume: 65 };
+  f.click('thereminBeat'); f.click('thereminRecord');
+  assert.deepEqual(f.sound.filter(e => e[0] === 'beat'), [['beat', expected], ['beat', expected]]);
+  for (const id of ['thereminBeat', 'thereminStyle', 'thereminBpm', 'thereminDrumVolume']) assert.equal(f.el(id).disabled, true);
+  f.el('thereminBpm').value = '60'; f.el('thereminBpm').fire('change'); // ignored even if sent programmatically
+  f.pointer('pointerdown', 70, 20); await micro(); f.advance(100); f.pointer('pointerup'); f.advance(50);
+  f.click('thereminRecord');
+  const take = parseRecording(f.storage.get(TAKE_PREFIX + 'guest'));
+  assert.deepEqual(take.beat, expected);
+  assert.ok(take.frames.some(frame => frame[1] > 0));
+  assert.match(f.el('thereminTake').textContent, /Funk · 115 BPM/);
+  f.ui.close(); f.ui.open(); await unlock(f);
+  f.click('thereminReplay'); await micro();
+  assert.deepEqual(f.sound.at(-1), ['play', take.frames, expected]);
+  assert.equal(f.el('thereminStyle').value, 'funk'); assert.equal(f.el('thereminBpm').value, '115');
+  f.advance(take.frames.length * FRAME_MS);
+  assert.deepEqual(f.sound.slice(-2), [['beat stop'], ['silence']]);
+  assert.equal(f.el('thereminBeat').attrs['aria-pressed'], 'false');
+  assert.equal(f.el('thereminStyle').value, 'lofi', 'prior live controls restore; the loop does not start on its own');
+  f.ui.close();
+});
+
+test('a drum-only take is saved; restarting or muting stops the loop even during recording', async () => {
+  const f = fixture();
+  f.ui.open(); await unlock(f); f.click('thereminBeat'); f.click('thereminRecord'); f.advance(500);
+  f.click('thereminEnable');
+  assert.deepEqual(f.sound.slice(-2), [['beat stop'], ['close']]);
+  const saved = parseRecording(f.storage.get(TAKE_PREFIX + 'guest'));
+  assert.deepEqual(saved.beat, DEFAULT_BEAT);
+  assert.ok(saved.frames.every(row => row[1] === 0));
+  assert.equal(f.timers.size, 0);
+});
+
+test('drum scheduler uses an audio-clock lookahead, skips elapsed steps and hard-stops a replay', () => {
+  const events = [], timers = new Map(), sources = [];
+  let id = 0;
+  const param = label => ({
+    value: 0, setValueAtTime: (v,t) => events.push([label,'value',v,t]),
+    setTargetAtTime: (v,t) => events.push([label,'target',v,t]),
+    exponentialRampToValueAtTime: (v,t) => events.push([label,'ramp',v,t]),
+    cancelScheduledValues: t => events.push([label,'cancel',t])
+  });
+  function source(kind) {
+    const n = { frequency: param(kind + ' freq'), connect() {}, disconnect() {}, start: at => events.push([kind,'start',at]), stop: at => events.push([kind,'stop',at]) };
+    sources.push(n); return n;
+  }
+  const ctx = { state:'running', currentTime:10, sampleRate:48000, destination:{},
+    createGain: () => ({ gain:param('gain'), connect() {}, disconnect: () => events.push(['gain','disconnect']) }),
+    createOscillator: () => source('osc'), createBufferSource: () => source('noise'),
+    createBiquadFilter: () => ({ frequency:{}, Q:{}, connect() {}, disconnect() {} }),
+    createBuffer: (ch,len) => ({ getChannelData: () => new Float32Array(len) })
+  };
+  const player = createBeatPlayer(ctx, { every: fn => { timers.set(++id,fn); return id; }, cancel: i => timers.delete(i) });
+  assert.equal(player.start({ ...DEFAULT_BEAT, style:'techno', bpm:120 }), true);
+  assert.ok(events.some(e => e[0] === 'osc' && e[1] === 'start' && e[2] === 10));
+  assert.equal(timers.size,1);
+  const n = events.length; ctx.currentTime = 100;
+  [...timers.values()][0]();
+  assert.ok(events.length - n < 50, 'does not replay thousands of stale hits');
+  player.volume(25);
+  assert.ok(events.some(e => e[0] === 'gain' && e[1] === 'target' && e[2] === .25));
+  player.stop(); assert.equal(timers.size,0);
+  assert.ok(events.some(e => e[0] === 'gain' && e[1] === 'value' && e[2] === 0 && e[3] === 100));
+  events.length = 0;
+  assert.equal(player.replay(DEFAULT_BEAT, 100.15, .3),true);
+  assert.equal(timers.size,0);
+  assert.ok(events.some(e => e[0] === 'gain' && e[1] === 'value' && e[2] === 0 && Math.abs(e[3] - 100.45) < 1e-9));
+  assert.ok(events.filter(e => e[1] === 'stop').every(e => e[2] <= 100.45 + 1e-9));
+  player.stop();
+});
+
+test('Theremin melody and recorded drums share the same audio-clock start and end', async () => {
+  const events = [];
+  let oscillatorCount = 0, gainCount = 0;
+  const param = label => ({
+    value:0,
+    setValueAtTime:(v,t)=>events.push([label,'value',v,t]),
+    setTargetAtTime:(v,t)=>events.push([label,'target',v,t]),
+    exponentialRampToValueAtTime:(v,t)=>events.push([label,'ramp',v,t]),
+    cancelScheduledValues:t=>events.push([label,'cancel',t]),
+  });
+  const ctx = {
+    state:'running', currentTime:5, sampleRate:48000, destination:{},
+    createOscillator() { const id = ++oscillatorCount; return { frequency:param('osc'+id), connect(){}, disconnect(){}, start:t=>events.push(['osc'+id,'start',t]), stop(){} }; },
+    createGain() { const id = ++gainCount; return { gain:param('gain'+id), connect(){}, disconnect:()=>events.push(['gain'+id,'disconnect']) }; },
+    createBufferSource:()=>({ connect(){}, disconnect(){}, start:t=>events.push(['noise','start',t]), stop(){} }),
+    createBiquadFilter:()=>({ frequency:{}, Q:{}, connect(){}, disconnect(){} }),
+    createBuffer:(ch,len)=>({ getChannelData:()=>new Float32Array(len) }),
+    async close(){ this.state='closed'; },
+  };
+  const audio = createThereminAudio(()=>ctx);
+  assert.equal(await audio.start(), true);
+  const clip = [[500,500],[800,900],[800,0]];
+  const lag = audio.play(clip, DEFAULT_BEAT);
+  const start = 5 + lag / 1000, end = start + clip.length * FRAME_MS / 1000;
+  assert.ok(events.some(e=>e[0]==='osc1' && e[1]==='target' && e[3]===start));
+  assert.ok(events.some(e=>e[0]==='osc2' && e[1]==='start' && e[2]===start));
+  assert.ok(events.some(e=>e[0]==='gain1' && e[1]==='value' && e[2]===0 && e[3]===end));
+  assert.ok(events.some(e=>e[0]==='gain2' && e[1]==='value' && e[2]===0 && e[3]===end));
+  audio.silence();
+  assert.ok(!events.some(e=>e[0]==='gain2' && e[1]==='disconnect'), 'normal note silence does not cut the rhythm bus');
+  audio.stopBeat();
+  assert.ok(events.some(e=>e[0]==='gain2' && e[1]==='disconnect'));
+  audio.close();
 });
