@@ -1008,13 +1008,16 @@ test('lost-item actions respect visibility, existing saves, away owners and acci
 
 test('Ama newsletter prompt uses only selected public sources and guards against invented claims', () => {
  const prompt = buildAmaPrompt({ date: new Date('2026-12-18T12:00:00Z'), items: [
-  { type: 'Build update', title: 'A real merged improvement', detail: 'Merged Dec 18', url: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629' },
+  { type: 'Build update', title: 'A real merged improvement', detail: 'Merged Dec 18 · Added a working public-facing project finder with searchable project summaries and a direct join request.', url: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629' },
+  { type: 'From the Unclaimed', title: 'More community involvement', detail: 'Unite different Charleston based groups to increase ecosystem impact.', url: 'https://charlestonhacks.com/' },
   { type: 'Event', title: 'A public event', detail: 'Saturday · Charleston', url: 'javascript:alert(1)' },
  ] });
  assert.match(prompt, /Ama, a fictional non-human Clubhouse correspondent/);
  assert.match(prompt, /A real merged improvement/);
  assert.match(prompt, /A public event/);
  assert.match(prompt, /Do not invent events, dates, people, quotes/);
+ assert.match(prompt, /published community notice, not a reported story/);
+ assert.match(prompt, /Never turn one notice into a claim that a wider group is calling for/);
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
  assert.match(prompt, /editor-only fact-check list/);
@@ -1190,13 +1193,15 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {title:'A useful community need',summary:'A current public request',organization:'Local group',capabilities:['design'],actionUrl:'https://charlestonhacks.com/need/1'},
   ],
   github:[
-   {type:'Build update',title:'Internal pull request',detail:'Innovation Engine · 2026-12-18',url:'https://github.com/Charlestonhacks/repo/pull/1'},
+   {type:'Build update',title:'A detailed product improvement',detail:'Innovation Engine · merged 2026-12-18 · Added a new project discovery workflow with clear descriptions, skills needed, and a direct way for members to express interest in joining.',url:'https://github.com/Charlestonhacks/repo/pull/1'},
+   {type:'Build update',title:'An old product improvement',detail:'Innovation Engine · merged 2026-09-01 · This older improvement had a long description but is outside the editorial window.',url:'https://github.com/Charlestonhacks/repo/pull/old'},
    {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
    {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
   ],
   devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
  },now);
- assert.deepEqual(sources.map(x=>x.title),['A project','A useful community need','A current local story','Public release','HarborHack']);
+ assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
+ assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
  assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
