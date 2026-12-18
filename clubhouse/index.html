@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220k">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220l">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -183,8 +183,37 @@
     </details>
     </div>
   </dialog>
+  <dialog id="theremin" class="theremin" aria-labelledby="thereminTitle">
+    <header class="theremin-head"><div><p class="legend">Sandbox · electronic instrument</p><h2 id="thereminTitle" tabindex="-1">The Theremin</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
+    <button type="button" id="thereminEnable" class="theremin-enable" aria-pressed="false">Enable instrument sound</button>
+    <p id="thereminInstructions">Press and drag on the field to play. Left to right changes pitch; up and down changes volume. Release to stop.</p>
+    <div class="theremin-field">
+      <div class="theremin-axis"><span>LOUD</span><span>VOLUME</span><span>QUIET</span></div>
+      <div class="theremin-surface">
+        <button type="button" id="thereminPad" disabled aria-label="Theremin playing field" aria-describedby="thereminInstructions thereminKeyboard" aria-pressed="false"><canvas id="thereminCanvas" width="640" height="300" aria-hidden="true"></canvas></button>
+        <div class="theremin-pitch-axis" aria-hidden="true"><span>LOW</span><span>PITCH</span><span>HIGH</span></div>
+      </div>
+    </div>
+    <div class="theremin-readout"><span id="thereminReading"></span><span class="legend">C3 – C6 · continuous</span></div>
+    <p class="legend" id="thereminKeyboard">Keyboard: focus the field, press Space or Enter to start or stop a tone, and use arrow keys to change pitch and volume. Or use the sliders.</p>
+    <div class="theremin-sliders">
+      <label for="thereminPitch">Pitch <input id="thereminPitch" type="range" disabled min="0" max="100" value="50"></label>
+      <label for="thereminVolume">Volume <input id="thereminVolume" type="range" disabled min="0" max="100" value="50"></label>
+    </div>
+    <section class="theremin-recorder" aria-labelledby="thereminRecTitle">
+      <h3 id="thereminRecTitle">Record a take</h3>
+      <p class="legend">Up to 30 seconds. The latest take stays in this browser; no microphone or uploads.</p>
+      <div class="theremin-buttons">
+        <button type="button" id="thereminRecord" disabled aria-pressed="false">Record</button>
+        <button type="button" id="thereminReplay" disabled>Replay</button>
+        <button type="button" id="thereminDelete" disabled>Delete take</button>
+      </div>
+      <p id="thereminTake" class="legend">No recorded take yet.</p>
+    </section>
+    <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
+  </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220k"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220k"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220l"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220l"></script>
 </body>
 </html>

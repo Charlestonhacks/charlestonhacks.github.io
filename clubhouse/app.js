@@ -3,19 +3,20 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220k';
-import { createReal, safeHttps } from './real.js?v=20261220k';
-import { createPresenceUI } from './presence-ui.js?v=20261220k';
-import { createPresenceStory } from './presence-story.js?v=20261220k';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220k';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220k';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220k';
-import { createYarnWall } from './yarnwall-view.js?v=20261220k';
-import { createGuestbook } from './guestbook-view.js?v=20261220k';
-import { createAnalytics } from './analytics.js?v=20261220k';
-import { createAccount, PROVIDERS } from './account.js?v=20261220k';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220k';
-import { desk } from './desk-boot.js?v=20261220k';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220l';
+import { createReal, safeHttps } from './real.js?v=20261220l';
+import { createPresenceUI } from './presence-ui.js?v=20261220l';
+import { createPresenceStory } from './presence-story.js?v=20261220l';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220l';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220l';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220l';
+import { createYarnWall } from './yarnwall-view.js?v=20261220l';
+import { createGuestbook } from './guestbook-view.js?v=20261220l';
+import { createAnalytics } from './analytics.js?v=20261220l';
+import { createAccount, PROVIDERS } from './account.js?v=20261220l';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220l';
+import { desk } from './desk-boot.js?v=20261220l';
+import { createTheremin } from './theremin.js?v=20261220l';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -164,6 +165,7 @@ function renderSide() {
   yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
   presenceUI.render();
   if (desk.isOpen()) desk.render();
+  if (theremin.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) theremin.close();
   $('#saveNote').textContent = !progress.available
     ? 'This browser isn\'t letting the Clubhouse save (private browsing or blocked site data). Your adventure ends when you close it.'
     : progress.owner ? `Early access. Your adventure saves in this browser for ${id.state === 'member' ? id.name : 'this account'}.` : 'Early access. Your adventure saves in this browser. Sign in to keep it with your account.';
@@ -266,7 +268,7 @@ function sound(what) {
     AU.on = true; if (!AU.timer) { AU.next = AU.ctx.currentTime + 0.1; AU.timer = setInterval(sched, 100); }
     note('Sound on. The jukebox is loudest in the lounge. SOUND OFF to mute.'); renderSide(); return;
   }
-  if (what === 'off') { AU.on = false; if (AU.ctx) AU.ctx.suspend(); note('Sound off.'); renderSide(); return; }
+  if (what === 'off') { theremin.silence(); AU.on = false; if (AU.ctx) AU.ctx.suspend(); note('Sound off.'); renderSide(); return; }
   if (what === 'next') { AU.station = (AU.station + 1) % 3; if (!AU.on) sound('on'); return; }
   if (!AU.on || !AU.ctx) return;
   const t = AU.ctx.currentTime;
@@ -274,8 +276,15 @@ function sound(what) {
   if (what === 'tick') tone(1500 + Math.random() * 700, t, 0.03, 'square', 0.02, AU.fx);
   if (what === 'key') nz(t, 0.03, 0.05, 2500, 'bandpass', AU.fx);
   if (what === 'hiss') nz(t, 1.2, 0.08, 3000, 'highpass', AU.fx);
-  if (what === 'theremin') { let at = t; for (let i = 0; i < 10; i++) { const f = 220 * 2 ** ([0, 2, 4, 7, 9, 12][Math.floor(Math.random() * 6)] / 12); const o = AU.ctx.createOscillator(); const g = AU.ctx.createGain(); o.frequency.setValueAtTime(f * 0.97, at); o.frequency.linearRampToValueAtTime(f, at + 0.08); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.1, at + 0.05); g.gain.linearRampToValueAtTime(0.0001, at + 0.35); o.connect(g); g.connect(AU.fx); o.start(at); o.stop(at + 0.4); at += 0.3; } }
 }
+// Playing the Theremin is an explicit, separate audio gesture. Quiet the
+// ambient soundtrack while its field is open, then restore the existing setting.
+const theremin = createTheremin({
+  slot: () => progress.key,
+  onOpenChange: open => {
+    if (AU.ctx && AU.master) AU.master.gain.setTargetAtTime(open ? 0 : 0.5, AU.ctx.currentTime, 0.025);
+  },
+});
 function effect(fx) {
   if (reduceMotion()) return;
   if (fx === 'disco') { document.body.classList.add('disco'); setTimeout(() => document.body.classList.remove('disco'), 6000); }
@@ -307,6 +316,7 @@ function switchSlot(next) {
   workshopUI.reset();
   yarnWall.reset(); // another account's real yarn never carries over
   guestbook.reset(); // nor an open Guestbook or a typed SIGN waiting for POST IT
+  theremin.close(); // finish the previous slot's local take before switching
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -368,7 +378,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220k')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220l')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -378,7 +388,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220k')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220l')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -387,7 +397,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220k')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220l')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -445,7 +455,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop, desk,
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop, desk, theremin,
     yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
@@ -486,7 +496,7 @@ document.addEventListener('click', (e) => {
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);
   if (b.closest('#out') || b.closest('#chips')) run(b.dataset.c);
   else { sound('key'); game.meta(b.dataset.c); renderSide(); }
-  if (finePointer) cmd.focus();
+  if (finePointer && !theremin.isOpen()) cmd.focus();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { togglePanel(false); $('#panelBtn').focus(); return; }
