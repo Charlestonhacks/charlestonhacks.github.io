@@ -49,7 +49,8 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
 export function createNewsletterDesk({doc=document,snapshot,identity,getClient}) {
  const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
  const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),preview=$ (doc,'newsletterPreview'),factCheck=$ (doc,'newsletterFactCheck');
- const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],loaded=false;
+ const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],loaded=false,generationBusy=false;
+  function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterAssemble','newsletterSave','newsletterAiBrief','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
  function read(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:null;}catch(_){return null;}}
  function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
  function renderSources(){
@@ -61,7 +62,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   devpostItems.forEach(x=>items.push(x));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';summary.textContent='Source status: events '+ev.status+' · news '+news.status+' · published needs '+needs.status+' · GitHub '+gh.status+' · Devpost projects added by you. Unavailable is not treated as empty.';list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='No eligible public items are available right now. Nothing has been invented to fill the issue.';list.appendChild(p);}
-  items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=20){check.checked=false;status.textContent='Choose up to 20 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);list.appendChild(label);});
+  items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=20){check.checked=false;status.textContent='Choose up to 20 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);check.disabled=generationBusy;list.appendChild(label);});
   const note=doc.createElement('p');note.className='newsletter-permission';note.textContent='Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Hacker of the Week and member project features require specific opt-in.';list.appendChild(note);
  }
  function compose(){
@@ -81,7 +82,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   const who=identity(),chosen=items.filter(x=>selected.has(x.id));
   if(!who||who.state!=='member'||!who.isAdmin){status.textContent='Newsletter generation is limited to CharlestonHacks administrators.';return;}
   if(!chosen.length){status.textContent='Select at least one public source item first.';return;}
-  const button=$(doc,'newsletterGenerate');button.disabled=true;
+  const button=$(doc,'newsletterGenerate');setGenerationBusy(true);
   status.textContent='Ama is writing from the selected public sources using Gemini’s free tier. This may take a little while.';
   try{
    if(typeof getClient!=='function')throw new Error('Newsletter AI is not connected.');
@@ -100,7 +101,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
    preview.textContent=body.value;save();
    status.textContent='Ama has drafted the issue with Gemini Free. Review the fact-check notes, edit the copy, and save when ready. Nothing has been published or sent.';
   }catch(error){status.textContent=error?.message||'Newsletter generation is unavailable. Your current draft is unchanged.';}
-  finally{button.disabled=false;}
+  finally{setGenerationBusy(false);}
  });$(doc,'newsletterBody').addEventListener('input',()=>preview.textContent=body.value);
  $(doc,'newsletterCopyEmail').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('Subject: '+subject.value+'\n\n'+body.value);status.textContent='Email draft copied. Paste it into your email editor or Mailchimp.';}catch(_){status.textContent='Clipboard blocked. Select and copy the subject and draft manually.';}});
  $(doc,'newsletterCopyWeb').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(body.value);status.textContent='Web edition text copied.';}catch(_){status.textContent='Clipboard blocked. Select and copy the draft manually.';}});
