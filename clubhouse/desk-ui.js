@@ -1,6 +1,6 @@
 /**
  * clubhouse/desk-ui.js
- * The Member Desk on the page: a dialog with every member service, reachable from the
+ * HOST's Member Desk: one dialog with guided discovery and every member service, reachable from the
  * status bar, the DESK command, the lobby's member desk and /clubhouse/#desk. Its links are plain HTML in index.html, so they work and
  * can be found even before any script runs.
  *
@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220j';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220k';
 
 export function createDeskUI({
   doc = document,
@@ -27,12 +27,35 @@ export function createDeskUI({
   // shows its static links and says plainly what isn't available.
   let hooks = null;
   let failed = false;
+  let view = 'services';
   const sources = { charlestonhacks: true, community: true };
 
-  function open() {
+  // Intention buttons are local navigation, never saved, transmitted or interpreted as
+  // arbitrary commands. Each answer has explicit, fixed links/actions in the HTML.
+  function selectIntent(intent, focus = false) {
+    let selected = null;
+    dialog.querySelectorAll('[data-host-answer]').forEach((answer) => {
+      answer.hidden = answer.dataset.hostAnswer !== intent;
+      if (!answer.hidden) selected = answer;
+    });
+    dialog.querySelectorAll('[data-host-intent]').forEach((b) => b.setAttribute('aria-pressed', String(!!selected && b.dataset.hostIntent === intent)));
+    if (focus && selected) selected.querySelector('h4')?.focus();
+  }
+  function showView(next, intent = null) {
+    const guide = $('deskGuide'), services = $('deskServices');
+    if (!guide || !services) { view = 'services'; return; } // older cached HTML still opens its plain desk
+    view = next === 'guide' ? 'guide' : 'services';
+    guide.hidden = view !== 'guide';
+    services.hidden = view !== 'services';
+    dialog.querySelectorAll('[data-desk-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deskMode === view)));
+    selectIntent(view === 'guide' ? intent : null);
+    dialog.scrollTop = 0;
+  }
+  function open(next = 'services', intent = null) {
+    showView(next, intent);
+    render();
     if (dialog.open) return;
     opener = doc.activeElement;
-    render();
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     doc.body.classList.add('desk-open');
     // Focus the title, not a button: an Enter that opened the desk must not also press Close.
@@ -114,15 +137,50 @@ export function createDeskUI({
     if (ev.status === 'partial') { const p = doc.createElement('p'); p.className = 'legend'; p.textContent = 'Some calendars couldn\'t be reached, so this list may be incomplete.'; box.appendChild(p); }
   }
 
+  function canWalk() {
+    try { return !!hooks && hooks.canWalk(); } catch (_) { return false; }
+  }
+  function renderGuide() {
+    const walk = canWalk();
+    dialog.querySelectorAll('[data-go], [data-guide-run]').forEach((b) => { b.hidden = !walk; });
+    const note = $('hostWalkNote');
+    if (note) note.hidden = walk;
+    // Use verified calendar data only when it's helpful to someone's intention.
+    const next = hooks?.events()?.featured;
+    const event = $('hostNextEvent');
+    if (event) {
+      event.hidden = !next;
+      if (next) {
+        const text = $('hostNextEventText');
+        const line = `${next.badge === 'happening now' ? 'Happening now' : 'Next CharlestonHacks event'}: ${next.title} · ${next.when}`;
+        if (text.textContent !== line) text.textContent = line;
+      }
+    }
+  }
   function render() {
     renderAccount();
     renderEvents();
-    let walk = false;
-    try { walk = !!hooks && hooks.canWalk(); } catch (_) { /* the adventure isn't ready */ }
-    dialog.querySelectorAll('[data-go]').forEach((b) => { b.hidden = !walk; });
+    renderGuide();
   }
 
   dialog.addEventListener('click', (e) => {
+    const mode = e.target.closest('[data-desk-mode]');
+    if (mode) { showView(mode.dataset.deskMode); return; }
+    const intent = e.target.closest('[data-host-intent]');
+    if (intent && view === 'guide') { selectIntent(intent.dataset.hostIntent, true); return; }
+    if (e.target.closest('[data-host-events]')) {
+      showView('services');
+      const heading = $('deskH-happening');
+      if (heading) { heading.focus(); heading.scrollIntoView({ block: 'start' }); }
+      return;
+    }
+    if (e.target.closest('[data-guide-close]')) { close(); return; }
+    const suggested = e.target.closest('[data-guide-run]');
+    if (suggested && canWalk()) {
+      close();
+      hooks.run(suggested.dataset.guideRun);
+      return;
+    }
     const f = e.target.closest('[data-source-filter]');
     if (f) {
       const k = f.dataset.sourceFilter;
@@ -132,7 +190,7 @@ export function createDeskUI({
       return;
     }
     const go = e.target.closest('[data-go]');
-    if (go && hooks) {
+    if (go && canWalk()) {
       close();
       hooks.run('go to ' + go.dataset.go);
       if (go.dataset.thing) hooks.run('examine ' + go.dataset.thing);
@@ -152,7 +210,7 @@ export function createDeskUI({
   function openFromAddress() {
     if (win.location.hash !== '#desk') return false;
     try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search); } catch (_) {}
-    open();
+    open('services');
     return true;
   }
 

@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220j';
-import { createSolo } from './lantern.js?v=20261220j';
-import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220j';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220k';
+import { createSolo } from './lantern.js?v=20261220k';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220k';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -197,7 +197,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     porch: { name: 'Front Porch', exits: { n: 'lobby', in: 'lobby' },
       d: () => 'You are on the front porch of an old brick warehouse on a side street in Charleston. The porch {ceiling} is painted haint blue, the way porch ceilings here always are. A {swing} creaks in a breeze off the harbor. A worn {doormat} says HI, HACKER. The {door} to the north is propped open with a brick. Today\'s {newspaper} sticks out of a green {mailbox} by the steps.' },
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
-      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell: every member service, no puzzles. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
+      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
       d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}. [[THE LANTERN HOUR →|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
@@ -222,7 +222,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     newspaper: { n: ['newspaper', 'paper', 'news'], at: 'porch', fixed: 1, x: () => { readNews(); return null; } },
     door: { n: ['door', 'front door'], at: 'porch', fixed: 1, x: 'A heavy door propped open with a brick. Nobody remembers it ever being closed.' },
     lanyard: { n: ['lanyard', 'badge'], at: 'hidden', treasure: 1, x: 'A faded conference lanyard: CHARLESTON HACKER MEET 1989. A prop, but a lovely one.' },
-    host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal. It reads the real CharlestonHacks calendar and knows whether you\'re signed in. [[TALK TO HOST|talk to host]].' },
+    host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal and the personality behind the Member Desk. [[TALK TO HOST|talk to host]] for guidance or [[MEMBER SERVICES|desk]] for direct access.' },
     memberdesk: { n: ['member desk', 'front desk', 'bell', 'brass bell'], at: 'lobby', fixed: 1, x: () => { openDesk(); return null; } },
     swagrack: { n: ['swag rack', 'rack', 'tees', 'swag'], at: 'lobby', fixed: 1, x: () => { serviceDoor('swag'); return null; } },
     guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: () => (io.guestbook
@@ -327,8 +327,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     swag: /^(swag|swag vote|vote swag)$/, discord: /^discord$/, hackathon: /^(hackathon|ie hackathon)$/, lab: /^(experiments|sandbox experiments|lab)$/,
     theater: /^(theater|theatre|hacker theater|hacker theatre)$/, avatarGame: /^(avatar game|matching game|avatar matching game|card game)$/, posters: /^(posters|poster archive|poster)$/,
   };
-  function openDesk() {
-    if (io.desk) { io.desk.open(); out('You ring the brass bell. HOST slides the member desk across: every member service, one tap each. (Close it to come back here.)', 'amb'); }
+  function openDesk(view = 'services', intent = null) {
+    if (io.desk) {
+      io.desk.open(view, intent);
+      out(view === 'guide' ? 'HOST’s pixel face brightens. "What brings you to the Clubhouse today?"' : 'You ring the brass bell. HOST slides the member desk across: every member service, one tap each. (Close it to come back here.)', 'amb');
+    }
     else out(`Member services: ${door('ieWorkspace', 'Innovation Engine')} · ${door('bbs', 'Community Chat')} · ${door('discord', 'Discord')} · ${door('nearify', 'Nearify')} · ${door('news', 'News')} · ${door('posters', 'Posters')}`);
   }
 
@@ -501,8 +504,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       }
     }
     // The Member Desk opens from anywhere, in any mode: it is never taken as a name or a game move.
-    if (DESK_WORDS.test(raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim())) {
-      openDesk();
+    const deskWord = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim();
+    if (DESK_WORDS.test(deskWord) || HOST_WORDS.test(deskWord)) {
+      openDesk(HOST_WORDS.test(deskWord) ? 'guide' : 'services');
       if (mode === 'name') out('(The question above is still waiting for your answer.)', 'amb');
       return;
     }
@@ -785,7 +789,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`You wave at ${N(p)}, who ${pick(['waves back and grins.', 'does a little salute.', 'waves back with both hands.'])}`); yarn(p.id, 1, 'waved'); award('wave'); return undefined;
   }
   function ask(who, topic) {
-    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) return readEvents(); return host(); }
+    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) return readEvents(); return host(hostIntent(topic)); }
     if (/grue|gary/.test(who) && S.room === 'cellar' && lit()) return grue(topic);
     if (/duck/.test(who)) return duck();
     const p = findChar(who);
@@ -824,22 +828,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function othersElsewhere(p) {
     return Object.entries(p.counts || {}).map(([r, n]) => [r, n - (r === p.shown ? 1 : 0)]).filter(([r, n]) => n > 0 && r !== p.shown && ROOMS[r] && (r !== 'cellar' || S.flags.trap));
   }
-  function host() {
-    const id = real.identity();
-    const ev = real.events();
-    out(`HOST's pixel face brightens. "${hourET() < 12 ? 'Morning' : hourET() < 17 ? 'Afternoon' : 'Evening'}, ${S.name}."`);
-    out(id.state === 'member' ? `"You're signed in to CharlestonHacks as ${id.name}."` : id.state === 'checking' ? '"Still checking whether you\'re signed in."' : `"You're visiting without signing in. That's fine. [[SIGN IN|sign in]] if you want member doors."`);
-    if (ev.status === 'loading') out('"The calendar is still loading."');
-    else if (ev.featured) rich([`"Next real CharlestonHacks event: ${ev.featured.title}, ${ev.featured.when}." `, ...(ev.featured.link ? [{ text: ev.featured.linkLabel + ' ↗', href: ev.featured.link }] : [])]);
-    else out('"No CharlestonHacks event is on the calendar right now. The board has the rest." [[READ BOARD|read board]]');
-    const pr = presence();
-    if (pr.available && pr.status === 'visible') {
-      const n = Object.values(pr.counts || {}).reduce((a, b) => a + b, 0) - 1;
-      out(`"${n > 0 ? `${n} other ${n === 1 ? 'member is' : 'members are'} visible in the Clubhouse right now.` : 'You\'re the only member visible right now.'} Everyone marked ${CHARACTER_MARK} is a character." [[WHO|who]] · [[WHAT'S REAL|real]]`, 'amb');
-    } else if (pr.available) {
-      out(`"Members who choose to be visible show up in the panel. Press Appear to members here if you'd like to be seen. Everyone marked ${CHARACTER_MARK} is a character." [[WHO|who]] · [[WHAT'S REAL|real]]`, 'amb');
-    } else {
-      out('"I can\'t see who else is visiting. The Clubhouse doesn\'t share presence yet, so everyone wandering around in here is a character." [[WHO|who]] · [[WHAT\'S REAL|real]]', 'amb');
+  function host(intent = null) {
+    if (io.desk) openDesk('guide', intent);
+    else {
+      out('HOST’s pixel face brightens. "What brings you to the Clubhouse today?"');
+      out('[[EXPLORE THE SANDBOX|go to sandbox]] · [[VISIT THE LOUNGE|go to lounge]] · [[MAKE SOMETHING|go to workshop]] · [[FIND A PROJECT|unclaimed]] · [[MEMBER SERVICES|desk]]');
     }
     award('host'); return undefined;
   }
@@ -1092,7 +1085,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
-  Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more
+  Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more. HOST helps you choose where to begin.
   Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY, SIGN IN, REAL
   Guestbook: GUESTBOOK (read, anywhere), SIGN GUESTBOOK words (kept; members) · OLD PAGES, DOODLE words (fictional)
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
@@ -1229,7 +1222,7 @@ Not here yet:
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
     out('The CharlestonHacks Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
     out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
-    out('The Member Desk is in the lobby. Type [[DESK|desk]] from anywhere to open every member service; no puzzles needed.', 'amb');
+    out('The Member Desk is in the lobby. Type [[DESK|desk]] from anywhere to open every member service; no puzzles needed. [[HOST|host]] helps you find a place to start.', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); }
     else {

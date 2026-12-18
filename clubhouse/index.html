@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220j">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220k">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -28,7 +28,7 @@
       <h1 class="sr">CharlestonHacks Member Portal: the Clubhouse</h1>
       <div id="status">
         <span id="stRoom">The Clubhouse</span>
-        <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk">Desk</button>
+        <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk" aria-label="HOST — Member Desk" title="HOST — Member Desk">HOST</button>
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
         <span id="stScore"></span>
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
@@ -66,7 +66,7 @@
         <div id="nextEvent" class="line">Loading the calendar…</div>
         <p class="gb-openrow"><button id="guestbookOpen" type="button" class="link">Open the Guestbook</button> <span class="dim">community messages, kept</span></p>
         <nav class="doors" aria-label="Real CharlestonHacks destinations">
-          <button id="deskOpenPanel" type="button" class="link">Member Desk</button>
+          <button id="deskOpenPanel" type="button" class="link">HOST · Member Desk</button>
           <a href="/clubhouse/innovation-engine.html">Innovation Engine</a>
           <a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Nearify ↗<span class="sr"> (opens in a new tab)</span></a>
         </nav>
@@ -88,15 +88,60 @@
     </aside>
   </div>
   <dialog id="desk" class="desk" aria-labelledby="deskTitle">
-    <div class="desk-head"><h2 id="deskTitle" tabindex="-1" autofocus>Member Desk</h2><button type="button" id="deskClose" class="desk-close">Close</button></div>
-    <p class="legend">Every CharlestonHacks member service, one tap each. No puzzles needed; the adventure is still here when you close the desk.</p>
+    <div class="desk-head"><h2 id="deskTitle" tabindex="-1" autofocus>HOST <span class="desk-title-detail">· Member Desk</span></h2><button type="button" id="deskClose" class="desk-close">Close</button></div>
+    <div class="host-modes" role="group" aria-label="HOST's desk">
+      <button type="button" class="host-mode" data-desk-mode="guide" aria-pressed="false" aria-controls="deskGuide">Guide me</button>
+      <button type="button" class="host-mode" data-desk-mode="services" aria-pressed="true" aria-controls="deskServices">Member services</button>
+    </div>
     <p id="deskNote" class="desk-note" role="status" hidden>The Clubhouse adventure couldn't start in this browser. Every link on this desk still works.</p>
+    <section id="deskGuide" aria-labelledby="deskGuideTitle" hidden>
+      <div class="host-welcome">
+        <span class="host-screen" aria-hidden="true"><span class="host-eyes"><i></i><i></i></span><span class="host-mouth"></span></span>
+        <h3 id="deskGuideTitle">What brings you to the Clubhouse today?</h3>
+      </div>
+      <div class="host-intents" role="group" aria-label="Choose an intention">
+        <button type="button" data-host-intent="curiosity" aria-pressed="false" aria-controls="hostCuriosity">I'm curious about something.</button>
+        <button type="button" data-host-intent="connection" aria-pressed="false" aria-controls="hostConnection">I'd like to meet someone.</button>
+        <button type="button" data-host-intent="creation" aria-pressed="false" aria-controls="hostCreation">I want to make something.</button>
+        <button type="button" data-host-intent="contribution" aria-pressed="false" aria-controls="hostContribution">I'd like to contribute.</button>
+        <button type="button" data-host-intent="exploration" aria-pressed="false" aria-controls="hostExploration">I'm just looking around.</button>
+      </div>
+      <div class="host-answer" id="hostCuriosity" data-host-answer="curiosity" hidden>
+        <h4 tabindex="-1">Follow your curiosity.</h4>
+        <p>HOST: "Try the Sandbox. If you'd rather start with an idea, pull the lever on the Spark Machine in the Workshop. You don't need to know what you're building yet."</p>
+        <div class="host-actions"><button type="button" class="host-action" data-go="sandbox">Visit the Sandbox</button><button type="button" class="host-action" data-go="workshop" data-thing="spark machine">Find the Spark Machine</button><a href="/experimental.html?returnTo=clubhouse">Browse real experiments</a></div>
+      </div>
+      <div class="host-answer" id="hostConnection" data-host-answer="connection" hidden>
+        <h4 tabindex="-1">Start with a conversation.</h4>
+        <p>HOST: "The Lounge is a good place to start. You can see your connections on the Yarn Wall, or discover people at real events through Nearify."</p>
+        <div class="host-actions"><button type="button" class="host-action" data-go="lounge">Visit the Lounge</button><button type="button" class="host-action" data-guide-run="yarn wall">Open the Yarn Wall</button><a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Open Nearify ↗<span class="sr"> (opens in a new tab)</span></a></div>
+        <div id="hostNextEvent" class="host-next-event" hidden><p id="hostNextEventText"></p><button type="button" class="link" data-host-events>See the calendar</button></div>
+      </div>
+      <div class="host-answer" id="hostCreation" data-host-answer="creation" hidden>
+        <h4 tabindex="-1">Make a beginning.</h4>
+        <p>HOST: "Visit the Workshop with a rough idea. Start an idea card or look at the real projects on Innovation Engine. A first step is enough."</p>
+        <div class="host-actions"><button type="button" class="host-action" data-go="workshop">Visit the Workshop</button><button type="button" class="host-action" data-guide-run="new project">Start an idea card</button><a href="/clubhouse/innovation-engine.html">Open Innovation Engine</a></div>
+      </div>
+      <div class="host-answer" id="hostContribution" data-host-answer="contribution" hidden>
+        <h4 tabindex="-1">Find what needs you.</h4>
+        <p>HOST: "The Lost + Found tray holds real projects still waiting for their first teammate. The Workshop pegboard holds needs published by community organizations. See what speaks to you."</p>
+        <div class="host-actions"><button type="button" class="host-action" data-guide-run="unclaimed">Look in The Unclaimed</button><button type="button" class="host-action" data-go="workshop" data-thing="pegboard">Read community needs</button><a href="/clubhouse/innovation-engine.html">Browse Innovation Engine</a></div>
+      </div>
+      <div class="host-answer" id="hostExploration" data-host-answer="exploration" hidden>
+        <h4 tabindex="-1">Take your time.</h4>
+        <p>HOST: "There's no right way to visit. Look around, meet the characters and see what catches your eye. The Desk will be here whenever you need it."</p>
+        <div class="host-actions"><button type="button" class="host-action" data-guide-run="look">Look around</button><button type="button" class="host-action" data-guide-close>Return to the Clubhouse</button><a href="/news.html?returnTo=clubhouse">Read community stories</a></div>
+      </div>
+      <p id="hostWalkNote" class="legend" hidden>Room activities are available once your adventure is ready. The member services and direct links still work.</p>
+    </section>
+    <div id="deskServices">
+    <p class="legend">Every CharlestonHacks member service, one tap each. No puzzles needed.</p>
     <section class="desk-sec" aria-labelledby="deskAcctH"><h3 id="deskAcctH">Your account</h3>
       <p id="deskWho" class="line">Checking sign-in…</p>
       <p id="deskSignin" class="auth-row" hidden><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
       <p id="deskSignoutRow" hidden><button type="button" id="deskSignout" class="link">Sign out</button></p>
     </section>
-    <section class="desk-sec" aria-labelledby="deskH-happening"><h3 id="deskH-happening">Happening</h3>
+    <section class="desk-sec" aria-labelledby="deskH-happening"><h3 id="deskH-happening" tabindex="-1">Happening</h3>
       <p id="deskEventFilters" class="desk-filters" role="group" aria-label="Show events from" hidden><button type="button" class="desk-filter" data-source-filter="charlestonhacks" aria-pressed="true">★ CharlestonHacks</button><button type="button" class="desk-filter" data-source-filter="community" aria-pressed="true">Community</button> <span id="deskEventStatus" class="sr" aria-live="polite"></span></p>
       <div id="deskEvents" class="desk-evbox">Loading the calendar…</div>
       <ul class="desk-list">
@@ -136,9 +181,10 @@
         <li data-service="hacker-theater"><a href="/hackertheater/">Hacker Theater control room</a><span class="desk-blurb">The moderator control room from the Hacker Theater night: a presentation tool, not a member service.</span><button type="button" class="link desk-place" data-go="sandbox" data-thing="projector">Sandbox: projector</button></li>
       </ul>
     </details>
+    </div>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220j"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220j"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220k"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220k"></script>
 </body>
 </html>

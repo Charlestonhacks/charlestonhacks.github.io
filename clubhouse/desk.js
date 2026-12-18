@@ -97,6 +97,21 @@ export function servicesIn(room) { return SERVICES.filter((s) => s.place && s.pl
 /** The words that open the desk from the command line. */
 export const DESK_WORDS = /^(desk|member desk|the desk|open desk|open the desk|portal|member portal|members|menu|services|hub|member services|go to desk|use desk|ring bell|ring the bell)$/;
 
+/** HOST's optional guide, from anywhere; DESK still goes directly to member services. */
+export const HOST_WORDS = /^(host|guide me|ask host for help|open host)$/;
+
+/** Map a known conversational topic to a fixed guide choice. Unknown topics open
+ * the question rather than triggering an arbitrary command or a recommendation. */
+export function hostIntent(topic) {
+  const t = String(topic || '').trim().toLowerCase();
+  if (/^(curiosity|curious|learn|learning|experiment|experiments|sandbox|spark machine)$/.test(t)) return 'curiosity';
+  if (/^(connection|connect|people|meet someone|friends|nearify|lounge|yarn wall)$/.test(t)) return 'connection';
+  if (/^(creation|create|make|make something|building|build|idea|ideas|project|projects|innovation engine|workshop)$/.test(t)) return 'creation';
+  if (/^(contribution|contribute|help|volunteer|unclaimed|unclaimed projects|lost (?:and |\+ |& )?found|community needs|needs|pegboard)$/.test(t)) return 'contribution';
+  if (/^(exploration|explore|look around|characters|rooms|clubhouse)$/.test(t)) return 'exploration';
+  return null;
+}
+
 /**
  * The event context the former portal handed to Innovation Engine ("Follow up in Innovation Engine").
  * Same storage key and shape as assets/js/portal.js, so the workspace page reads either.
