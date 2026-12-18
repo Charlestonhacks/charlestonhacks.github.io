@@ -42,6 +42,29 @@ test('The Unclaimed tray only surfaces active projects with no teammates beyond 
   assert.deepEqual(parseWorkshop('unclaimed ideas').cmd, 'unclaimed');
 });
 
+test('character discovery is reached from an in-room conversation or a direct question, not remotely', () => {
+  const calls = [];
+  const io = { workshop: { command: () => null, discover: (character, options) => calls.push({ character, ...options }) } };
+  const h = harness({ io, saved: { v: 1, name: 'Sam', room: 'lobby', npc: { ama: { room: 'lobby' }, maya: { room: 'workshop' } } } });
+  h.run('talk to ama');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].character.id, 'ama');
+  assert.equal(calls[0].automatic, true);
+  assert.equal(calls[0].current(), true);
+  assert.match(h.text(), /Ama◇/);
+  h.run('look');
+  assert.equal(calls[0].current(), false, 'a new command invalidates the delayed tip');
+  // Restore the room fixture, in case the normal TALK move caused the character to wander.
+  h.game.load({ v: 1, name: 'Sam', room: 'lobby', npc: { ama: { room: 'lobby' }, maya: { room: 'workshop' } } });
+  h.run('ask ama about lost + found');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].automatic, false);
+  assert.equal(calls[1].current(), true);
+  h.run('ask maya about unclaimed');
+  assert.equal(calls.length, 2, 'the character must be in the room');
+  assert.equal(calls[1].current(), false);
+});
+
 test('Lost + Found returns reveal character stories and keep track of objects still out', () => {
   const saved = { v: 1, name: 'Sam', room: 'lobby', npc: { june: { room: 'lounge' } } };
   const h = harness({ saved });

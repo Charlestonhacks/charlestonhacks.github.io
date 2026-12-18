@@ -108,6 +108,29 @@ export function unclaimedProjects(projects) {
     && ['open', 'active'].includes(p.status));
 }
 
+export const UNCLAIMED_TOKENS = ['FOLDED NOTE', 'BRASS KEY', 'UNFINISHED PIECE', 'GLASS MARBLE'];
+
+/** Recommend only real, actionable entries actually displayed in the tray.
+ * Prefer a new discovery, then the member's listed skills, then the character's
+ * fictional interests. The token is the one used by the tray for that snapshot.
+ */
+export function unclaimedSuggestions(projects, interests = [], seen = new Set()) {
+  return unclaimedProjects(projects).slice(0, LIMITS.list)
+    .map((project, i) => ({ project, token: UNCLAIMED_TOKENS[i % UNCLAIMED_TOKENS.length] }))
+    .filter(({ project }) => !project.yours && !project.member && !project.requested)
+    .sort((a, b) => Number(seen.has(a.project.id)) - Number(seen.has(b.project.id))
+      || (b.project.matches?.length || 0) - (a.project.matches?.length || 0)
+      || overlap(b.project.skills, interests).length - overlap(a.project.skills, interests).length);
+}
+
+/** A missing project isn't proof that somebody joined. Only an accepted
+ * non-creator teammate on a freshly visible project confirms that change.
+ */
+export function foundTeammate(project) {
+  return !!(project?.creatorId && Array.isArray(project.teamIds)
+    && project.teamIds.some((id) => id && id !== project.creatorId));
+}
+
 /** Skills wanted across projects and opportunities, with how many ask for each. */
 export function skillDemand(projects, opportunities) {
   const tally = new Map();
@@ -228,11 +251,11 @@ export function createWorkshopData({ getClient, now = () => Date.now() }) {
     return { ok: true, mine };
   }
 
-  async function loadBoard(force = false) {
+  async function loadBoard(force = false, { remember = true } = {}) {
     const g = gen;
     const mine = await profile(g);
     if (!mine) return null;
-    if (!force && board && board.me.id === mine.id && now() - boardAt < CACHE_MS) return board;
+    if (!force && remember && board && board.me.id === mine.id && now() - boardAt < CACHE_MS) return board;
     const c = await sb();
     const nowIso = new Date(now()).toISOString();
     const [pr, op] = await Promise.all([
@@ -271,9 +294,11 @@ export function createWorkshopData({ getClient, now = () => Date.now() }) {
     });
     const interested = new Set((intr.data || []).map((x) => x.opportunity_id));
     const opportunities = op.error ? [] : (op.data || []).map((r) => shapeOpportunity(r, now())).filter(Boolean).map((o) => ({ ...o, interested: interested.has(o.id) }));
-    board = { projects: rankProjects(projects, mine.skills), opportunities, me: mine, oppsOk: !op.error };
-    boardAt = now();
-    return board;
+    const snapshot = { projects: rankProjects(projects, mine.skills), opportunities, me: mine, oppsOk: !op.error };
+    // A tip which was requested in passing must not replace a newer board or
+    // repopulate the cache after a join write while the member keeps playing.
+    if (remember) { board = snapshot; boardAt = now(); }
+    return snapshot;
   }
 
   /**

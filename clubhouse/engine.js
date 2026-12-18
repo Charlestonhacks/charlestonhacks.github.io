@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220i';
-import { createSolo } from './lantern.js?v=20261220i';
-import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220i';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220j';
+import { createSolo } from './lantern.js?v=20261220j';
+import { DESK_WORDS, SERVICE_DOORS } from './desk.js?v=20261220j';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -163,6 +163,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   let S; // the adventure; set once the rooms below exist
   let mode = 'name';
   let last = '';
+  let commandSerial = 0; // late character discoveries must not interrupt a newer conversation
 
   const out = (text, cls) => io.print({ kind: 'text', text, cls });
   const rich = (parts, cls) => io.print({ kind: 'rich', parts, cls });
@@ -172,6 +173,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (r && r.newer) adopt(r.newer, 'Your adventure moved on in another tab, so this one caught up.');
   }
   function adopt(saved, message) {
+    commandSerial++;
     S = normalize(saved);
     last = '';
     mode = S.name ? 'normal' : 'name';
@@ -487,6 +489,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function run(input) {
     const raw = String(input || '').replace(/[[\]{}()<>]/g, '').trim().slice(0, 240);
     if (!raw) return;
+    commandSerial++;
     out('> ' + raw, 'cmd');
     // The Guestbook needs no gameplay: GUESTBOOK / SIGN GUESTBOOK work even at the name and interest prompts.
     if (io.guestbook && (mode === 'name' || mode === 'tags' || mode === 'sign')) {
@@ -747,6 +750,15 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
 
   /* ---- characters (all fictional) */
+  // The engine supplies only the fictional speaker and conversation context. The
+  // Workshop owns the member-only reads and renders any real data as plain text.
+  function discoverUnclaimed(p, automatic) {
+    if (!io.workshop?.discover) return false;
+    const serial = commandSerial;
+    const room = S.room;
+    io.workshop.discover(p, { automatic, current: () => commandSerial === serial && mode === 'normal' && S.room === room });
+    return true;
+  }
   function talk(w) {
     if (/host|crt/.test(w)) { if (S.room !== 'lobby') { out('HOST is at the lobby desk.'); return false; } return host(); }
     if (/kettle|machine/.test(w)) { if (S.room !== 'lounge') { out('Kettle is in the lounge.'); return false; } out('Kettle◇: "' + pick(['Order something. I get lonely between rushes.', 'Bring one to someone. That\'s how this place works.']) + '" [[ORDER|order]]'); return undefined; }
@@ -759,9 +771,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!S.flags['met_' + p.id]) {
       S.flags['met_' + p.id] = 1;
       out(`${N(p)}: "${p.hi}"`); out(`${N(p)}: "${p.proj}"`);
-      out(`Ask about ${Object.keys(p.ask).map((k) => `[[${k}|ask ${p.id} about ${k}]]`).join(' or ')}. (${N(p)} is a Clubhouse character, not a community member.)`, 'amb');
+      out(`Ask about ${[...Object.keys(p.ask), ...(io.workshop?.discover ? ['unclaimed'] : [])].map((k) => `[[${k}|ask ${p.id} about ${k}]]`).join(' or ')}. (${N(p)} is a Clubhouse character, not a community member.)`, 'amb');
       yarn(p.id, 1, 'first met'); award('talk');
     } else { out(`${N(p)}: "${pick(p.lines)}"`); yarn(p.id, 1, 'caught up'); }
+    discoverUnclaimed(p, true);
     return undefined;
   }
   function wave(w) {
@@ -777,6 +790,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (/duck/.test(who)) return duck();
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
+    if (/^(?:unclaimed(?: (?:projects|ideas|tray))?|lost (?:(?:and|\+|&) )?found(?: box)?|box|tray)$/.test(topic) && discoverUnclaimed(p, false)) return false;
     const returnedIndex = LOST.findIndex(([, , owner], i) => owner === p.id && S.returned.includes('lost' + i));
     const returnedStory = returnedIndex >= 0 ? LOST_STORIES['lost' + returnedIndex] : null;
     if (returnedStory && topic.includes(returnedStory.topic)) { out(returnedStory.followup); yarn(p.id, 1, 'shared the story behind the returned ' + returnedStory.topic); return undefined; }

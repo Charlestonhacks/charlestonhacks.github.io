@@ -13,8 +13,8 @@
  *    against fresh Innovation Engine data before it is sent, and withdrawn if the idea card changes.
  *  - One write at a time; an unclear outcome is checked before anything is claimed.
  */
-import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220i';
-import { safeHttps } from './real-core.js?v=20261220i';
+import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, unclaimedSuggestions, foundTeammate, UNCLAIMED_TOKENS, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220j';
+import { safeHttps } from './real-core.js?v=20261220j';
 
 const TUBE = [
   'The brass tube hisses and coughs up a canister.',
@@ -24,6 +24,19 @@ const TUBE = [
 ];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === 'object') freeze(v); }); return Object.freeze(o); };
+
+// Fictional voices, not endorsements or messages from actual members.
+const DISCOVERY_VOICES = {
+  ama: { interests: ['design', 'civic tech', 'writing'], hint: 'Sometimes what is lost is a chance to meet someone. There is a tray in the Lost + Found for projects still looking for their first teammate.', intro: 'This one might be a good conversation starter.' },
+  maya: { interests: ['hardware', 'electronics', 'radio', 'IoT', 'climate'], hint: 'The little tray in the Lost + Found is for things that need another pair of hands, not spare resistors.', intro: 'I like things that are still being figured out. Take a look at this one.' },
+  dev: { interests: ['AI', 'ML', 'React', 'JavaScript', 'web', 'Python'], hint: 'There is a tray in the Lost + Found for projects still looking for someone to pair with.', intro: 'Here is something you could explore without having to write the whole thing alone.' },
+  rosa: { interests: ['art', 'design', 'music', 'UX', 'UI'], hint: 'The little objects in the Lost + Found tray are like invitations. A new perspective can change the whole shape of a project.', intro: 'Imagine what another perspective could do for this.' },
+  theo: { interests: ['startups', 'business', 'design', 'food', 'product'], hint: 'Some ideas need a conversation before they need a pitch deck. Try the Unclaimed tray in the Lobby.', intro: 'Forget the slide deck. This looks like a place to start a conversation.' },
+  june: { interests: ['React', 'web', 'JavaScript', 'games', 'writing'], hint: 'The Lost + Found tray has a place for projects looking for a first teammate. You don’t have to know everything to take a look.', intro: 'You don’t have to have it all figured out. This one might be worth opening.' },
+  bit: { interests: ['retro', 'games', 'radio', 'hardware', 'programming'], hint: 'The new tray in the Lost + Found is for projects waiting for a second caller.', intro: 'Incoming signal. Might be worth answering.' },
+  leo: { interests: ['music', 'audio', 'hardware', '3D printing'], hint: 'The Lost + Found tray is for projects still waiting to find someone to play alongside.', intro: 'A solo can turn into a duet. This one caught my eye.' },
+};
+const DISCOVERY_PAUSE = 3 * 60 * 1000;
 
 export function createWorkshopUI({
   doc = document,
@@ -37,6 +50,7 @@ export function createWorkshopUI({
   onChange = () => {},
   onEvent = () => {}, // (name, params) => void: usage counts (analytics.js), never content
   data = createWorkshopData({ getClient }),
+  now = () => Date.now(), // session-only pacing for unsolicited character tips
 }) {
   let epoch = 0; // bumped on reset (sign-out, account switch)
   let draft = null; // { title, description, skills[] }
@@ -45,6 +59,11 @@ export function createWorkshopUI({
   let shown = { projects: [], opportunities: [] }; // what typed numbers refer to
   let busy = false;
   let confirming = false;
+  let discoveryInFlight = false; // a passing tip must not block an explicit Workshop action
+  let nextDiscoveryAt = 0;
+  let introducedTray = false;
+  const discovered = new Set(); // account-scoped, in memory only
+  const lastDiscovery = new Map(); // character id -> last real project id
 
   /* ---- drawing (textContent only) */
   function line(parts, cls = '', at = epoch) {
@@ -159,20 +178,92 @@ export function createWorkshopUI({
       quiet('Only real projects with verified team membership appear here. Fictional character notes are kept separate.', at);
       return;
     }
-    const tokens = ['FOLDED NOTE', 'BRASS KEY', 'UNFINISHED PIECE', 'GLASS MARBLE'];
     list.slice(0, LIMITS.list).forEach((p, i) => {
       const teammates = p.skills.length ? `looking for ${p.skills.join(', ')}` : 'open to another perspective';
-      line([`[${tokens[i % tokens.length]}] `, { strong: p.title },
+      line([`[${UNCLAIMED_TOKENS[i % UNCLAIMED_TOKENS.length]}] `, { strong: p.title },
         `\n  started by ${p.creator || 'a member'} · creator is the only team member`,
         p.description ? `\n  ${p.description}` : '',
         `\n  ${teammates} · `,
         { cmd: `project ${p.id}`, label: 'OPEN' },
         ' ',
-        p.yours ? { dim: 'YOUR PROJECT' } : { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
+        p.yours ? { dim: 'YOUR PROJECT' } : p.member ? { dim: 'ON THE TEAM' } : p.requested ? { dim: 'REQUEST PENDING' } : { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
     });
     quiet('These are real Innovation Engine projects. ASK TO JOIN sends a pending request to the creator; it does not add you automatically.', at);
     line([{ cmd: 'projects', label: 'ALL PROJECTS' }, { href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
   }, { force: true });
+  /** A character can point out a real project; they never join or send anything.
+   * Unsolicited tips are spaced out, and explicit questions always refresh the
+   * same member board as the tray. No timer, background polling or new storage.
+   */
+  async function discover(character, { automatic = false, current = () => true } = {}) {
+    const voice = DISCOVERY_VOICES[character.id];
+    if (!voice || !current()) return;
+    const speaker = character.name + '◇';
+    const ask = { cmd: `ask ${character.id} about unclaimed`, label: 'ASK ABOUT THE UNCLAIMED' };
+    const tray = { cmd: 'unclaimed', label: 'LOOK IN THE BOX' };
+    const id = identity();
+    const at = epoch;
+    const valid = () => {
+      const live = identity();
+      return at === epoch && current() && live.state === id.state && live.userId === id.userId;
+    };
+    if (automatic && (now() < nextDiscoveryAt || discoveryInFlight || busy || confirming || pending || draft || id.state === 'checking')) return;
+    if (automatic) nextDiscoveryAt = now() + DISCOVERY_PAUSE;
+    if (id.state !== 'member') {
+      if (automatic) {
+        if (!introducedTray) { introducedTray = true; line([`${speaker}: "${voice.hint}" `, ask], 'amb', at); }
+      } else {
+        line([`${speaker}: "${voice.hint}"`], '', at);
+        if (id.state === 'checking') quiet('Your sign-in is still being checked. Ask again in a moment.', at);
+        else if (['visitor', 'unknown'].includes(id.state)) line(['Real Innovation Engine projects are for signed-in members. ', { cmd: 'sign in', label: 'SIGN IN' }], '', at);
+        else line(['An active Innovation Engine member profile is needed. ', { href: IE_LINKS.home, label: 'Innovation Engine' }], '', at);
+      }
+      return;
+    }
+    if (busy || confirming) {
+      if (!automatic) say(`${speaker}: "The tube is still busy. Ask me again in a moment."`, 'amb', at);
+      return;
+    }
+    nextDiscoveryAt = now() + DISCOVERY_PAUSE;
+    if (automatic) discoveryInFlight = true; else busy = true;
+    try {
+      const b = await data.loadBoard(true, { remember: !automatic });
+      if (!valid()) return;
+      if (!b || (id.userId && b.me?.userId !== id.userId)) {
+        if (!automatic) say(`${speaker}: "I can’t open the member tray just now. Try signing in again."`, 'amb', at);
+        return;
+      }
+      const previous = b.projects.find((p) => p.id === lastDiscovery.get(character.id));
+      if (foundTeammate(previous)) {
+        line([`${speaker}: "Remember `, { strong: previous.title }, '? It has a teammate now. Nice to see something find its people." ', tray], 'amb', at);
+        lastDiscovery.delete(character.id);
+      }
+      const suggestions = unclaimedSuggestions(b.projects, voice.interests, discovered);
+      const suggestion = automatic ? suggestions.find(({ project }) => !discovered.has(project.id)) : suggestions[0];
+      if (!suggestion) {
+        if (!automatic) line([`${speaker}: "Nothing new for you to take on in the tray right now. It changes as people join or start projects." `, tray], '', at);
+        else if (!introducedTray) line([`${speaker}: "${voice.hint}" `, ask], 'amb', at);
+        introducedTray = true;
+        return;
+      }
+      const { project: p, token } = suggestion;
+      line([`${speaker}: "${voice.intro}" `, { dim: `[${token}]` }, ' ', { strong: p.title },
+        p.skills.length ? ` · Looking for: ${p.skills.join(', ')}` : '',
+        p.matches?.length ? ` · Your profile lists: ${p.matches.join(', ')}` : '',
+        '\n  ', { cmd: `project ${p.id}`, label: 'OPEN PROJECT', aria: `Open ${p.title}` }, tray, { ...ask, label: 'ASK FOR ANOTHER' },
+        '\n  ', { dim: 'Real Innovation Engine project · fictional character tip' }], automatic ? 'amb' : '', at);
+      discovered.add(p.id);
+      lastDiscovery.set(character.id, p.id);
+      introducedTray = true;
+    } catch (e) {
+      if (e instanceof Stale || !valid()) return;
+      if (!automatic) line([`${speaker}: "I can’t check the tray right now. The tube is quiet." `, ask], 'amb', at);
+    } finally {
+      if (at === epoch) { if (automatic) discoveryInFlight = false; else busy = false; }
+      onChange();
+    }
+  }
+
   const helpWanted = () => withBoard((b, at) => {
     listProjects(b.projects.filter((p) => p.skills.length && !p.yours && !p.member), { title: 'HELP WANTED · projects asking for skills', empty: 'No project is asking for specific skills right now.' }, at);
     if (!b.me.skills.length) quiet('Add skills to your Innovation Engine profile and the board will put your best matches first.', at);
@@ -418,10 +509,11 @@ export function createWorkshopUI({
   }
 
   return {
+    discover,
     hasDraft: () => !!draft,
     isPending: () => !!pending,
     /** Sign-out or account switch: drop everything, including results still on their way. */
-    reset() { epoch += 1; draft = null; draftRev += 1; pending = null; shown = { projects: [], opportunities: [] }; busy = false; confirming = false; data.reset(); onChange(); },
+    reset() { epoch += 1; discoveryInFlight = false; nextDiscoveryAt = 0; introducedTray = false; discovered.clear(); lastDiscovery.clear(); draft = null; draftRev += 1; pending = null; shown = { projects: [], opportunities: [] }; busy = false; confirming = false; data.reset(); onChange(); },
     /** Chips for the mobile controls. */
     chips(room) {
       if (pending) return [{ c: 'confirm', label: 'CONFIRM' }, { c: 'cancel', label: 'CANCEL' }];

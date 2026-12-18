@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse, skillList, skillKey, overlap, rankProjects, skillDemand, findCollaborators, checkDraft, shapeProject, shapeOpportunity, createWorkshopData, definite, Stale } from '../clubhouse/workshop.js';
+import { createWorkshopUI } from '../clubhouse/workshop-ui.js';
+import { parse, skillList, skillKey, overlap, rankProjects, skillDemand, findCollaborators, checkDraft, shapeProject, shapeOpportunity, unclaimedSuggestions, foundTeammate, createWorkshopData, definite, Stale } from '../clubhouse/workshop.js';
 
 const ME = { id: '11111111-1111-4111-8111-111111111111', user: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
 const P1 = '22222222-2222-4222-8222-222222222222';
@@ -311,3 +312,171 @@ test('one write at a time', async () => {
   assert.deepEqual([a.ok, b.why], [true, 'busy']);
 });
 function P3() { return '99999999-9999-4999-8999-999999999999'; }
+
+
+const waiting = (id, title, extra = {}) => ({
+  id, title, status: 'active', creatorId: OTHER, teamIds: [OTHER], skills: [], matches: [],
+  ...extra,
+});
+const AMA = { id: 'ama', name: 'Ama' };
+const MAYA = { id: 'maya', name: 'Maya' };
+
+test('character discovery ranks unseen actionable tray projects, preserving their physical tokens', () => {
+  const list = [
+    waiting('a', 'Design', { skills: ['design'] }),
+    waiting('b', 'Electronics', { skills: ['electronics'] }),
+    waiting('c', 'React', { skills: ['React'], matches: ['React'] }),
+    waiting('d', 'Pending', { requested: true }),
+    waiting('e', 'Yours', { yours: true }),
+    waiting('f', 'Already has a teammate', { teamIds: [OTHER, ME.id] }),
+    waiting('g', 'Unknown membership', { teamIds: undefined }),
+    waiting('h', 'Closed', { status: 'closed' }),
+  ];
+  assert.deepEqual(unclaimedSuggestions(list, ['electronics']).map(({ project, token }) => [project.id, token]), [
+    ['c', 'UNFINISHED PIECE'], ['b', 'BRASS KEY'], ['a', 'FOLDED NOTE'],
+  ]);
+  assert.deepEqual(unclaimedSuggestions(list, ['electronics'], new Set(['c'])).map(({ project }) => project.id), ['b', 'a', 'c']);
+  assert.equal(foundTeammate(list[5]), true);
+  assert.equal(foundTeammate(list[0]), false);
+  assert.equal(foundTeammate(undefined), false);
+  assert.equal(foundTeammate(list[6]), false);
+});
+
+function discoveryHarness({ projects = [], state = 'member', load } = {}) {
+  let id = { state, userId: state === 'member' ? ME.user : null };
+  let time = 1_000_000;
+  let rows = projects;
+  const lines = [];
+  const reads = [];
+  const node = (tag, content = '') => ({
+    tag, children: [], dataset: {}, className: '', content,
+    appendChild(child) { this.children.push(child); },
+    setAttribute() {},
+    get textContent() { return this.content + this.children.map((child) => child.textContent).join(''); },
+    set textContent(text) { this.content = text; this.children = []; },
+  });
+  const data = {
+    async loadBoard(force) { reads.push(force); return load ? load() : { projects: rows, me: { userId: ME.user } }; },
+    reset() {},
+  };
+  const ui = createWorkshopUI({
+    doc: { createElement: node, createTextNode: (text) => node('#text', text) },
+    append: (p) => lines.push(p), identity: () => id, data, now: () => time,
+  });
+  return {
+    ui, reads, lines, text: () => lines.map((p) => p.textContent).join('\n'),
+    commands: () => lines.flatMap((p) => p.children.map((c) => c.dataset.c).filter(Boolean)),
+    clear: () => { lines.length = 0; },
+    setProjects: (p) => { rows = p; },
+    advance: (ms) => { time += ms; },
+    switchAccount: () => { id = { state: 'member', userId: 'other-account' }; ui.reset(); },
+  };
+}
+
+test('a fictional character points to a real project without a write or automatic join', async () => {
+  const h = discoveryHarness({ projects: [waiting(P1, '<literal title>', { skills: ['design'], matches: ['design'] })] });
+  await h.ui.discover(AMA, { automatic: true });
+  assert.deepEqual(h.reads, [true]);
+  assert.match(h.text(), /Ama◇: .*FOLDED NOTE.*<literal title>.*Your profile lists: design/s);
+  assert.match(h.text(), /Real Innovation Engine project · fictional character tip/);
+  assert.deepEqual(h.commands(), [`project ${P1}`, 'unclaimed', 'ask ama about unclaimed']);
+  assert.equal(h.ui.isPending(), false);
+  h.clear();
+  await h.ui.discover(MAYA, { automatic: true });
+  assert.deepEqual(h.reads, [true], 'ordinary conversations are paced');
+  assert.equal(h.text(), '');
+  await h.ui.discover(MAYA);
+  assert.deepEqual(h.reads, [true, true], 'a direct question always refreshes');
+  assert.match(h.text(), /Maya◇/);
+});
+
+test('character discovery never fetches member data for a visitor or makes up projects', async () => {
+  const h = discoveryHarness({ state: 'visitor', projects: [waiting(P1, 'Member secret')] });
+  await h.ui.discover(AMA, { automatic: true });
+  assert.match(h.text(), /Lost \+ Found/);
+  assert.deepEqual(h.commands(), ['ask ama about unclaimed']);
+  await h.ui.discover(AMA);
+  assert.match(h.text(), /signed-in members/);
+  assert.ok(h.commands().includes('sign in'));
+  assert.deepEqual(h.reads, []);
+  assert.doesNotMatch(h.text(), /Member secret/);
+  const empty = discoveryHarness();
+  await empty.ui.discover(MAYA);
+  assert.match(empty.text(), /Nothing new for you to take on/);
+  assert.deepEqual(empty.commands(), ['unclaimed']);
+});
+
+test('character acknowledges a verified new teammate, not a missing project or a pending request', async () => {
+  const h = discoveryHarness({ projects: [waiting(P1, 'Harbor sensors')] });
+  await h.ui.discover(MAYA);
+  h.clear();
+  h.setProjects([]);
+  await h.ui.discover(MAYA);
+  assert.doesNotMatch(h.text(), /has a teammate now/);
+  h.clear();
+  h.setProjects([waiting(P1, 'Harbor sensors', { requested: true })]);
+  await h.ui.discover(MAYA);
+  assert.doesNotMatch(h.text(), /has a teammate now/);
+  assert.ok(!h.commands().includes(`project ${P1}`), 'no repeated invitation for a pending join');
+  h.clear();
+  h.setProjects([waiting(P1, 'Harbor sensors', { teamIds: [OTHER, ME.id] })]);
+  await h.ui.discover(MAYA);
+  assert.match(h.text(), /Remember Harbor sensors\? It has a teammate now/);
+  h.clear();
+  await h.ui.discover(MAYA);
+  assert.doesNotMatch(h.text(), /has a teammate now/, 'transition is acknowledged once');
+});
+
+test('discovery repeats neither a surfaced project automatically nor an old account or conversation result', async () => {
+  const h = discoveryHarness({ projects: [waiting(P1, 'Only project')] });
+  await h.ui.discover(AMA, { automatic: true });
+  h.clear(); h.advance(4 * 60 * 1000);
+  await h.ui.discover(MAYA, { automatic: true });
+  assert.equal(h.text(), '');
+  h.setProjects([waiting(P1, 'Only project'), waiting(P2, 'New arrival')]);
+  h.advance(4 * 60 * 1000);
+  await h.ui.discover(MAYA, { automatic: true });
+  assert.match(h.text(), /New arrival/);
+  assert.doesNotMatch(h.text(), /Only project/);
+  let resolve;
+  const pending = discoveryHarness({ load: () => new Promise((r) => { resolve = r; }) });
+  let current = true;
+  const first = pending.ui.discover(AMA, { current: () => current });
+  current = false;
+  resolve({ projects: [waiting(P1, 'Old conversation')], me: { userId: ME.user } });
+  await first;
+  assert.equal(pending.text(), '');
+  const second = pending.ui.discover(AMA);
+  pending.switchAccount();
+  resolve({ projects: [waiting(P1, 'Old account')], me: { userId: ME.user } });
+  await second;
+  assert.equal(pending.text(), '');
+});
+
+
+test('a passing read cannot replace the cached board or block an explicit question', async () => {
+  let title = 'Original board';
+  const client = fakeClient({ tables: {
+    community: (call) => call.ops.some((o) => o[0] === 'maybeSingle') ? profileRow : { data: [], error: null },
+    projects: () => ({ data: [{ id: P1, title, status: 'active', creator_id: OTHER }], error: null }),
+  } });
+  const data = createWorkshopData({ getClient: async () => client });
+  assert.equal((await data.loadBoard()).projects[0].title, 'Original board');
+  title = 'Tip snapshot';
+  assert.equal((await data.loadBoard(true, { remember: false })).projects[0].title, 'Tip snapshot');
+  assert.equal((await data.loadBoard()).projects[0].title, 'Original board');
+
+  const replies = [];
+  const h = discoveryHarness({ load: () => new Promise((resolve) => replies.push(resolve)) });
+  let current = true;
+  const passing = h.ui.discover(AMA, { automatic: true, current: () => current });
+  current = false;
+  const explicit = h.ui.discover(MAYA);
+  assert.equal(replies.length, 2, 'a slow unsolicited tip never blocks an explicit question');
+  replies[1]({ projects: [waiting(P2, 'Explicit result')], me: { userId: ME.user } });
+  await explicit;
+  replies[0]({ projects: [waiting(P1, 'Late result')], me: { userId: ME.user } });
+  await passing;
+  assert.match(h.text(), /Explicit result/);
+  assert.doesNotMatch(h.text(), /Late result/);
+});
