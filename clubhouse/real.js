@@ -51,6 +51,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   let identity = { state: 'checking', name: '' };
   let needs = { status: 'loading', items: [] };
   let news = { status: 'loading', items: [] };
+  let github = { status: 'loading', items: [] };
   let client = null;
   let identityRun = 0;
 
@@ -118,6 +119,23 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     onChange('news');
   }
 
+  async function refreshGithub() {
+    try {
+      const headers = { Accept: 'application/vnd.github+json' };
+      const [rr, pr] = await Promise.all([
+        fetchPage('https://api.github.com/repos/Charlestonhacks/charlestonhacks.github.io/releases?per_page=5', { headers, cache: 'no-cache' }),
+        fetchPage('https://api.github.com/repos/Charlestonhacks/charlestonhacks.github.io/pulls?state=closed&sort=updated&direction=desc&per_page=20', { headers, cache: 'no-cache' }),
+      ]);
+      if (!rr?.ok || !pr?.ok) throw new Error('GitHub activity unavailable');
+      const [releases, pulls] = await Promise.all([rr.json(), pr.json()]);
+      const items = [];
+      (Array.isArray(releases) ? releases : []).forEach((r) => { const url=safeHttps(r.html_url); if(url&&r.name) items.push({type:'Release',title:String(r.name).slice(0,180),detail:[r.tag_name,r.published_at?.slice(0,10)].filter(Boolean).join(' · '),url}); });
+      (Array.isArray(pulls) ? pulls : []).filter((p)=>p.merged_at).slice(0,8).forEach((p)=>{const url=safeHttps(p.html_url);if(url&&p.title)items.push({type:'Build update',title:String(p.title).slice(0,180),detail:p.merged_at.slice(0,10),url});});
+      github={status:'ok',items:items.slice(0,12)};
+    } catch (_) { github={status:'unavailable',items:[]}; }
+    onChange('github');
+  }
+
   async function getClient() {
     if (client) return client;
     const mod = await loadClient();
@@ -170,6 +188,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   async function start() {
     refreshEvents();
     refreshNews();
+    refreshGithub();
     await refreshIdentity();
     refreshNeeds();
     try {
@@ -194,5 +213,6 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     identity: () => identity,
     needs: () => needs,
     news: () => news,
+    github: () => github,
   };
 }
