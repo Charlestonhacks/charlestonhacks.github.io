@@ -493,4 +493,13 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
 @media(max-width:480px){ .newsletter-head { align-items:flex-start; } .newsletter-head h2 { font-size:22px; } .newsletter-actions button { flex:1 1 100%; } }
 
 .newsletter-actions { margin-top:8px; }
+.newsletter-devpost-browser { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
+.newsletter-devpost-browser .newsletter-field { flex:1 1 220px; }
+.newsletter-devpost-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; align-items:end; }
+.newsletter-devpost-form .newsletter-field:nth-child(3) { grid-column:1 / -1; }
+.newsletter-devpost-form button { justify-self:start; }
+.newsletter-devpost-form textarea { min-height:82px; }
+.newsletter-devpost-form .legend { color:var(--dim); font-size:14px; }
+.newsletter-devpost-browser select { width:100%; min-width:0; border:1px solid var(--line); border-radius:5px; padding:9px; background:#080503; color:var(--hi); font:inherit; font-size:18px; }
+@media(max-width:480px){ .newsletter-devpost-form { grid-template-columns:minmax(0,1fr); } .newsletter-devpost-form .newsletter-field:nth-child(3) { grid-column:auto; } }
 #newsletterAiBrief { border-color:var(--hi); }
