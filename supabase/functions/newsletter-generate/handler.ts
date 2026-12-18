@@ -2,7 +2,7 @@ import {
   buildNewsletterPrompt,
   normalizeNewsletterItems,
   validateNewsletterDraft,
-} from "../../../clubhouse/newsletter-ai-core.js";
+} from "./core.js";
 
 export const FREE_TEXT_MODELS = new Set([
   "gemini-3.5-flash-lite",
