@@ -52,7 +52,7 @@ a.door, .doors a { color: var(--real); text-shadow: 0 0 6px #3f9a; text-decorati
 #chips .chip-more-list button { font-size: 17px; }
 
 /* mural & effects */
-.m-sky { color: #26304d; } .m-moon { color: #f4f1e8; } .m-star, .m-yellow { color: #ffd166; } .m-teal { color: #4fe0c8; }
+.m-sky { color: #26304d; } .m-moon { color: #f4f1e8; } .m-star { color: #ffd166; } .m-yellow { color: #ffe09a; } .m-teal { color: #4fe0c8; }
 .m-leaf { color: #3a8d4a; } .m-trunk { color: #8a5a33; } .m-pink { color: #ff9ed2; } .m-blue { color: #6fd3ff; }
 .m-green { color: #8ef0b5; } .m-red { color: #ff8a65; } .m-violet { color: #b39dff; }
 .reels { color: var(--hi); }
@@ -384,3 +384,33 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
   .theremin-rhythm-controls label:first-child { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; }
   #thereminBeatReadout { flex: 1 1 auto; }
 }
+
+
+/* Rosa's Mural Studio: local pixel art, keyboard grid and touch drawing. */
+.mural-studio { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); margin: auto; padding: 18px; background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px #000; }
+.mural-studio::backdrop { background: #0b0603df; }
+.mural-studio-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 12px; }
+.mural-studio h2 { margin: 0; font: inherit; color: var(--hi); font-size: 32px; line-height: 1.05; }
+.mural-studio p { margin: 0 0 8px; }
+.mural-prompt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+.mural-prompt div { flex: 1 1 240px; }
+.mural-prompt p { color: var(--hi); margin: 0; }
+.mural-tools, .mural-palette { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.mural-tools button, .mural-brush, #muralExport { min-height: 44px; background: #29190b; color: var(--hi); border: 1px solid #ffb34766; border-radius: 6px; padding: 4px 10px; font: inherit; }
+.mural-tools button[aria-pressed="true"], .mural-brush[aria-pressed="true"] { border-color: var(--hi); background: #ffb34724; box-shadow: inset 0 -2px var(--ink); }
+.mural-tools button:disabled { opacity: .45; cursor: default; }
+.mural-tools [hidden] { display: none; }
+.mural-scroll { overflow-x: auto; border: 1px solid #ffb34788; border-radius: 4px; background: #26304d; scrollbar-color: var(--dim) #140c05; }
+#muralBoard { width: 100%; aspect-ratio: 44 / 12; display: flex; flex-direction: column; touch-action: none; user-select: none; cursor: crosshair; }
+#muralBoard.mural-zoom { width: 880px; max-width: none; }
+.mural-row { display: grid; grid-template-columns: repeat(44, minmax(0, 1fr)); flex: 1; min-height: 0; }
+.mural-cell { position: relative; min-width: 0; min-height: 0; background: currentColor; box-shadow: inset 0 0 0 .5px #0003; }
+.mural-cell[aria-selected="true"], .mural-cell:focus-visible { outline: 2px solid #fff1d6; outline-offset: -2px; z-index: 1; box-shadow: inset 0 0 0 3px #140c05; }
+.mural-readout { margin-top: 5px !important; min-height: 22px; }
+.mural-brush { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; }
+.mural-swatch { width: 19px; height: 19px; display: inline-block; background: currentColor; border: 1px solid #fff4; border-radius: 3px; flex-shrink: 0; }
+.mural-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 12px; }
+.mural-footer p { flex: 1 1 250px; margin: 0; }
+#muralExport { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.mural-studio .mural-status { color: var(--hi); margin: 6px 0 0; }
+@media (max-width: 480px) { .mural-studio { padding: 12px; } .mural-studio h2 { font-size: 26px; } .mural-brush { flex: 1 1 28%; padding: 4px 6px; } .mural-tools { gap: 4px; } .mural-tools button { padding: 4px 8px; } }

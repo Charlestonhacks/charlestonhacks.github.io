@@ -3,20 +3,22 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220m';
-import { createReal, safeHttps } from './real.js?v=20261220m';
-import { createPresenceUI } from './presence-ui.js?v=20261220m';
-import { createPresenceStory } from './presence-story.js?v=20261220m';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220m';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220m';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220m';
-import { createYarnWall } from './yarnwall-view.js?v=20261220m';
-import { createGuestbook } from './guestbook-view.js?v=20261220m';
-import { createAnalytics } from './analytics.js?v=20261220m';
-import { createAccount, PROVIDERS } from './account.js?v=20261220m';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220m';
-import { desk } from './desk-boot.js?v=20261220m';
-import { createTheremin } from './theremin.js?v=20261220m';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220n';
+import { createReal, safeHttps } from './real.js?v=20261220n';
+import { createPresenceUI } from './presence-ui.js?v=20261220n';
+import { createPresenceStory } from './presence-story.js?v=20261220n';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220n';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220n';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220n';
+import { createYarnWall } from './yarnwall-view.js?v=20261220n';
+import { createGuestbook } from './guestbook-view.js?v=20261220n';
+import { createAnalytics } from './analytics.js?v=20261220n';
+import { createAccount, PROVIDERS } from './account.js?v=20261220n';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220n';
+import { desk } from './desk-boot.js?v=20261220n';
+import { createTheremin } from './theremin.js?v=20261220n';
+import { createMuralStudio } from './mural-ui.js?v=20261220n';
+import { MURAL_PALETTE } from './mural.js?v=20261220n';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -50,7 +52,7 @@ function markup(text) {
 function para(cls) { const p = document.createElement('p'); if (cls) p.className = cls; return p; }
 function append(node) { out.appendChild(node); while (out.children.length > 400) out.firstChild.remove(); out.scrollTop = out.scrollHeight; }
 
-const MURAL = { '.': 'm-sky', o: 'm-moon', '*': 'm-star', '~': 'm-teal', '#': 'm-leaf', '|': 'm-trunk', p: 'm-pink', y: 'm-yellow', b: 'm-blue', g: 'm-green', r: 'm-red', v: 'm-violet' };
+const MURAL = Object.fromEntries(Object.entries(MURAL_PALETTE).map(([ch, swatch]) => [ch, swatch.css]));
 
 function linkNode(part) {
   const href = part.href && (part.href.startsWith('/') && !part.href.startsWith('//') ? part.href : safeHttps(part.href));
@@ -78,7 +80,7 @@ function print(item) {
   }
   if (item.kind === 'pre') { const pre = document.createElement('pre'); pre.textContent = item.text; append(pre); return; }
   if (item.kind === 'mural') {
-    const pre = document.createElement('pre'); pre.className = 'mural'; pre.setAttribute('role', 'img'); pre.setAttribute('aria-label', 'Pixel mural: a moon, a palmetto, the harbor and pastel houses');
+    const pre = document.createElement('pre'); pre.className = 'mural'; pre.setAttribute('role', 'img'); pre.setAttribute('aria-label', 'Your local 44-column by 12-row pixel mural');
     item.rows.forEach((row, i) => {
       [...row].forEach((ch) => { const s = document.createElement('span'); s.className = MURAL[ch] || 'm-sky'; s.textContent = '█'; pre.appendChild(s); });
       if (i < item.rows.length - 1) pre.appendChild(document.createTextNode('\n'));
@@ -166,6 +168,7 @@ function renderSide() {
   presenceUI.render();
   if (desk.isOpen()) desk.render();
   if (theremin.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) theremin.close();
+  if (mural.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) mural.close({ discard: true });
   $('#saveNote').textContent = !progress.available
     ? 'This browser isn\'t letting the Clubhouse save (private browsing or blocked site data). Your adventure ends when you close it.'
     : progress.owner ? `Early access. Your adventure saves in this browser for ${id.state === 'member' ? id.name : 'this account'}.` : 'Early access. Your adventure saves in this browser. Sign in to keep it with your account.';
@@ -179,7 +182,7 @@ function chips(s) {
   const talk = game.mode === 'normal' && socialUI.canTalk(); // real members here and you can talk
   const invitation = game.mode === 'normal' && s.room === 'lounge' && coop.invitation();
   const ws = game.mode === 'normal' ? workshopUI.chips(game.state.room) : [];
-  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(invitation ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
+  const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(s.room === 'sandbox' ? ['MURAL STUDIO'] : []), ...(invitation ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
   const root = $('#chips');
   const wasExpanded = !!root.querySelector('details')?.open;
   const progressive = game.mode === 'normal' && ['porch', 'lounge'].includes(s.room);
@@ -285,6 +288,15 @@ const theremin = createTheremin({
     if (AU.ctx && AU.master) AU.master.gain.setTargetAtTime(open ? 0 : 0.5, AU.ctx.currentTime, 0.025);
   },
 });
+// The mural reads and commits only the local adventure; each completed stroke
+// uses the same revision guard as the command line (never an independent save).
+const mural = createMuralStudio({
+  commit: (expected, next, undo) => {
+    if (catchUp()) return { status: 'stale', rows: game.state.mural.slice() };
+    return game.editMural(expected, next, undo);
+  },
+  onChange: () => renderSide(),
+});
 function effect(fx) {
   if (reduceMotion()) return;
   if (fx === 'disco') { document.body.classList.add('disco'); setTimeout(() => document.body.classList.remove('disco'), 6000); }
@@ -317,6 +329,7 @@ function switchSlot(next) {
   yarnWall.reset(); // another account's real yarn never carries over
   guestbook.reset(); // nor an open Guestbook or a typed SIGN waiting for POST IT
   theremin.close(); // finish the previous slot's local take before switching
+  mural.close({ discard: true }); // never move an unfinished brush stroke into another account
   game.flush(); // keep the current adventure in its own slot first
   if (next && !progress.owner) {
     const kept = progress.claimGuest(next);
@@ -378,7 +391,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220m')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -388,7 +401,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220m')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -397,7 +410,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220m')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -455,7 +468,7 @@ $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
-  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop, desk, theremin,
+  io: { print, sound, effect, social: socialUI, workshop: workshopUI, coop, desk, theremin, mural,
     yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
@@ -496,7 +509,7 @@ document.addEventListener('click', (e) => {
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);
   if (b.closest('#out') || b.closest('#chips')) run(b.dataset.c);
   else { sound('key'); game.meta(b.dataset.c); renderSide(); }
-  if (finePointer && !theremin.isOpen()) cmd.focus();
+  if (finePointer && !theremin.isOpen() && !mural.isOpen()) cmd.focus();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { togglePanel(false); $('#panelBtn').focus(); return; }
@@ -512,6 +525,7 @@ $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-widt
 function catchUp() {
   const n = progress.newer();
   if (!n) return false;
+  mural.close({ discard: true });
   game.load(n.state, n.state ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.');
   renderSide();
   return true;
@@ -527,7 +541,7 @@ window.addEventListener('storage', (e) => {
   renderSide();
 });
 // Another tab saved this adventure: catch up instead of overwriting it later.
-progress.watch(window, (saved) => { game.load(saved, saved ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.'); renderSide(); });
+progress.watch(window, (saved) => { mural.close({ discard: true }); game.load(saved, saved ? 'Your adventure moved on in another tab, so this one caught up.' : 'A new game was started in another tab.'); renderSide(); });
 function togglePanel(open) {
   const on = open === undefined ? !document.body.classList.contains('panel-open') : open;
   document.body.classList.toggle('panel-open', on);

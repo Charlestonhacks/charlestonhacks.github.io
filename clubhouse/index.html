@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220m">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220n">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -120,7 +120,7 @@
       <div class="host-answer" id="hostCreation" data-host-answer="creation" hidden>
         <h4 tabindex="-1">Make a beginning.</h4>
         <p>HOST: "Visit the Workshop with a rough idea. Start an idea card or look at the real projects on Innovation Engine. A first step is enough."</p>
-        <div class="host-actions"><button type="button" class="host-action" data-go="workshop">Visit the Workshop</button><button type="button" class="host-action" data-guide-run="new project">Start an idea card</button><a href="/clubhouse/innovation-engine.html">Open Innovation Engine</a></div>
+        <div class="host-actions"><button type="button" class="host-action" data-go="workshop">Visit the Workshop</button><button type="button" class="host-action" data-go="sandbox" data-thing="mural">Paint with Rosa◇</button><button type="button" class="host-action" data-guide-run="new project">Start an idea card</button><a href="/clubhouse/innovation-engine.html">Open Innovation Engine</a></div>
       </div>
       <div class="host-answer" id="hostContribution" data-host-answer="contribution" hidden>
         <h4 tabindex="-1">Find what needs you.</h4>
@@ -183,6 +183,23 @@
     </details>
     </div>
   </dialog>
+  <dialog id="muralStudio" class="mural-studio" aria-labelledby="muralTitle">
+    <header class="mural-studio-head"><div><p class="legend">Sandbox · pixel art</p><h2 id="muralTitle" tabindex="-1">Rosa◇’s Mural Studio</h2></div><button type="button" id="muralClose" class="desk-close">Close</button></header>
+    <div class="mural-prompt"><div><span class="legend">Rosa◇ · fictional character</span><p id="muralPrompt">Paint a symbol of something you would love to build in Charleston.</p></div><button type="button" id="muralNextPrompt" class="link">Another prompt</button></div>
+    <div class="mural-tools">
+      <button type="button" id="muralErase" aria-pressed="false">Eraser</button>
+      <button type="button" id="muralUndo" disabled>Undo</button>
+      <button type="button" id="muralZoom" aria-pressed="false">Zoom in</button>
+      <button type="button" id="muralPanLeft" hidden aria-label="Scroll mural left">←</button>
+      <button type="button" id="muralPanRight" hidden aria-label="Scroll mural right">→</button>
+    </div>
+    <p id="muralInstructions" class="legend">Select a color, then press or drag across the mural. Keyboard: Tab into the grid, arrows move, Space/Enter paint, Shift+arrows draw. Erase restores the night sky.</p>
+    <div id="muralScroll" class="mural-scroll"><div id="muralBoard" role="grid" aria-label="Mural painting grid" aria-rowcount="12" aria-colcount="44" aria-describedby="muralInstructions"></div></div>
+    <p id="muralReadout" class="legend mural-readout">Row 1, column 1</p>
+    <div id="muralPalette" class="mural-palette" role="group" aria-label="Paint colors"></div>
+    <div class="mural-footer"><p class="legend">Your local artwork is saved with the adventure. Download a PNG to bring to your next CharlestonHacks event; nothing is posted automatically.</p><button type="button" id="muralExport">Export PNG</button></div>
+    <p id="muralStatus" role="status" class="mural-status">Paint a pixel to begin.</p>
+  </dialog>
   <dialog id="theremin" class="theremin" aria-labelledby="thereminTitle">
     <header class="theremin-head"><div><p class="legend">Theremin · rhythm accompaniment</p><h2 id="thereminTitle" tabindex="-1">Sandbox Sound Lab</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
     <button type="button" id="thereminEnable" class="theremin-enable" aria-pressed="false">Enable instrument sound</button>
@@ -221,7 +238,7 @@
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220m"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220m"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220n"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220n"></script>
 </body>
 </html>
