@@ -12,9 +12,9 @@ function httpsUrl(value) {
   if (!value) return '';
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password
-      ? (url.hash = '', url.href.slice(0, 600))
-      : null;
+    if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 600) return null;
+    url.hash = '';
+    return url.href;
   } catch (_) { return null; }
 }
 
