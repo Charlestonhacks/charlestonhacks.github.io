@@ -25,7 +25,7 @@ If Gemini returns a quota response, the editor tells the user to try later. It d
 
 ## Deployment
 
-This source is intentionally not deployed by the website PR. After review and merge, deploy `supabase/functions/newsletter-generate/index.ts` with its `handler.ts` and `core.js` dependencies to the existing shared project `mqbsjlgnsirqsmfnreqd`, keeping `verify_jwt: true`.
+This source is intentionally not deployed by the website PR. After review and merge, deploy `supabase/functions/newsletter-generate/index.ts` with its `handler.js` and `core.js` dependencies to the existing shared project `mqbsjlgnsirqsmfnreqd`, keeping `verify_jwt: true`.
 
 The function uses the same environment variables as the existing `discover-intelligence` function. Do not create a second Gemini key or attach a billing account to the Google AI Studio project.
 
