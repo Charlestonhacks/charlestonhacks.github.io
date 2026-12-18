@@ -10,7 +10,7 @@ Deno.serve(createNewsletterHandler({
   },
   async isMember(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
-      .from("community").select("id,is_disabled").eq("user_id", actor).maybeSingle();
+      .from("community").select("user_id,is_disabled").eq("user_id", actor).maybeSingle();
     if (error) return null;
     return !!data && data.is_disabled !== true;
   },
