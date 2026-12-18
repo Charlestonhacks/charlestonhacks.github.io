@@ -365,3 +365,22 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 #thereminRecord[aria-pressed="true"] { border-color: #ff9975; color: #ff9975; }
 .theremin .theremin-status { color: var(--hi); margin: 4px 0 0; }
 @media (max-width: 480px) { .theremin { padding: 12px; } .theremin-head { margin-bottom: 8px; } .theremin h2 { font-size: 28px; } .theremin-buttons button { flex: 1 1 auto; padding: 4px 8px; } }
+
+
+/* Sound Lab rhythm controls: separate from the Theremin's playing volume. */
+.theremin-rhythm { margin-bottom: 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #ffb34708; }
+.theremin-rhythm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
+.theremin-rhythm-head h3 { margin-right: 0; }
+#thereminBeatReadout { flex: 1 1 140px; }
+#thereminBeat { min-height: 40px; background: #29190b; color: var(--hi); border: 1px solid #ffb34766; border-radius: 6px; padding: 4px 12px; }
+#thereminBeat[aria-pressed="true"] { border-color: var(--hi); background: #ffb34724; }
+.theremin-rhythm-controls { display: grid; grid-template-columns: minmax(100px, .9fr) 1fr 1fr; gap: 8px 12px; }
+.theremin-rhythm-controls label { display: grid; gap: 2px; color: var(--hi); font-size: 18px; }
+.theremin-rhythm-controls select { min-height: 36px; width: 100%; background: #29190b; color: var(--hi); border: 1px solid #ffb34766; border-radius: 6px; font: inherit; padding: 3px 6px; }
+.theremin-rhythm-controls input { width: 100%; min-height: 32px; margin: 0; accent-color: var(--ink); }
+.theremin-rhythm :disabled { opacity: .55; cursor: default; }
+@media (max-width: 480px) {
+  .theremin-rhythm-controls { grid-template-columns: 1fr 1fr; }
+  .theremin-rhythm-controls label:first-child { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; }
+  #thereminBeatReadout { flex: 1 1 auto; }
+}

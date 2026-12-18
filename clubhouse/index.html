@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220l">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220m">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -184,8 +184,16 @@
     </div>
   </dialog>
   <dialog id="theremin" class="theremin" aria-labelledby="thereminTitle">
-    <header class="theremin-head"><div><p class="legend">Sandbox · electronic instrument</p><h2 id="thereminTitle" tabindex="-1">The Theremin</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
+    <header class="theremin-head"><div><p class="legend">Theremin · rhythm accompaniment</p><h2 id="thereminTitle" tabindex="-1">Sandbox Sound Lab</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
     <button type="button" id="thereminEnable" class="theremin-enable" aria-pressed="false">Enable instrument sound</button>
+    <section class="theremin-rhythm" aria-labelledby="thereminRhythmTitle">
+      <div class="theremin-rhythm-head"><h3 id="thereminRhythmTitle">Rhythm</h3><span id="thereminBeatReadout" class="legend">84 BPM · 55% drums</span><button type="button" id="thereminBeat" disabled aria-pressed="false">Start beat</button></div>
+      <div class="theremin-rhythm-controls">
+        <label for="thereminStyle">Style <select id="thereminStyle" disabled><option value="lofi">Lo-fi</option><option value="funk">Funk</option><option value="techno">Techno</option><option value="ambient">Ambient</option></select></label>
+        <label for="thereminBpm">Tempo <input id="thereminBpm" type="range" disabled min="60" max="160" value="84"></label>
+        <label for="thereminDrumVolume">Drum volume <input id="thereminDrumVolume" type="range" disabled min="0" max="100" value="55"></label>
+      </div>
+    </section>
     <p id="thereminInstructions">Press and drag on the field to play. Left to right changes pitch; up and down changes volume. Release to stop.</p>
     <div class="theremin-field">
       <div class="theremin-axis"><span>LOUD</span><span>VOLUME</span><span>QUIET</span></div>
@@ -202,7 +210,7 @@
     </div>
     <section class="theremin-recorder" aria-labelledby="thereminRecTitle">
       <h3 id="thereminRecTitle">Record a take</h3>
-      <p class="legend">Up to 30 seconds. The latest take stays in this browser; no microphone or uploads.</p>
+      <p class="legend">Up to 30 seconds, including your rhythm. The latest take stays in this browser; no microphone or uploads.</p>
       <div class="theremin-buttons">
         <button type="button" id="thereminRecord" disabled aria-pressed="false">Record</button>
         <button type="button" id="thereminReplay" disabled>Replay</button>
@@ -213,7 +221,7 @@
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220l"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220l"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220m"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220m"></script>
 </body>
 </html>
