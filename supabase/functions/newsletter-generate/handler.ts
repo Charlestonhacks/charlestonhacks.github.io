@@ -53,7 +53,7 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 32_768) {
+    if (size > 48_000) {
       await reader.cancel();
       return null;
     }
