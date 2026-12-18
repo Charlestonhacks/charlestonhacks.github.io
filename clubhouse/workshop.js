@@ -101,6 +101,13 @@ export function rankProjects(list, mySkills = []) {
     .map((x) => ({ ...x.p, matches: overlap(x.p.skills, mySkills) }));
 }
 
+/** Projects with no teammates beyond their creator. Missing membership data is never treated as unclaimed. */
+export function unclaimedProjects(projects) {
+  return projects.filter((p) => p && p.creatorId && Array.isArray(p.teamIds)
+    && p.teamIds.every((id) => id === p.creatorId)
+    && ['open', 'active'].includes(p.status));
+}
+
 /** Skills wanted across projects and opportunities, with how many ask for each. */
 export function skillDemand(projects, opportunities) {
   const tally = new Map();
@@ -144,6 +151,7 @@ export function parse(t, src = t, { draft = false, pending = false } = {}) {
   let m;
   if (pending && /^(confirm|yes|y)$/.test(t)) return { cmd: 'confirm' };
   if (pending && /^(cancel|no|n|never mind|nevermind)$/.test(t)) return { cmd: 'cancel' };
+  if (/^(unclaimed|unclaimed ideas|unclaimed projects|search unclaimed|look for something unclaimed)$/.test(t)) return { cmd: 'unclaimed' };
   if (/^(projects|list projects|show projects|browse projects|project board|read project board|examine project board)$/.test(t)) return { cmd: 'projects' };
   if ((m = t.match(/^projects (?:for |with |needing )?(.+)$/))) return { cmd: 'projects', skill: rest(/^\s*projects\s+(?:for\s+|with\s+|needing\s+)?(.+)$/i) || m[1] };
   if ((m = t.match(new RegExp(`^(?:project|details|detail|project details)\\s*${TARGET}$`)))) return { cmd: 'project', ...target(m[1]) };
