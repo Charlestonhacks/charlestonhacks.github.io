@@ -1018,6 +1018,7 @@ test('Ama newsletter prompt uses only selected public sources and guards against
  assert.match(prompt, /Do not invent events, dates, people, quotes/);
  assert.match(prompt, /published community notice, not a reported story/);
  assert.match(prompt, /Never turn one notice into a claim that a wider group is calling for/);
+ assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
  assert.match(prompt, /editor-only fact-check list/);
@@ -1047,6 +1048,7 @@ test('newsletter source links resolve same-site relative URLs before the Edge Fu
 test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
  const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
  assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+  assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.match(prompt, /Treat events as practical service information/);
  assert.match(prompt, /News items contain headline and publication metadata only/);
  assert.match(prompt, /Do not force unrelated sources into a common theme/);
@@ -1173,7 +1175,8 @@ test('newsletter editor keeps the primary flow clear and moves secondary control
  assert.match(html, /Add a project from Devpost/);
  assert.match(html, /Other ways to start/);
  assert.match(html, /Editorial and privacy notes/);
- assert.match(html, /Ama gathers recent public build details, published community notices, news headlines and nearby events/);
+ assert.match(html, /Ama gathers public project descriptions and substantive product build updates/);
+ assert.match(html, /Newsletter and editorial-tooling changes are excluded/);
 });
 
 test('newsletter source filter excludes newsletter production work but keeps substantive product changes', () => {
