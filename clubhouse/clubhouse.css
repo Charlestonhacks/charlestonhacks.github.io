@@ -503,3 +503,5 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
 .newsletter-devpost-browser select { width:100%; min-width:0; border:1px solid var(--line); border-radius:5px; padding:9px; background:#080503; color:var(--hi); font:inherit; font-size:18px; }
 @media(max-width:480px){ .newsletter-devpost-form { grid-template-columns:minmax(0,1fr); } .newsletter-devpost-form .newsletter-field:nth-child(3) { grid-column:auto; } }
 #newsletterAiBrief { border-color:var(--hi); }
+
+.newsletter-desk button:disabled { opacity: .55; cursor: wait; }
