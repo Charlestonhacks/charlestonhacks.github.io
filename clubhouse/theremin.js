@@ -3,7 +3,7 @@
  * Recordings contain pitch/volume control changes and optional rhythm settings, never microphone audio.
  * No network or analytics; one bounded take per local adventure slot.
  */
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220m';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220n';
 
 export const FRAME_MS = 50;
 export const MAX_FRAMES = 600;

@@ -15,9 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220m';
-import { createSolo } from './lantern.js?v=20261220m';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220m';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220n';
+import { createSolo } from './lantern.js?v=20261220n';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220n';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220n';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -63,9 +64,9 @@ export const CHARACTERS = [
     ask: { bot: 'It\'s mostly if-statements wearing a trench coat.', cat: 'Pixel walked on my keyboard and pushed to main. The commit message was "jjjjjjjjj".' },
     lines: ['The tide bot thinks every day is a king tide.', 'Pretty sure the cat pushed to main.', 'Regex is a love language. A toxic one.'] },
   { id: 'rosa', name: 'Rosa', role: 'generative artist', home: 'sandbox', tags: ['art', 'design', 'music'], now: 'adding more teal to the mural',
-    hi: 'Paint a pixel. Any pixel. Commit to it.',
+    hi: 'Make a mark on the mural. What do you want the next person to notice?',
     proj: 'I weave copper thread into a basket so it plays like an instrument. Leo◇ does the sound. I do the arguing about color.',
-    ask: { mural: 'Anyone can paint it. It changes every day. Mostly toward teal, because of me.', teal: 'Teal is the harbor at 7am in October. I will not be taking questions.' },
+    ask: { mural: 'It is your local canvas. Paint a tile for something you care about, then bring your artwork to the next CharlestonHacks event.', teal: 'Teal is the harbor at 7am in October. I will not be taking questions.' },
     lines: ['The mural needs more teal. It always needs more teal.', 'Color is just feelings with hex codes.'] },
   { id: 'theo', name: 'Theo', role: 'serial founder', home: 'lounge', tags: ['startups', 'food', 'design'], now: 'rewriting pitch number fourteen', away: true,
     hi: 'Quick question, would you use an app that... no. Sorry. Hi.',
@@ -130,11 +131,10 @@ export const AWARDS = {
 export const MAX_POINTS = Object.values(AWARDS).reduce((a, b) => a + b, 0);
 const PRINT_MS = 150000;
 
-const MSEED = ['.....oo....*..........*...........*.........', '....oo..............#.#.#.....*.............', '....oo.....*.......#.#|#.#.......*..........', '.....oo.......*.....##|##...................', '..................#..||..#....pppp..........', '...*.................||......pppp.yyyy......', '.....................||......p.pp.yyyy.bbbb.', '.....................||....*.pppp.y.yy.bbbb.', '~~~~.~~~~~...........||......p.pp.yyyy.b.bb.', '~~~~~~~~~~~~~~~~~~~~~||~~~~~~pppp.y.yy.bbbb.', '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~pppp.yyyy.bbbb.', '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'];
 
 export function freshState(now) {
   return { v: 1, name: null, tags: [], room: 'porch', moves: 0, pts: {}, yarn: {}, flags: {}, loc: {}, npc: {}, paint: 0,
-    guest: [], answers: [], ideas: [], returned: [], mural: MSEED.slice(), t0: now, verbose: true, cat: 'lounge' };
+    guest: [], answers: [], ideas: [], returned: [], mural: MURAL_SEED.slice(), muralTouched: [], t0: now, verbose: true, cat: 'lounge' };
 }
 
 /* ---------------------------------------------------------------- game */
@@ -155,7 +155,12 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!ROOMS[st.room]) st.room = 'porch';
     if (!Number.isFinite(st.moves)) st.moves = 0;
     if (typeof st.name !== 'string' || !st.name) st.name = null;
-    if (!Array.isArray(st.mural) || st.mural.length !== 12) st.mural = MSEED.slice();
+    st.mural = normalizeMural(st.mural);
+    // Existing paintings migrate by comparing their surviving pixels to the seed.
+    // Preserve previously earned rewards, but no longer count duplicate/no-op dabs.
+    const priorTouches = saved?.v === 1 && Array.isArray(saved.muralTouched) ? saved.muralTouched.filter(validIndex) : [];
+    st.muralTouched = [...new Set([...priorTouches, ...changedPixels(MURAL_SEED, st.mural)])];
+    st.paint = Math.max(st.muralTouched.length, st.pts.mural || st.flags.coil ? 3 : 0);
     CHARACTERS.forEach((p) => { if (!st.npc[p.id] || !(st.npc[p.id].room === 'away' || ROOMS[st.npc[p.id].room])) st.npc[p.id] = { room: p.away ? 'away' : p.home }; });
     if (!ROOMS[st.cat]) st.cat = 'lounge';
     return st;
@@ -171,6 +176,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function save() {
     const r = store.save(S);
     if (r && r.newer) adopt(r.newer, 'Your adventure moved on in another tab, so this one caught up.');
+    return r;
   }
   function adopt(saved, message) {
     commandSerial++;
@@ -203,7 +209,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things under a {hackathon banner}. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
-      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} anyone can paint. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
+      d: () => 'A long, dim playroom under a neon grid. One whole wall is a pixel {mural} with Rosa◇’s painting tools. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
       d: () => { const t = dayPart(); return `You climb out onto a flat tar roof. ${t === 'night' ? 'The steeples are lit against a deep blue sky, and far off the Ravenel Bridge glows like a harp.' : t === 'dusk' ? 'The sun is going down behind the steeples, turning the harbor pink and gold.' : 'Below, the harbor glitters, and the Ravenel Bridge stretches pale across the Cooper.'} A {hammock} hangs between two vent pipes. A copper {weathervane} spins on the peak${where('pineapple') === 'vane' ? ', topped with a golden pineapple' : ''}. A {pocket radio} sits on the ledge. The ladder leads down.`; } },
     cellar: { name: 'The Archive', dark: true, exits: { u: 'lounge' },
@@ -251,7 +257,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     projectboard: { n: ['project board', 'cork board', 'corkboard'], at: 'workshop', fixed: 1, x: () => { if (io.workshop) io.workshop.command('projects', 'projects'); else engineDoor(); return null; } },
     screwdriver: { n: ['screwdriver'], at: 'workshop', quiet: 1, x: 'A yellow-handled flathead.' },
     worklight: { n: ['work light', 'light', 'lamp', 'flashlight'], at: 'workshop', quiet: 1, x: () => 'A chunky rechargeable work light, currently ' + (S.flags.lit ? 'on.' : 'off.') },
-    mural: { n: ['mural', 'wall', 'pixels'], at: 'sandbox', fixed: 1, x: () => { io.print({ kind: 'mural', rows: S.mural.slice() }); return 'One wall, every pixel shared with whoever plays in this browser. [[PAINT MURAL TEAL|paint mural teal]], or try pink, yellow, blue, green, red, violet, white.'; } },
+    mural: { n: ['mural', 'wall', 'pixels', 'mural studio'], at: 'sandbox', fixed: 1, x: () => { openMural(); return null; } },
     cabinet: { n: ['game cabinet', 'cabinet', 'arcade', 'games', 'shelf'], at: 'sandbox', fixed: 1, x: () => { cabinetMenu(); return null; } },
     labshelf: { n: ['lab shelf', 'experiments', 'sandbox experiments'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('lab'); return null; } },
     projector: { n: ['projector', 'sheet', 'hacker theater', 'theater'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('theater'); return null; } },
@@ -609,6 +615,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if ((m = t.match(/^look (under|beneath|behind) (.+)$/))) return lookUnder(m[2]);
     if ((m = t.match(/^(search|rummage( in| through)?|dig( in)?) (.+)$/))) return search(m[4]);
     if ((m = t.match(/^(move|lift|roll) (.+)$/))) return moveThing(m[2]);
+    if (['mural', 'mural studio', 'open mural', 'open mural studio', 'paint mural', 'paint wall'].includes(t)) return openMural();
     if ((m = t.match(/^open (.+)$/))) return openThing(m[1]);
     if ((m = t.match(/^close (.+)$/))) { if (/trap/.test(m[1]) && S.room === 'lounge' && S.flags.trap) { S.flags.trap = 0; out('You close the trap door.'); return undefined; } out('That isn\'t open.'); return false; }
     if ((m = t.match(/^(turn off|switch off) (.+)$/) || t.match(/^(turn) (.+) off$/))) return turnOff(m[2]);
@@ -893,16 +900,60 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (io.workshop) out('Or develop it right here: [[NEW PROJECT|new project]] puts it on an idea card you can pitch to the room and make real.', 'amb');
     return false;
   }
-  function paintMural(color) {
-    const map = { teal: '~', pink: 'p', yellow: 'y', gold: '*', blue: 'b', green: 'g', red: 'r', orange: 'r', violet: 'v', purple: 'v', white: 'o' };
-    const ch = map[color] || pick(Object.values(map));
-    const y = Math.floor(random() * 12); const x = Math.floor(random() * 44);
-    S.mural[y] = S.mural[y].slice(0, x) + ch + S.mural[y].slice(x + 1); S.paint++;
-    out(`You dab a pixel of ${Object.keys(map).find((k) => map[k] === ch)} onto row ${y + 1}, column ${x + 1}. ${pick(['It looks intentional.', 'Somewhere, Rosa◇ senses it.'])}`);
+  function openMural() {
+    if (S.room !== 'sandbox') { out('The mural is in the sandbox.'); return false; }
+    if (io.mural?.open(S.mural.slice())) { out('Rosa◇ leaves a tray of paints beside your canvas.', 'amb'); return false; }
+    io.print({ kind: 'mural', rows: S.mural.slice() });
+    out('Your local mural. [[OPEN MURAL STUDIO|open mural studio]] or try PAINT MURAL TEAL 2 3 (row, column). Without coordinates, a color paints a new pixel.');
+    return false;
+  }
+  function updateMural(next, isUndo = false) {
+    const changed = changedPixels(S.mural, next);
+    if (!changed.length) return false;
+    S.mural = next.slice();
+    if (isUndo) return true; // undo is not another painting action or score
+    S.muralTouched = [...new Set([...S.muralTouched, ...changed])];
+    S.paint = Math.max(S.muralTouched.length, S.pts.mural || S.flags.coil ? 3 : 0);
     if (S.paint >= 3) award('mural');
     S.flags.rosaHold = S.moves + 4;
     if (!maybeCoil() && S.paint >= 3 && !S.flags.coil && !S.flags.rosaHint) { S.flags.rosaHint = 1; const r = rOf(byId('rosa')); out(`Rosa◇ would love to see this. ${r === 'away' ? 'She\'s out right now.' : 'She\'s in ' + ROOMS[r].name.toLowerCase() + '.'}`, 'amb'); }
+    return true;
+  }
+  function paintMural(input) {
+    const match = input.match(/^([a-z]+(?: sky)?)(?: (\d+) (\d+))?$/);
+    const ch = match ? ink(match[1]) : null;
+    if (!ch) { out('Choose a color: teal, pink, yellow, gold, blue, green, red, violet, white, leaf, brown or sky. Optionally add row 1–12 and column 1–44.'); return false; }
+    let i;
+    if (match[2] !== undefined) {
+      const row = Number(match[2]), col = Number(match[3]);
+      if (row < 1 || row > MURAL_HEIGHT || col < 1 || col > MURAL_WIDTH) { out('Choose row 1–12 and column 1–44.'); return false; }
+      i = (row - 1) * MURAL_WIDTH + col - 1;
+    } else {
+      // Keep the original color-only command useful, but prefer a genuinely new cell.
+      const touched = new Set(S.muralTouched);
+      const choices = Array.from({ length: MURAL_SIZE }, (_, n) => n).filter(n => pixel(S.mural, n) !== ch);
+      const unused = choices.filter(n => !touched.has(n));
+      i = pick(unused.length ? unused : choices);
+    }
+    if (!validIndex(i) || pixel(S.mural, i) === ch) { out('That pixel already has that color. No change made.'); return false; }
+    const next = S.mural.slice(); setPixel(next, i, ch);
+    out(`You paint ${MURAL_PALETTE[ch].name.toLowerCase()} on row ${Math.floor(i / MURAL_WIDTH) + 1}, column ${i % MURAL_WIDTH + 1}.`);
+    updateMural(next);
+    io.print({ kind: 'mural', rows: S.mural.slice() });
     return undefined;
+  }
+  /** Commit one drawing stroke through the same adventure and revision guard as commands. */
+  function editMural(expected, next, isUndo = false) {
+    const result = status => ({ status, rows: S.mural.slice(), saved: false });
+    if (mode !== 'normal' || S.room !== 'sandbox') return result('unavailable');
+    if (!validMural(expected) || !validMural(next)) return result('invalid');
+    if (!sameMural(expected, S.mural)) return result('stale');
+    if (!updateMural(next, isUndo)) return result('unchanged');
+    commandSerial++;
+    if (!isUndo) { S.moves++; tick(); }
+    const r = save();
+    if (r?.newer || !sameMural(S.mural, next)) return result('stale');
+    return { status: 'ok', rows: S.mural.slice(), saved: r?.ok === true };
   }
   function maybeCoil() {
     if (S.paint < 3 || S.flags.coil || S.room !== 'sandbox' || rOf(byId('rosa')) !== 'sandbox') return false;
@@ -1096,7 +1147,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Workshop: PROJECTS, NEEDS HELP, OPPORTUNITIES, SKILLS, COLLABORATE, NEW PROJECT (members; Innovation Engine)
   Members: WAVE, WAVE TO name, SAY words (or "words), MUTE name, BLOCK name, BLOCKS, REPORT name
            (signed-in members who chose to be visible, in the same room) · TALK RULES
-  Sandbox: GAMES at the cabinet · Together: LANTERN HOUR (cooperative, no score; behind the lounge bookshelf) · Early access: FEEDBACK
+  Sandbox: MURAL STUDIO (paint a pixel canvas), PLAY SOUND LAB · GAMES at the cabinet · Together: LANTERN HOUR (cooperative, no score; behind the lounge bookshelf) · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
 Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);
     return false;
@@ -1254,7 +1305,7 @@ Not here yet:
   }
 
   return {
-    run, boot, ambient, meta,
+    run, boot, ambient, meta, editMural,
     /** Save now (page hidden or closing). */
     flush: () => save(),
     /** Show a different saved adventure (another account, or another tab's newer save). */
