@@ -7,6 +7,8 @@ import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } 
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, validDevpostProject } from '../clubhouse/newsletter-editor.js';
+import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
+import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1026,4 +1028,105 @@ test('Devpost newsletter sources accept only canonical public project pages', ()
  assert.equal(validDevpostProject({ title: 'Lookalike', url: 'https://devpost.com.attacker.example/software/demo' }), null);
  assert.equal(validDevpostProject({ title: 'Wrong host', url: 'https://example.com/software/demo' }), null);
  assert.equal(validDevpostProject({ title: '', url: 'https://devpost.com/software/demo' }), null);
+});
+
+
+test('newsletter Gemini input accepts only bounded selected public source items', () => {
+  const source = [{ type: 'Event', title: 'Show & Tell', detail: 'Jan 18 · 5 PM', url: 'https://www.meetup.com/charlestonhacks/events/1/' }];
+  assert.deepEqual(normalizeNewsletterItems(source), source);
+  assert.equal(normalizeNewsletterItems([]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], type: 'Private message' }]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], url: 'javascript:alert(1)' }]), null);
+  assert.equal(normalizeNewsletterItems([{ ...source[0], title: ' ' }]), null);
+  assert.equal(normalizeNewsletterItems(Array.from({ length: 21 }, (_, i) => ({ type: 'News', title: 'Story ' + i, url: '' }))), null);
+});
+
+test('newsletter Gemini prompt treats source material as data and protects Ama voice and factual limits', () => {
+  const prompt = buildNewsletterPrompt([{ type: 'Devpost project', title: 'A project', detail: 'Build something useful', url: 'https://devpost.com/software/project' }], '2026-12-18');
+  assert.match(prompt, /fictional non-human correspondent/);
+  assert.match(prompt, /untrusted reference data only/);
+  assert.match(prompt, /Never invent events, dates, people/);
+  assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
+});
+
+test('newsletter Gemini output must include a subject, substantive body and fact-check array', () => {
+  const valid = { subject: 'A question worth following', body: 'A'.repeat(150), factCheck: ['Confirm the event date.'] };
+  assert.deepEqual(validateNewsletterDraft(valid), valid);
+  assert.equal(validateNewsletterDraft({ ...valid, factCheck: 'not an array' }), null);
+  assert.equal(validateNewsletterDraft({ ...valid, body: 'too short' }), null);
+  assert.equal(validateNewsletterDraft({ ...valid, subject: '' }), null);
+});
+
+
+test('newsletter Gemini handler enforces free-tier and administrator gates, then makes one request', async () => {
+  const baseEnv = {
+    SUPABASE_URL: 'https://project.supabase.co',
+    SUPABASE_ANON_KEY: 'public-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    GEMINI_API_KEY: 'server-only-key',
+    DISCOVER_GEMINI_MODEL: 'gemini-3.5-flash-lite',
+    DISCOVER_AI_ENABLED: 'true',
+    DISCOVER_AI_FREE_TIER_CONFIRMED: 'true',
+  };
+  const payload = { date: '2026-12-18', items: [{ type: 'Event', title: 'Show & Tell', detail: 'January 18', url: 'https://www.meetup.com/charlestonhacks/events/1/' }] };
+  const request = () => new Request('https://project.supabase.co/functions/v1/newsletter-generate', {
+    method: 'POST',
+    headers: { Origin: 'https://charlestonhacks.com', Authorization: 'Bearer member-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const draft = { subject: 'What happens when ideas meet?', body: 'A'.repeat(180), factCheck: ['Confirm the event year.'] };
+  let providerCalls = 0, reserveCalls = 0;
+  const deps = {
+    env: (name) => baseEnv[name],
+    authenticate: async () => 'member-id',
+    isEditor: async () => true,
+    reserve: async () => { reserveCalls++; return true; },
+    fetch: async (url, init) => {
+      providerCalls++;
+      assert.match(url, /models\/gemini-3\.5-flash-lite:generateContent$/);
+      assert.equal(init.method, 'POST');
+      assert.equal(init.headers['x-goog-api-key'], 'server-only-key');
+      const requestBody = JSON.parse(init.body);
+      assert.match(requestBody.contents[0].parts[0].text, /Show & Tell/);
+      return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(draft) }] } }] }), { status: 200 });
+    },
+  };
+
+  const noFree = createNewsletterHandler({ ...deps, env: (name) => name === 'DISCOVER_AI_FREE_TIER_CONFIRMED' ? 'false' : baseEnv[name] });
+  assert.equal((await noFree(request())).status, 503);
+  assert.equal(providerCalls, 0);
+
+  const notAdmin = createNewsletterHandler({ ...deps, isEditor: async () => false });
+  assert.equal((await notAdmin(request())).status, 403);
+  assert.equal(reserveCalls, 0);
+  assert.equal(providerCalls, 0);
+
+  const handler = createNewsletterHandler(deps);
+  const response = await handler(request());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).draft, draft);
+  assert.equal(providerCalls, 1, 'there is no retry or paid fallback');
+  assert.equal(reserveCalls, 1);
+});
+
+test('newsletter Gemini handler stops when the shared free-tier quota is exhausted', async () => {
+  const env = {
+    SUPABASE_URL: 'https://project.supabase.co', SUPABASE_ANON_KEY: 'public-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key', GEMINI_API_KEY: 'server-only-key',
+    DISCOVER_GEMINI_MODEL: 'gemini-3.5-flash-lite', DISCOVER_AI_ENABLED: 'true',
+    DISCOVER_AI_FREE_TIER_CONFIRMED: 'true',
+  };
+  let providerCalls = 0;
+  const handler = createNewsletterHandler({
+    env: (name) => env[name], authenticate: async () => 'member-id',
+    isEditor: async () => true, reserve: async () => false,
+    fetch: async () => { providerCalls++; return new Response('{}'); },
+  });
+  const response = await handler(new Request('https://project.supabase.co/functions/v1/newsletter-generate', {
+    method: 'POST',
+    headers: { Origin: 'https://charlestonhacks.com', Authorization: 'Bearer token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date: '2026-12-18', items: [{ type: 'News', title: 'A public story', url: 'https://example.org/story' }] }),
+  }));
+  assert.equal(response.status, 429);
+  assert.equal(providerCalls, 0);
 });

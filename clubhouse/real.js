@@ -20,8 +20,8 @@ import {
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261220s';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220s';
+} from '/assets/js/events-core.js?v=20261220t';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220t';
 
 export { safeHttps };
 
@@ -44,7 +44,7 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220s'), fetchPage = (...args) => fetch(...args) } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220t'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
@@ -155,13 +155,13 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       }
       let profile = null;
       if (user) {
-        const { data, error } = await sb.from('community').select('name, is_disabled').eq('user_id', user.id).maybeSingle();
+        const { data, error } = await sb.from('community').select('name, is_disabled, role, user_role').eq('user_id', user.id).maybeSingle();
         if (error) throw error;
         profile = data || null;
       }
       if (run !== identityRun) return; // a newer session change won
       // userId only chooses which saved adventure this browser shows (progress.js); it is never displayed or sent.
-      identity = { ...identityFrom(user, profile), userId: (user && user.id) || null };
+      identity = { ...identityFrom(user, profile), userId: (user && user.id) || null, isAdmin: !!profile && (String(profile.role || '').toLowerCase() === 'admin' || String(profile.user_role || '').toLowerCase() === 'admin') };
     } catch (_) {
       if (run !== identityRun) return;
       identity = { state: 'unknown', name: '' };
