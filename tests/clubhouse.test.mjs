@@ -1163,11 +1163,11 @@ test('newsletter event candidates stay within a 90-day editorial window', () => 
 });
 test('newsletter editor keeps the primary flow clear and moves secondary controls behind details', () => {
  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
- assert.match(html, /Write with Ama · Gemini Free/);
+ assert.match(html, /Gather &amp; write with Ama · Gemini Free/);
  assert.match(html, /Add a project from Devpost/);
  assert.match(html, /Other ways to start/);
  assert.match(html, /Editorial and privacy notes/);
- assert.match(html, /next 90 days/);
+ assert.match(html, /Events are limited to the next 90 days|90-day/);
 });
 
 test('newsletter curation defaults to current, public, editorially useful material', () => {
