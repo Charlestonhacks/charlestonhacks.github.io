@@ -491,3 +491,6 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
 .newsletter-preview summary { cursor:pointer; color:var(--hi); }
 .newsletter-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; font-size:16px; color:var(--dim); }
 @media(max-width:480px){ .newsletter-head { align-items:flex-start; } .newsletter-head h2 { font-size:22px; } .newsletter-actions button { flex:1 1 100%; } }
+
+.newsletter-actions { margin-top:8px; }
+#newsletterAiBrief { border-color:var(--hi); }

@@ -6,6 +6,34 @@ const $ = (doc, id) => doc.getElementById(id);
 const safeLink = (value) => { const raw=String(value||''); if(raw.startsWith('/')&&!raw.startsWith('//'))return raw; try{const u=new URL(raw);return u.protocol==='https:'?u.href:'';}catch(_){return '';} };
 const dateLabel = (value) => { if(!value)return ''; const d=new Date(value); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(d); };
 const plain = (s) => String(s||'').replace(/\s+/g,' ').trim();
+
+/** Build a source-grounded prompt from only the items the editor selected. */
+export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
+ const selected = (Array.isArray(items) ? items : []).map((item) => ({
+  type: plain(item?.type).slice(0,60), title: plain(item?.title).slice(0,240),
+  detail: plain(item?.detail).slice(0,1200), url: safeLink(item?.url) || '',
+ })).filter((item) => item.title);
+ const sourceText = selected.length ? selected.map((item, index) =>
+  (index + 1) + '. [' + item.type + '] ' + item.title +
+  (item.detail ? '\n   Details supplied by source: ' + item.detail : '') +
+  (item.url ? '\n   Source URL: ' + item.url : '')
+ ).join('\n\n') : '(No source items selected. Ask for source material; do not invent any.)';
+ return [
+  'You are writing as Ama, a fictional non-human Clubhouse correspondent for CharlestonHacks.',
+  'Write a genuinely engaging newsletter, not a list of links or a generic nonprofit update.',
+  'Use a warm, curious, observant voice. Ama is interested in why people make things, what they discover, and what might happen when ideas meet other people.',
+  'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
+  'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
+  'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
+  'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
+  'Do not invent member stories or identify members. Do not use private activity, Guestbook posts, messages, presence, contacts, profiles, or analytics.',
+  'If the material is thin, write a shorter issue rather than padding it. If a detail is ambiguous or stale, flag it in a short editor fact-check note instead of guessing.',
+  'Return exactly three parts: (1) a concise email subject line, (2) the complete newsletter body ready for editing, (3) a clearly separated editor-only fact-check list. Keep editor-only notes out of the newsletter body.',
+  'Ama is fictional. Do not present her as a human member or claim she performed real-world actions.',
+  'Issue date: ' + dateLabel(date), '', 'SELECTED SOURCE MATERIAL', sourceText
+ ].join('\n');
+}
+
 export function createNewsletterDesk({doc=document,snapshot,identity}) {
  const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
  const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),preview=$ (doc,'newsletterPreview');
@@ -32,7 +60,8 @@ export function createNewsletterDesk({doc=document,snapshot,identity}) {
   subject.value='Notes from the Clubhouse · '+dateLabel(new Date());body.value=lines.join('\n');preview.textContent=body.value;status.textContent='Draft assembled from '+chosen.length+' selected public items. Review every fact before use.';
  }
  function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}renderSources();const saved=read();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
- $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);$(doc,'newsletterBody').addEventListener('input',()=>preview.textContent=body.value);
+ $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);
+ $(doc,'newsletterAiBrief').addEventListener('click',async()=>{const chosen=items.filter(x=>selected.has(x.id));if(!chosen.length){status.textContent='Select at least one source item before preparing Ama’s writing brief.';return;}const prompt=buildAmaPrompt({items:chosen});try{await navigator.clipboard.writeText(prompt);status.textContent='Ama’s source-grounded writing brief is copied. Paste it into your AI assistant, then paste the subject and newsletter body back here for review.';}catch(_){status.textContent='Clipboard blocked. Try again from a secure browser context, or copy the source material manually.';}});$(doc,'newsletterBody').addEventListener('input',()=>preview.textContent=body.value);
  $(doc,'newsletterCopyEmail').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('Subject: '+subject.value+'\n\n'+body.value);status.textContent='Email draft copied. Paste it into your email editor or Mailchimp.';}catch(_){status.textContent='Clipboard blocked. Select and copy the subject and draft manually.';}});
  $(doc,'newsletterCopyWeb').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(body.value);status.textContent='Web edition text copied.';}catch(_){status.textContent='Clipboard blocked. Select and copy the draft manually.';}});
  return {open,close:()=>dialog.close(),render:renderSources};

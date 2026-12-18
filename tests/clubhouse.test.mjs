@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
+import { buildAmaPrompt } from '../clubhouse/newsletter-editor.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1001,4 +1002,18 @@ test('lost-item actions respect visibility, existing saves, away owners and acci
   h.run('drop cassette'); assert.equal(h.game.state.loc.lost2, 'lobby');
   h.run('return cassette'); assert.match(h.take(), /Pick up the cassette first/);
   assert.deepEqual(h.game.state.returned, []);
+});
+
+test('Ama newsletter prompt uses only selected public sources and guards against invented claims', () => {
+ const prompt = buildAmaPrompt({ date: new Date('2026-12-18T12:00:00Z'), items: [
+  { type: 'Build update', title: 'A real merged improvement', detail: 'Merged Dec 18', url: 'https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629' },
+  { type: 'Event', title: 'A public event', detail: 'Saturday · Charleston', url: 'javascript:alert(1)' },
+ ] });
+ assert.match(prompt, /Ama, a fictional non-human Clubhouse correspondent/);
+ assert.match(prompt, /A real merged improvement/);
+ assert.match(prompt, /A public event/);
+ assert.match(prompt, /Do not invent events, dates, people, quotes/);
+ assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
+ assert.doesNotMatch(prompt, /javascript:/);
+ assert.match(prompt, /editor-only fact-check list/);
 });
