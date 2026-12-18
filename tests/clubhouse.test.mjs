@@ -7,7 +7,7 @@ import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } 
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, validDevpostProject } from '../clubhouse/newsletter-editor.js';
-import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../clubhouse/newsletter-ai-core.js';
+import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
