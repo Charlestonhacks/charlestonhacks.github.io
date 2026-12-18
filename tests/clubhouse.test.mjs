@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
+import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -27,6 +28,19 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, new
 }
 
 function begin(h, name = 'sam') { h.game.boot(); h.run(name); h.run('1 2'); h.take(); }
+
+test('The Unclaimed tray only surfaces active projects with no teammates beyond their creator', () => {
+  const projects = [
+    { id: 'a', title: 'Waiting idea', creatorId: 'owner-a', teamIds: ['owner-a'], status: 'active' },
+    { id: 'b', title: 'Already has a teammate', creatorId: 'owner-b', teamIds: ['owner-b', 'member-b'], status: 'active' },
+    { id: 'c', title: 'Closed', creatorId: 'owner-c', teamIds: ['owner-c'], status: 'closed' },
+    { id: 'd', title: 'Unknown membership', creatorId: 'owner-d', status: 'active' },
+    { id: 'e', title: 'Creator missing', teamIds: [], status: 'active' },
+  ];
+  assert.deepEqual(unclaimedProjects(projects).map((p) => p.id), ['a']);
+  assert.deepEqual(parseWorkshop('unclaimed').cmd, 'unclaimed');
+  assert.deepEqual(parseWorkshop('unclaimed ideas').cmd, 'unclaimed');
+});
 
 test('Lost + Found returns reveal character stories and keep track of objects still out', () => {
   const saved = { v: 1, name: 'Sam', room: 'lobby', npc: { june: { room: 'lounge' } } };
