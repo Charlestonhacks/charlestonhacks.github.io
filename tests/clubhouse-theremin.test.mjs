@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame } from '../clubhouse/engine.js';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat, beatHits, stepSeconds, createBeatPlayer } from '../clubhouse/theremin-beats.js';
+import { STYLE_VOICE, VOICES, CLASSIC, pitchMidi, resolveSynth, createVoice, soundtrackChoice, soundtrackNotes, createSoundtrack } from '../clubhouse/sound-lab.js';
 import { createTheremin, createThereminAudio, frequency, parseTake, parseRecording, MAX_FRAMES, FRAME_MS, TAKE_PREFIX } from '../clubhouse/theremin.js';
 
 test('PLAY THEREMIN opens the instrument only in the Sandbox and retains its one-time award', () => {
@@ -64,7 +65,7 @@ test('audio is lazy, volume capped, replay ends on the audio clock, and silence 
 });
 
 function fixture({ start = () => Promise.resolve(true), storage: suppliedStorage } = {}) {
-  const nodes = new Map(), timers = new Map(), storage = new Map(), sound = [], opened = [];
+  const nodes = new Map(), timers = new Map(), storage = new Map(), sound = [], opened = [], configured = [], soundtrack = [];
   let t = 0, id = 0, owner = 'guest';
   function node() {
     const events = new Map();
@@ -87,13 +88,13 @@ function fixture({ start = () => Promise.resolve(true), storage: suppliedStorage
   const ui = createTheremin({ doc, win, slot: () => owner,
     storage: suppliedStorage || { getItem: k => storage.get(k), setItem: (k, val) => storage.set(k, val), removeItem: k => storage.delete(k) },
     now: () => t, every: fn => { timers.set(++id, fn); return id; }, cancel: k => timers.delete(k),
-    makeAudio: () => ({ start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: (frames, beat) => { sound.push(beat ? ['play', frames, beat] : ['play', frames]); return 0; }, startBeat: beat => { sound.push(['beat', { ...beat }]); return true; }, beatVolume: vol => sound.push(['beat volume', vol]), stopBeat: () => sound.push(['beat stop']), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
-    onOpenChange: flag => opened.push(flag),
+    makeAudio: () => ({ configure: value => configured.push(value), start: () => { sound.push(['start']); return start(); }, set: (...args) => sound.push(['set', ...args]), play: (frames, beat) => { sound.push(beat ? ['play', frames, beat] : ['play', frames]); return 0; }, startBeat: beat => { sound.push(['beat', { ...beat }]); return true; }, beatVolume: vol => sound.push(['beat volume', vol]), stopBeat: () => sound.push(['beat stop']), silence: () => sound.push(['silence']), close: () => sound.push(['close']) }),
+    onOpenChange: flag => opened.push(flag), onSoundtrack: choice => soundtrack.push(choice),
   });
   const advance = ms => { t += ms; for (const f of [...timers.values()]) f(); };
   const click = (key, e = { detail: 0 }) => el(key).fire('click', e);
   const pointer = (type, x = 50, y = 25, pointerId = 1) => el('thereminPad').fire(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y });
-  return { doc, win, ui, el, click, pointer, advance, storage, sound, opened, timers, opener, setOwner: x => { owner = x; } };
+  return { doc, win, ui, el, click, pointer, advance, storage, sound, opened, configured, soundtrack, timers, opener, setOwner: x => { owner = x; } };
 }
 const micro = async () => { await Promise.resolve(); await Promise.resolve(); };
 const unlock = async f => { f.click('thereminEnable'); await micro(); };
@@ -347,4 +348,104 @@ test('Theremin melody and recorded drums share the same audio-clock start and en
   audio.stopBeat();
   assert.ok(events.some(e=>e[0]==='gain2' && e[1]==='disconnect'));
   audio.close();
+});
+
+test('style auto-matches its voice, snapped pitches stay in A minor pentatonic, and all arrangements are original and distinct', () => {
+  const styles = Object.keys(BEAT_STYLES);
+  const tracks = styles.map(style => Array.from({length:64},(_,i)=>soundtrackNotes(style,i)));
+  assert.equal(new Set(tracks.map(JSON.stringify)).size,4);
+  for (const style of styles) {
+    const s=resolveSynth('auto','scale','preset',{...DEFAULT_BEAT,style});
+    assert.equal(s.preset,STYLE_VOICE[style]); assert.ok(VOICES[s.preset]);
+  }
+  const inKey = n=>[0,3,5,7,10].includes(((n-9)%12+12)%12);
+  assert.ok(tracks.flat(2).every(n=>inKey(n.midi)));
+  for(let p=0;p<=100;p++) {
+    assert.ok(inKey(pitchMidi(p/100,'scale')));
+    assert.equal(pitchMidi(p/100,'pulse'),pitchMidi(p/100,'scale'));
+  }
+  assert.equal(pitchMidi(.501,'free'),48+36*.501);
+  assert.deepEqual(soundtrackChoice({style:'constructor',bpm:90,volume:60}),DEFAULT_BEAT);
+});
+
+test('v3 take preserves a resolved voice, effect, play mode and tempo; legacy takes still replay classic', async () => {
+  const f=fixture(); f.ui.open();
+  f.el('thereminStyle').value='techno'; f.el('thereminStyle').fire('change');
+  f.el('thereminMode').value='pulse'; f.el('thereminMode').fire('change');
+  f.el('thereminEffect').value='echo'; f.el('thereminEffect').fire('change');
+  f.click('thereminSoundtrack');
+  assert.deepEqual(f.soundtrack,[{style:'techno',bpm:128,volume:55}]);
+  assert.deepEqual(f.sound,[], 'choosing a soundtrack never enables audio');
+  await unlock(f);
+  const expected={preset:'mainframe',mode:'pulse',effect:'echo',bpm:128};
+  assert.deepEqual(f.configured.at(-1),expected);
+  f.click('thereminBeat'); f.click('thereminRecord');
+  assert.equal(f.el('thereminPreset').disabled,true);
+  assert.equal(f.el('thereminSoundtrack').disabled,true);
+  f.el('thereminPreset').value='classic'; f.el('thereminPreset').fire('change');
+  f.pointer('pointerdown'); await micro(); f.advance(100); f.pointer('pointerup'); f.click('thereminRecord');
+  const key=TAKE_PREFIX+'guest', raw=JSON.parse(f.storage.get(key));
+  assert.equal(raw.v,3); assert.deepEqual(raw.synth,expected);
+  assert.deepEqual(parseRecording(JSON.stringify(raw)).synth,expected);
+  for(const synth of [{...expected,preset:'missing'},{...expected,effect:'constructor'},{...expected,mode:'random'},{...expected,bpm:84},null]) {
+    assert.equal(parseRecording(JSON.stringify({...raw,synth})),null);
+  }
+  f.ui.close(); f.ui.open(); await unlock(f); f.click('thereminReplay'); await micro();
+  assert.deepEqual(f.configured.at(-1),expected);
+  f.advance(raw.frames.length*FRAME_MS); assert.equal(f.configured.at(-1).preset,'harbor');
+  f.ui.close(); f.storage.set(key,JSON.stringify({v:1,frames:[[500,500]]}));
+  f.ui.open(); await unlock(f); f.click('thereminReplay'); await micro();
+  assert.deepEqual(f.configured.at(-1),CLASSIC);
+  f.ui.close();
+});
+
+function graphFixture() {
+  const events=[], nodes=[], timers=new Map(); let serial=0;
+  const param=(id,key)=>({value:0,setValueAtTime:(v,t)=>events.push([id,key,'value',v,t]),
+    setTargetAtTime:(v,t)=>events.push([id,key,'target',v,t]),
+    exponentialRampToValueAtTime:(v,t)=>events.push([id,key,'exp',v,t]),
+    linearRampToValueAtTime:(v,t)=>events.push([id,key,'linear',v,t]),
+    cancelScheduledValues:t=>events.push([id,key,'cancel',t])});
+  function make(kind,params=[]) {
+    const id=++serial, n={id,kind,connect:to=>events.push([id,'connect',to.id]),disconnect:()=>events.push([id,'disconnect']),
+      start:t=>events.push([id,'start',t]),stop:t=>events.push([id,'stop',t])};
+    for(const p of params) n[p]=param(id,p); nodes.push(n); return n;
+  }
+  const ctx={state:'running',currentTime:10,sampleRate:48000,destination:{id:'dest'},
+    createGain:()=>make('gain',['gain']),createOscillator:()=>make('osc',['frequency','detune']),
+    createDelay:()=>make('delay',['delayTime']),createWaveShaper:()=>make('shaper'),
+    createBiquadFilter:()=>make('filter',['frequency','Q']),createBufferSource:()=>make('noise'),
+    createBuffer:(ch,len)=>({getChannelData:()=>new Float32Array(len)})};
+  return {ctx,nodes,events,timers,every:fn=>{timers.set(++serial,fn);return serial;},cancel:id=>timers.delete(id)};
+}
+
+test('each synth effect produces its own graph, pulse uses BPM, and replay output gate hard-mutes',()=>{
+  for(const effect of ['off','echo','glitch','bitcrusher','harmony','filter']) {
+    const f=graphFixture(), voice=createVoice(f.ctx,{preset:'harbor',mode:'pulse',effect,bpm:120},10.15);
+    assert.ok(f.nodes.some(n=>n.kind==='osc' && n.frequency.value===(effect==='glitch'?8:4)));
+    assert.equal(f.nodes[0].gain.value,0);
+    if(effect==='echo') assert.ok(f.nodes.some(n=>n.kind==='delay'&&n.delayTime.value===.375));
+    if(effect==='bitcrusher') assert.ok(f.nodes.some(n=>n.kind==='shaper'&&n.curve.length===1025));
+    if(effect==='filter') assert.ok(f.nodes.some(n=>n.kind==='filter'&&n.Q.value===5));
+    voice.set(.7,1,10.15); voice.end(10.65);
+    assert.ok(f.events.some(e=>e[0]===f.nodes[0].id&&e[1]==='gain'&&e[2]==='value'&&e[3]===0&&e[4]===10.65));
+    voice.close(); assert.ok(f.nodes.every(n=>f.events.some(e=>e[0]===n.id&&e[1]==='disconnect')));
+  }
+});
+
+test('backing players share drum/note clock, honor volume and stop all timers and sources; replay is finite',()=>{
+  const f=graphFixture(), dest={id:'music'};
+  const track=createSoundtrack(f.ctx,{destination:dest,every:f.every,cancel:f.cancel});
+  assert.equal(track.start({...DEFAULT_BEAT,style:'techno',bpm:120},10.05),true);
+  assert.equal(f.timers.size,2);
+  assert.ok(f.events.some(e=>e[1]==='connect'&&e[2]==='music'));
+  assert.ok(f.events.filter(e=>e[1]==='start'&&e[2]===10.05).length>=2);
+  track.volume(25); assert.ok(f.events.some(e=>e[1]==='gain'&&e[2]==='target'&&e[3]===.2));
+  f.ctx.currentTime=100; for(const fn of [...f.timers.values()]) fn();
+  track.stop(); assert.equal(f.timers.size,0);
+  assert.equal(track.replay(DEFAULT_BEAT,100.15,.3),true);
+  assert.equal(f.timers.size,0);
+  const end=100.15+.3;
+  assert.ok(f.events.some(e=>e[1]==='gain'&&e[2]==='value'&&e[3]===0&&Math.abs(e[4]-end)<1e-9));
+  track.stop();
 });

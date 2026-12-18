@@ -16,9 +16,9 @@
  * loading for an earlier opening is dropped. Real connections are always fetched fresh on
  * open (never shown from an earlier opening), and re-checked before any action.
  */
-import { buildWall, applyFilter, loadReal, sharedProjects, EDGE_KINDS } from './yarnwall.js?v=20261220n';
-import { safeHttps } from './real-core.js?v=20261220n';
-import { IE_LINKS } from './workshop.js?v=20261220n';
+import { buildWall, applyFilter, loadReal, sharedProjects, EDGE_KINDS } from './yarnwall.js?v=20261220o';
+import { safeHttps } from './real-core.js?v=20261220o';
+import { IE_LINKS } from './workshop.js?v=20261220o';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CARD = { w: 74, h: 88 };
@@ -32,7 +32,7 @@ export function createYarnWall({
   identity, // () => real.identity()
   game, // () => { characters: [{id,name}], yarn: S.yarn, room }
   run, // (command) => void, runs a game command
-  loadD3 = () => import('./vendor/d3-yarn.js?v=20261220n'),
+  loadD3 = () => import('./vendor/d3-yarn.js?v=20261220o'),
 }) {
   let d3 = null;
   let root = null; let svg = null; let board = null; let sim = null; let zoomer = null;

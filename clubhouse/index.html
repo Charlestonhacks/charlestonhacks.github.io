@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220n">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220o">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -82,6 +82,7 @@
       <section class="box"><h2>Yarn</h2><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></section>
       <section class="box">
         <div class="row"><h2>Sound</h2><button id="snd" type="button" aria-pressed="false">off</button></div>
+        <p id="soundtrackName" class="legend">Harbor Drift · 84 BPM</p>
         <p id="saveNote" class="legend">Early access. Your adventure saves in this browser.</p>
         <p class="auth-row"><button type="button" class="link" data-c="feedback">Send feedback</button><button type="button" id="newGame" class="link">New game…</button></p>
       </section>
@@ -201,15 +202,26 @@
     <p id="muralStatus" role="status" class="mural-status">Paint a pixel to begin.</p>
   </dialog>
   <dialog id="theremin" class="theremin" aria-labelledby="thereminTitle">
-    <header class="theremin-head"><div><p class="legend">Theremin · rhythm accompaniment</p><h2 id="thereminTitle" tabindex="-1">Sandbox Sound Lab</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
+    <header class="theremin-head"><div><p class="legend">Theremin · synth + rhythm</p><h2 id="thereminTitle" tabindex="-1">Sandbox Sound Lab</h2></div><button id="thereminClose" type="button" class="desk-close">Close</button></header>
     <button type="button" id="thereminEnable" class="theremin-enable" aria-pressed="false">Enable instrument sound</button>
     <section class="theremin-rhythm" aria-labelledby="thereminRhythmTitle">
-      <div class="theremin-rhythm-head"><h3 id="thereminRhythmTitle">Rhythm</h3><span id="thereminBeatReadout" class="legend">84 BPM · 55% drums</span><button type="button" id="thereminBeat" disabled aria-pressed="false">Start beat</button></div>
+      <div class="theremin-rhythm-head"><h3 id="thereminRhythmTitle">Rhythm</h3><span id="thereminBeatReadout" class="legend">84 BPM · 55% backing</span><button type="button" id="thereminBeat" disabled aria-pressed="false">Start backing</button></div>
       <div class="theremin-rhythm-controls">
-        <label for="thereminStyle">Style <select id="thereminStyle" disabled><option value="lofi">Lo-fi</option><option value="funk">Funk</option><option value="techno">Techno</option><option value="ambient">Ambient</option></select></label>
-        <label for="thereminBpm">Tempo <input id="thereminBpm" type="range" disabled min="60" max="160" value="84"></label>
-        <label for="thereminDrumVolume">Drum volume <input id="thereminDrumVolume" type="range" disabled min="0" max="100" value="55"></label>
+        <label for="thereminStyle">Style <select id="thereminStyle"><option value="lofi">Lo-fi</option><option value="funk">Funk</option><option value="techno">Techno</option><option value="ambient">Ambient</option></select></label>
+        <label for="thereminBpm">Tempo <input id="thereminBpm" type="range" min="60" max="160" value="84"></label>
+        <label for="thereminDrumVolume">Backing volume <input id="thereminDrumVolume" type="range" min="0" max="100" value="55"></label>
       </div>
+      <div class="theremin-buttons"><button id="thereminSoundtrack" type="button">Use this backing track as Clubhouse soundtrack</button></div>
+      <p class="legend">Uses this music for the game’s Sound toggle, without playing your recorded take.</p>
+    </section>
+    <section class="theremin-rhythm" aria-labelledby="thereminSynthTitle">
+      <div class="theremin-rhythm-head"><h3 id="thereminSynthTitle">Synth</h3><span id="thereminVoiceReadout" class="legend">Harbor Drift · A minor pentatonic</span></div>
+      <div class="theremin-rhythm-controls">
+        <label for="thereminPreset">Voice <select id="thereminPreset"><option value="auto">Auto · match rhythm</option><option value="harbor">Harbor Drift</option><option value="circuit">Circuit Groove</option><option value="mainframe">Mainframe</option><option value="night">Night Signal</option><option value="classic">Classic Theremin</option></select></label>
+        <label for="thereminMode">Play mode <select id="thereminMode"><option value="scale" selected>Scale · in key</option><option value="free">Free · glide</option><option value="pulse">Pulse · beat sync</option></select></label>
+        <label for="thereminEffect">Effect <select id="thereminEffect"><option value="preset">Voice default</option><option value="off">Dry</option><option value="echo">Echo</option><option value="glitch">Glitch</option><option value="bitcrusher">Bitcrusher</option><option value="harmony">Octave harmony</option><option value="filter">Resonant filter</option></select></label>
+      </div>
+      <p class="legend">Scale and Pulse keep notes in key with the backing track.</p>
     </section>
     <p id="thereminInstructions">Press and drag on the field to play. Left to right changes pitch; up and down changes volume. Release to stop.</p>
     <div class="theremin-field">
@@ -219,7 +231,7 @@
         <div class="theremin-pitch-axis" aria-hidden="true"><span>LOW</span><span>PITCH</span><span>HIGH</span></div>
       </div>
     </div>
-    <div class="theremin-readout"><span id="thereminReading"></span><span class="legend">C3 – C6 · continuous</span></div>
+    <div class="theremin-readout"><span id="thereminReading"></span><span class="legend">C3 – C6</span></div>
     <p class="legend" id="thereminKeyboard">Keyboard: focus the field, press Space or Enter to start or stop a tone, and use arrow keys to change pitch and volume. Or use the sliders.</p>
     <div class="theremin-sliders">
       <label for="thereminPitch">Pitch <input id="thereminPitch" type="range" disabled min="0" max="100" value="50"></label>
@@ -238,7 +250,7 @@
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220n"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220n"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220o"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220o"></script>
 </body>
 </html>

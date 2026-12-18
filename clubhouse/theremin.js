@@ -3,7 +3,9 @@
  * Recordings contain pitch/volume control changes and optional rhythm settings, never microphone audio.
  * No network or analytics; one bounded take per local adventure slot.
  */
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220n';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220o';
+
+import { VOICES, MODES, EFFECTS, CLASSIC, midiHz, pitchMidi, validSynth, resolveSynth, createVoice, createSoundtrack } from './sound-lab.js?v=20261220o';
 
 export const FRAME_MS = 50;
 export const MAX_FRAMES = 600;
@@ -17,82 +19,77 @@ export function parseRecording(raw) {
   try {
     if (typeof raw !== 'string' || raw.length > 16000) return null;
     const t = JSON.parse(raw);
-    if (![1, 2].includes(t?.v) || !Array.isArray(t.frames) || !t.frames.length || t.frames.length > MAX_FRAMES ||
+    if (![1, 2, 3].includes(t?.v) || !Array.isArray(t.frames) || !t.frames.length || t.frames.length > MAX_FRAMES ||
         !t.frames.every(f => Array.isArray(f) && f.length === 2 && f.every(n => Number.isInteger(n) && n >= 0 && n <= 1000))) return null;
-    if (t.v === 2 && t.beat !== null && !validBeat(t.beat)) return null;
-    const beat = t.v === 2 && t.beat ? { style: t.beat.style, bpm: t.beat.bpm, volume: t.beat.volume } : null;
+    if (t.v >= 2 && t.beat !== null && !validBeat(t.beat)) return null;
+    const beat = t.v >= 2 && t.beat ? { style: t.beat.style, bpm: t.beat.bpm, volume: t.beat.volume } : null;
     if (!t.frames.some(f => f[1] > 0) && !(beat?.volume > 0)) return null;
+    if (t.v === 3) {
+      if (!validSynth(t.synth) || (beat && beat.bpm !== t.synth.bpm)) return null;
+      const { preset, mode, effect, bpm } = t.synth;
+      return { frames: t.frames, beat, synth: { preset, mode, effect, bpm } };
+    }
     return { frames: t.frames, beat };
   } catch (_) { return null; }
 }
 export const parseTake = raw => parseRecording(raw)?.frames || null;
 
-/** A single oscillator with smoothed pitch and gain, independent of ambient music. */
+/** A selectable synth voice, independent of the Clubhouse soundtrack. */
 export function createThereminAudio(makeContext) {
-  let ctx = null, osc = null, gain = null, drums = null;
+  let ctx = null, voice = null, drums = null, backing = null, config = { ...CLASSIC };
   function close() {
     if (!ctx) return;
-    drums?.stop(); drums = null;
-    try { osc?.stop(); } catch (_) {}
-    try { osc?.disconnect(); gain?.disconnect(); } catch (_) {}
+    drums?.stop(); drums = null; backing?.stop(); backing = null;
+    voice?.close(); voice = null;
     try { Promise.resolve(ctx.close()).catch(() => {}); } catch (_) {}
-    ctx = osc = gain = null;
+    ctx = null;
+  }
+  function reset(at = ctx.currentTime) {
+    voice?.close(); voice = createVoice(ctx, config, at);
+  }
+  function configure(next) {
+    if (!validSynth(next)) return;
+    if (Object.keys(CLASSIC).every(key => next[key] === config[key])) return;
+    config = { ...next };
+    if (ctx) reset();
   }
   return {
-    // Only called from a pointer/button gesture. The oscillator starts silently.
     async start() {
       try {
-        if (!ctx) {
-          ctx = makeContext();
-          osc = ctx.createOscillator(); gain = ctx.createGain();
-          osc.type = 'sine'; osc.frequency.value = frequency(0.5);
-          gain.gain.value = 0; osc.connect(gain); gain.connect(ctx.destination); osc.start();
-        }
+        if (!ctx) { ctx = makeContext(); reset(); }
         const current = ctx;
         if (current.state !== 'running') await current.resume();
         return ctx === current && current.state === 'running';
       } catch (_) { close(); return false; }
     },
-    set(p, v) {
-      if (!ctx || !gain || !osc) return;
-      const t = ctx.currentTime;
-      osc.frequency.setTargetAtTime(frequency(p), t, 0.014);
-      gain.gain.setTargetAtTime(0.14 * unit(v) ** 2, t, 0.009);
-    },
-    // Schedule the whole bounded take on the audio clock, not on UI timers.
-    // Even a stalled JavaScript thread cannot leave its last note playing.
-    startBeat(beat) {
+    configure,
+    resetPhase() { if (ctx && (config.mode === 'pulse' || config.effect === 'glitch' || config.effect === 'filter' || config.preset !== 'classic')) reset(); },
+    set(p,v) { if (ctx && voice) voice.set(p,v,ctx.currentTime); },
+    startBeat(beat, full = false) {
       if (!ctx) return false;
-      drums ||= createBeatPlayer(ctx);
-      return drums.start(beat);
+      const at = ctx.currentTime;
+      if (config.preset !== 'classic' || config.mode !== 'free' || config.effect !== 'off') reset(at);
+      drums?.stop(); backing?.stop();
+      if (full) { backing ||= createSoundtrack(ctx,{level:.5}); return backing.start(beat,at); }
+      drums ||= createBeatPlayer(ctx); return drums.start(beat,at);
     },
-    beatVolume(value) { drums?.volume(value); },
-    stopBeat() { drums?.stop(); },
-    play(frames, beat = null) {
-      if (!ctx || !gain || !osc) return;
-      // Allow time for the browser to queue the drum voices before the synchronized start.
-      const delay = beat ? .15 : 0;
-      const t = ctx.currentTime + delay;
-      drums?.stop();
+    beatVolume(value) { drums?.volume(value); backing?.volume(value); },
+    stopBeat() { drums?.stop(); backing?.stop(); },
+    play(frames, beat = null, full = false) {
+      if (!ctx || !voice) return;
+      const delay = beat ? .15 : 0, t = ctx.currentTime + delay;
+      drums?.stop(); backing?.stop();
+      if (config.preset !== 'classic' || config.mode !== 'free' || config.effect !== 'off') reset(t);
       if (beat) {
-        drums ||= createBeatPlayer(ctx);
-        if (!drums.replay(beat, t, frames.length * FRAME_MS / 1000)) throw new Error('rhythm unavailable');
+        const player = full ? (backing ||= createSoundtrack(ctx,{level:.5})) : (drums ||= createBeatPlayer(ctx));
+        if (!player.replay(beat,t,frames.length*FRAME_MS/1000)) throw new Error('rhythm unavailable');
       }
-      osc.frequency.cancelScheduledValues(t); gain.gain.cancelScheduledValues(t);
-      frames.forEach(([p, v], i) => {
-        const at = t + i * FRAME_MS / 1000;
-        osc.frequency.setTargetAtTime(frequency(p / 1000), at, 0.014);
-        gain.gain.setTargetAtTime(0.14 * (v / 1000) ** 2, at, 0.009);
-      });
-      gain.gain.setValueAtTime(0, t + frames.length * FRAME_MS / 1000);
-      return delay * 1000;
+      voice.silence(t);
+      frames.forEach(([p,v],i) => voice.set(p/1000,v/1000,t+i*FRAME_MS/1000));
+      voice.end(t+frames.length*FRAME_MS/1000);
+      return delay*1000;
     },
-    silence() {
-      if (!ctx || !gain) return;
-      osc.frequency.cancelScheduledValues(ctx.currentTime);
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setValueAtTime(0, ctx.currentTime);
-    },
+    silence() { if (ctx && voice) voice.silence(ctx.currentTime); },
     close,
   };
 }
@@ -106,6 +103,7 @@ export function createTheremin({
   every = (fn, ms) => win.setInterval(fn, ms),
   cancel = id => win.clearInterval(id),
   onOpenChange = () => {},
+  onSoundtrack = () => {},
 } = {}) {
   const $ = id => doc.getElementById(id);
   const dialog = $('theremin');
@@ -114,6 +112,16 @@ export function createTheremin({
   const recordBtn = $('thereminRecord'), replayBtn = $('thereminReplay'), deleteBtn = $('thereminDelete'), enableBtn = $('thereminEnable');
   const beatBtn = $('thereminBeat'), styleInput = $('thereminStyle'), bpmInput = $('thereminBpm'), drumInput = $('thereminDrumVolume');
   const beatReadout = $('thereminBeatReadout');
+  const presetInput = $('thereminPreset'), modeInput = $('thereminMode'), effectInput = $('thereminEffect');
+  const voiceReadout = $('thereminVoiceReadout'), soundtrackBtn = $('thereminSoundtrack');
+  const hasSynth = !!(presetInput && modeInput && effectInput && voiceReadout);
+  let preset = 'auto', mode = 'scale', effect = 'preset';
+  const synth = () => hasSynth ? resolveSynth(preset,mode,effect,beat) : CLASSIC;
+  const currentSynth = () => play ? take?.synth || CLASSIC : synth();
+  function configure() {
+    audio?.configure?.(synth());
+    if (live && ready) audio?.set(p,v);
+  }
   const hasBeat = !!(beatBtn && styleInput && bpmInput && drumInput && beatReadout);
   const status = $('thereminStatus'), summary = $('thereminTake'), reading = $('thereminReading');
   const canvas = $('thereminCanvas');
@@ -123,24 +131,56 @@ export function createTheremin({
   let active = false, opener = null, key = '', audio = null, revision = 0;
   let p = .5, v = .5, live = false, ready = false, pointer = null, enabled = false, enabling = false;
   let rec = null, play = null, take = null;
-  let beat = { ...DEFAULT_BEAT }, beatOn = false;
+  let beat = { ...DEFAULT_BEAT }, beatOn = false, beatStart = 0, animation = null;
+  function animate() {
+    if (!g || !win.requestAnimationFrame || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (animation !== null) return;
+    const tick = () => {
+      animation = null;
+      if (!active || (!beatOn && !(play && take?.beat))) return;
+      display();
+      animation = win.requestAnimationFrame(tick);
+    };
+    animation = win.requestAnimationFrame(tick);
+  }
 
   function display() {
     pitch.value = String(Math.round(p * 100));
     volume.value = String(Math.round(v * 100));
-    reading.textContent = `${Math.round(frequency(p))} Hz · ${Math.round(v * 100)}% volume`;
-    pitch.setAttribute('aria-valuetext', Math.round(frequency(p)) + ' hertz');
+    const settings = currentSynth(), hz = midiHz(pitchMidi(p,settings.mode));
+    reading.textContent = `${Math.round(hz)} Hz · ${Math.round(v * 100)}% volume`;
+    pitch.setAttribute('aria-valuetext', Math.round(hz) + ' hertz');
     volume.setAttribute('aria-valuetext', Math.round(v * 100) + ' percent');
     pad.setAttribute('aria-pressed', String(live));
     if (!g) return;
     const w = canvas.width, h = canvas.height, x = 12 + p * (w - 24), y = 12 + (1 - v) * (h - 24);
     g.clearRect(0, 0, w, h);
+    const rhythm = play ? take?.beat : beatOn ? beat : null;
+    if (rhythm && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const step = Math.max(0,Math.floor((now()-beatStart)/(60000/rhythm.bpm/4))) % 16;
+      for (let i=0;i<16;i++) {
+        g.fillStyle = i===step ? '#ffe2a8' : i%4===0 ? '#a47743' : '#ffb34730';
+        g.fillRect(i*w/16+2,2,w/16-4,4);
+      }
+    }
     g.strokeStyle = '#ffb34730'; g.lineWidth = 1;
     for (let i = 1; i < 12; i++) {
       const gx = i * w / 12; g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, h); g.stroke();
     }
     for (let i = 1; i < 5; i++) {
       const gy = i * h / 5; g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke();
+    }
+    // Signal trace follows the active voice and pitch; no idle animation.
+    if (live || play) {
+      const wave = VOICES[settings.preset].wave, amplitude = 4 + v * h * .13;
+      g.strokeStyle = '#ffb34766'; g.beginPath();
+      for (let i = 0; i <= w; i += 3) {
+        const phase = i / w * (3 + p * 12) * Math.PI * 2;
+        const value = wave === 'square' ? Math.sign(Math.sin(phase)) : wave === 'sawtooth' ? (phase / Math.PI % 2)-1 : wave === 'triangle' ? 2/Math.PI*Math.asin(Math.sin(phase)) : Math.sin(phase);
+        const yy = h/2 + amplitude*value;
+        if (i === 0) g.moveTo(i,yy); else g.lineTo(i,yy);
+      }
+      g.stroke();
     }
     g.strokeStyle = live || play ? '#ffb347' : '#a47743';
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
@@ -159,17 +199,26 @@ export function createTheremin({
     enableBtn.setAttribute('aria-pressed', String(enabled));
     enableBtn.disabled = enabling;
     if (hasBeat) {
-      beatBtn.textContent = beatOn ? 'Stop beat' : 'Start beat';
+      beatBtn.textContent = beatOn ? 'Stop backing' : 'Start backing';
       beatBtn.setAttribute('aria-pressed', String(beatOn));
       beatBtn.disabled = !enabled || !!rec || !!play;
-      styleInput.disabled = bpmInput.disabled = drumInput.disabled = !enabled || !!rec || !!play;
+      styleInput.disabled = bpmInput.disabled = drumInput.disabled = !!rec || !!play;
       const selected = play && take?.beat ? take.beat : beat;
       styleInput.value = selected.style; bpmInput.value = String(selected.bpm); drumInput.value = String(selected.volume);
       bpmInput.setAttribute('aria-valuetext', selected.bpm + ' beats per minute');
       drumInput.setAttribute('aria-valuetext', selected.volume + ' percent');
-      beatReadout.textContent = `${selected.bpm} BPM · ${selected.volume}% drums`;
+      beatReadout.textContent = `${selected.bpm} BPM · ${selected.volume}% backing`;
     }
-    summary.textContent = take ? `Last take: ${(take.frames.length * FRAME_MS / 1000).toFixed(1)} seconds${take.beat ? ' · ' + BEAT_STYLES[take.beat.style].name + ' · ' + take.beat.bpm + ' BPM' : ''}` : 'No recorded take yet.';
+    if (hasSynth) {
+      const selected = currentSynth();
+      presetInput.value = play ? selected.preset : preset;
+      modeInput.value = play ? selected.mode : mode;
+      effectInput.value = play ? selected.effect : effect;
+      presetInput.disabled = modeInput.disabled = effectInput.disabled = !!rec || !!play;
+      voiceReadout.textContent = VOICES[selected.preset].name + (selected.mode === 'free' ? ' · continuous pitch' : ' · A minor pentatonic');
+    }
+    if (soundtrackBtn) soundtrackBtn.disabled = !!rec || !!play;
+    summary.textContent = take ? `Last take: ${(take.frames.length * FRAME_MS / 1000).toFixed(1)} seconds${take.beat ? ' · ' + BEAT_STYLES[take.beat.style].name + ' · ' + take.beat.bpm + ' BPM' : ''}${take.synth ? ' · ' + VOICES[take.synth.preset].name : ''}` : 'No recorded take yet.';
     display();
   }
   function stopBeat() {
@@ -177,23 +226,25 @@ export function createTheremin({
     beatOn = false; audio?.stopBeat();
   }
   function restartBeat() {
-    if (!audio?.startBeat(beat)) {
+    if (!audio?.startBeat(beat,hasSynth)) {
       beatOn = false; audio?.stopBeat();
-      status.textContent = 'Drums could not start. The Theremin can still play solo.';
+      status.textContent = 'Backing track could not start. The Theremin can still play solo.';
       return false;
     }
-    beatOn = true;
+    beatOn = true; beatStart = now(); animate();
+    if (live && ready) audio?.set(p,v);
     return true;
   }
   function toggleBeat() {
     if (!active || !enabled || play || rec) return;
-    if (beatOn) { stopBeat(); status.textContent = 'Beat stopped.'; }
-    else if (restartBeat()) status.textContent = 'Beat playing. Play the Theremin over it.';
+    if (beatOn) { stopBeat(); status.textContent = 'Backing track stopped.'; }
+    else if (restartBeat()) status.textContent = 'Backing track playing. Play the Theremin over it.';
     controls();
   }
   function changeBeat(next, volumeOnly = false) {
-    if (!active || !enabled || rec || play || !validBeat(next)) { controls(); return; }
+    if (!active || rec || play || !validBeat(next)) { controls(); return; }
     beat = next;
+    if (!volumeOnly) configure();
     if (beatOn) {
       if (volumeOnly) audio.beatVolume(beat.volume);
       else restartBeat();
@@ -213,6 +264,7 @@ export function createTheremin({
     Promise.resolve(a.start()).then(ok => {
       if (!active || a !== audio) return;
       enabling = false; enabled = ok;
+      if (ok) configure();
       status.textContent = ok ? 'Sound enabled. Play the field.' : 'Sound could not start. Try enabling it again.';
       controls(); enableBtn.focus();
     }).catch(() => {
@@ -256,7 +308,7 @@ export function createTheremin({
     take = value;
     try {
       if (!storage) throw new Error('no storage');
-      if (value) storage.setItem(key, JSON.stringify({ v: 2, frames: value.frames, beat: value.beat }));
+      if (value) storage.setItem(key, JSON.stringify({ v: value.synth ? 3 : 2, frames: value.frames, beat: value.beat, ...(value.synth ? { synth: value.synth } : {}) }));
       else storage.removeItem(key);
       fallback.delete(key);
       return true;
@@ -264,10 +316,10 @@ export function createTheremin({
   }
   function stopRecording() {
     if (!rec) return;
-    const { frames, beat: recordedBeat } = rec;
+    const { frames, beat: recordedBeat, synth: recordedSynth } = rec;
     cancel(rec.timer); rec = null;
     if (frames.some(f => f[1] > 0) || recordedBeat?.volume > 0) {
-      const saved = saveTake({ frames, beat: recordedBeat });
+      const saved = saveTake({ frames, beat: recordedBeat, ...(recordedSynth ? { synth: recordedSynth } : {}) });
       status.textContent = saved ? 'Take saved in this browser.' : 'Take kept in this tab. Browser storage is unavailable.';
     } else status.textContent = 'No sound recorded. Your previous take is unchanged.';
     controls();
@@ -280,7 +332,8 @@ export function createTheremin({
     const wantedBeat = beatOn;
     const recordedBeat = wantedBeat && restartBeat() ? { ...beat } : null;
     const start = now();
-    rec = { frames: [], timer: null, beat: recordedBeat };
+    if (!recordedBeat) { audio?.resetPhase?.(); if (live && ready) audio?.set(p,v); }
+    rec = { frames: [], timer: null, beat: recordedBeat, synth: hasSynth ? synth() : null };
     // Fill missed ticks to preserve elapsed time; stop at 30 seconds, even if a timer is delayed.
     function sample() {
       if (!rec) return;
@@ -290,7 +343,7 @@ export function createTheremin({
     }
     sample();
     rec.timer = every(sample, FRAME_MS);
-    status.textContent = recordedBeat ? 'Recording with drums from beat one. Rhythm settings are locked until you stop.' : wantedBeat ? 'Drums could not start; recording a solo take.' : 'Recording up to 30 seconds. Play the pad or use the keyboard.';
+    status.textContent = recordedBeat ? 'Recording from beat one. Synth and backing settings are locked until you stop.' : wantedBeat ? 'Backing track could not start; recording a solo take.' : 'Recording up to 30 seconds. Play the pad or use the keyboard.';
     controls();
   }
   function stopReplay(message = 'Replay stopped.') {
@@ -300,6 +353,7 @@ export function createTheremin({
     p = play.p; v = play.v; play = null;
     if (take?.beat) audio?.stopBeat();
     audio?.silence();
+    configure();
     status.textContent = message;
     controls();
   }
@@ -315,8 +369,9 @@ export function createTheremin({
       if (attempt !== revision || !play || !active || a !== audio) return;
       if (!ok) { stopReplay('Sound could not start. Try replay again.'); return; }
       const clip = take.frames;
-      const delay = (take.beat ? a.play(clip, take.beat) : a.play(clip)) || 0;
-      const start = now() + delay;
+      a.configure?.(take.synth || CLASSIC);
+      const delay = (take.beat ? a.play(clip, take.beat, !!take.synth) : a.play(clip)) || 0;
+      const start = now() + delay; beatStart = start; animate();
       let last = -1;
       function tick() {
         if (!play || now() < start) return;
@@ -375,14 +430,32 @@ export function createTheremin({
     // the downbeat continuously for every intermediate slider value.
     bpmInput.addEventListener('input', () => {
       const next = Number(bpmInput.value);
-      if (active && enabled && !rec && !play && validBeat({ ...beat, bpm: next })) {
-        beatReadout.textContent = `${next} BPM · ${beat.volume}% drums`;
+      if (active && !rec && !play && validBeat({ ...beat, bpm: next })) {
+        beatReadout.textContent = `${next} BPM · ${beat.volume}% backing`;
         bpmInput.setAttribute('aria-valuetext', next + ' beats per minute');
       }
     });
     bpmInput.addEventListener('change', () => changeBeat({ ...beat, bpm: Number(bpmInput.value) }));
     drumInput.addEventListener('input', () => changeBeat({ ...beat, volume: Number(drumInput.value) }, true));
   }
+  if (hasSynth) {
+    function changeSynth() {
+      if (!active || rec || play) { controls(); return; }
+      if (presetInput.value === 'auto' || Object.hasOwn(VOICES,presetInput.value)) preset = presetInput.value;
+      if (MODES.includes(modeInput.value)) mode = modeInput.value;
+      if (EFFECTS.includes(effectInput.value)) effect = effectInput.value;
+      configure();
+      // Changing a voice restarts the shared pulse on beat one.
+      if (beatOn) restartBeat();
+      controls();
+    }
+    for (const input of [presetInput,modeInput,effectInput]) input.addEventListener('change',changeSynth);
+  }
+  soundtrackBtn?.addEventListener('click', () => {
+    if (!active || rec || play) return;
+    onSoundtrack({ ...beat });
+    status.textContent = BEAT_STYLES[beat.style].name + ' selected for Clubhouse Sound. The existing on/off setting is unchanged.';
+  });
   enableBtn.addEventListener('click', toggleSound);
   recordBtn.addEventListener('click', startRecording);
   replayBtn.addEventListener('click', startReplay);
@@ -394,7 +467,7 @@ export function createTheremin({
   function silence() { if (active) { stopLive(); stopReplay(); stopRecording(); stopBeat(); controls(); } }
   function cleanup() {
     if (!active) return;
-    silence(); active = enabled = enabling = false; audio?.close(); audio = null;
+    silence(); if (animation !== null) win.cancelAnimationFrame?.(animation); animation = null; active = enabled = enabling = false; audio?.close(); audio = null;
     onOpenChange(false);
     if (opener && doc.contains(opener)) opener.focus();
     opener = null;
@@ -418,7 +491,7 @@ export function createTheremin({
       opener = doc.activeElement;
       try { dialog.showModal(); } catch (_) { opener = null; return false; }
       active = true; key = TAKE_PREFIX + slot(); audio = makeAudio();
-      p = v = .5; enabled = enabling = false; beat = { ...DEFAULT_BEAT }; beatOn = false; take = readTake(); status.textContent = 'Enable sound, then play. The Clubhouse soundtrack setting is unchanged.';
+      p = v = .5; enabled = enabling = false; beat = { ...DEFAULT_BEAT }; beatOn = false; preset = 'auto'; mode = 'scale'; effect = 'preset'; take = readTake(); status.textContent = 'Enable sound, then play. The Clubhouse soundtrack setting is unchanged.';
       controls();
       onOpenChange(true);
       $('thereminTitle').focus();

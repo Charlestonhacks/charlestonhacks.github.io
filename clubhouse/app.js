@@ -3,22 +3,24 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220n';
-import { createReal, safeHttps } from './real.js?v=20261220n';
-import { createPresenceUI } from './presence-ui.js?v=20261220n';
-import { createPresenceStory } from './presence-story.js?v=20261220n';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220n';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220n';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220n';
-import { createYarnWall } from './yarnwall-view.js?v=20261220n';
-import { createGuestbook } from './guestbook-view.js?v=20261220n';
-import { createAnalytics } from './analytics.js?v=20261220n';
-import { createAccount, PROVIDERS } from './account.js?v=20261220n';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220n';
-import { desk } from './desk-boot.js?v=20261220n';
-import { createTheremin } from './theremin.js?v=20261220n';
-import { createMuralStudio } from './mural-ui.js?v=20261220n';
-import { MURAL_PALETTE } from './mural.js?v=20261220n';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220o';
+import { createReal, safeHttps } from './real.js?v=20261220o';
+import { createPresenceUI } from './presence-ui.js?v=20261220o';
+import { createPresenceStory } from './presence-story.js?v=20261220o';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220o';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220o';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220o';
+import { createYarnWall } from './yarnwall-view.js?v=20261220o';
+import { createGuestbook } from './guestbook-view.js?v=20261220o';
+import { createAnalytics } from './analytics.js?v=20261220o';
+import { createAccount, PROVIDERS } from './account.js?v=20261220o';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220o';
+import { desk } from './desk-boot.js?v=20261220o';
+import { createTheremin } from './theremin.js?v=20261220o';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220o';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220o';
+import { createMuralStudio } from './mural-ui.js?v=20261220o';
+import { MURAL_PALETTE } from './mural.js?v=20261220o';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -174,6 +176,8 @@ function renderSide() {
     : progress.owner ? `Early access. Your adventure saves in this browser for ${id.state === 'member' ? id.name : 'this account'}.` : 'Early access. Your adventure saves in this browser. Sign in to keep it with your account.';
   $('#snd').textContent = AU.on ? 'on' : 'off';
   $('#snd').setAttribute('aria-pressed', String(AU.on));
+  $('#soundtrackName').textContent = VOICES[STYLE_VOICE[AU.choice.style]].name + ' · ' + AU.choice.bpm + ' BPM';
+  updateMusicVolume();
   chips(s);
 }
 
@@ -230,49 +234,67 @@ function chips(s) {
 }
 
 /* ---------------- sound (generative, starts only on request) */
-const AU = { ctx: null, on: false, next: 0, step: 0, chord: 0, timer: null, station: 0 };
+const SOUNDTRACK_KEY = 'ch:clubhouse:soundtrack:v1';
+function savedSoundtrack() {
+  try { return soundtrackChoice(JSON.parse(localStorage.getItem(SOUNDTRACK_KEY))); }
+  catch (_) { return { ...DEFAULT_BEAT }; }
+}
+const AU = { ctx: null, on: false, choice: savedSoundtrack(), labOpen: false, revision: 0 };
+function updateMusicVolume() {
+  if (!AU.ctx || !AU.music) return;
+  const room = game.state.room;
+  AU.music.gain.setTargetAtTime(.55 * (room === 'lounge' ? 1 : ['cellar','roof','porch'].includes(room) ? .25 : .5), AU.ctx.currentTime, .4);
+}
+function selectSoundtrack(beat) {
+  if (!validBeat(beat)) return;
+  AU.choice = soundtrackChoice(beat);
+  try { localStorage.setItem(SOUNDTRACK_KEY,JSON.stringify(AU.choice)); } catch (_) {}
+  if (AU.on && !AU.labOpen && AU.ctx?.state === 'running') {
+    if (!AU.track.start(AU.choice)) sound('off');
+  }
+  renderSide();
+}
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 function audioInit() {
   if (AU.ctx) return;
   const A = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = A;
   AU.master = A.createGain(); AU.master.gain.value = 0.5; AU.master.connect(A.destination);
-  AU.music = A.createGain(); AU.music.gain.value = 0.4; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; AU.music.connect(lp); lp.connect(AU.master);
+  AU.music = A.createGain(); AU.music.gain.value = 0.3; AU.music.connect(AU.master);
+  AU.track = createSoundtrack(A, { destination: AU.music });
   AU.fx = A.createGain(); AU.fx.gain.value = 0.6; AU.fx.connect(AU.master);
   const b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; AU.noise = b;
 }
 function tone(f, t, dur, type, vol, dest, att = 0.01) { const A = AU.ctx; const o = A.createOscillator(); const g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(dest || AU.music); o.start(t); o.stop(t + dur + 0.05); }
 function nz(t, dur, vol, freq, type = 'highpass', dest) { const A = AU.ctx; const s = A.createBufferSource(); s.buffer = AU.noise; const f = A.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = A.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(dest || AU.music); s.start(t, Math.random()); s.stop(t + dur + 0.02); }
-const CH = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
-function sched() {
-  if (!AU.on) return;
-  const A = AU.ctx; const room = game.state.room;
-  AU.music.gain.setTargetAtTime(0.4 * (room === 'lounge' ? 1 : ['cellar', 'roof', 'porch'].includes(room) ? 0.25 : 0.5), A.currentTime, 0.4);
-  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
-  const spb = h >= 21 || h < 6 ? 0.46 : 0.38;
-  while (AU.next < A.currentTime + 0.4) {
-    const t = AU.next; const s = AU.step;
-    if (AU.station === 0) {
-      if (s % 16 === 0) { AU.chord = (AU.chord + 1) % 4; CH[AU.chord].forEach((m) => tone(mtof(m), t, spb * 16, 'triangle', 0.045, null, 0.9)); }
-      if (s % 8 === 0) tone(mtof(CH[AU.chord][0] - 24), t, 0.5, 'sine', 0.2);
-      if (s % 8 === 4) nz(t, 0.12, 0.1, 1800, 'bandpass');
-      if (s % 2) nz(t, 0.04, 0.025, 7000);
-      if (Math.random() < 0.25) tone(mtof(CH[AU.chord][Math.floor(Math.random() * 4)] + 12), t, 1.2, 'sine', 0.05);
-    } else if (AU.station === 1) {
-      tone(mtof(60 + [0, 3, 5, 7, 10, 12][Math.floor(Math.random() * 6)] + (s % 4 === 0 ? 12 : 0)), t, 0.12, 'square', 0.02);
-    } else {
-      nz(t, spb * 1.2, 0.05, 1500, 'bandpass'); if (Math.random() < 0.6) tone(1800 + Math.random() * 1400, t + Math.random() * spb, 0.05, 'sine', 0.03);
-    }
-    AU.step++; AU.next += spb;
-  }
-}
 function sound(what) {
   if (what === 'on') {
-    try { audioInit(); AU.ctx.resume(); } catch (_) { note('This browser blocked sound.'); return; }
-    AU.on = true; if (!AU.timer) { AU.next = AU.ctx.currentTime + 0.1; AU.timer = setInterval(sched, 100); }
-    note('Sound on. The jukebox is loudest in the lounge. SOUND OFF to mute.'); renderSide(); return;
+    const revision = ++AU.revision;
+    try {
+      audioInit(); AU.on = true; updateMusicVolume();
+      Promise.resolve(AU.ctx.resume()).then(() => {
+        if (revision !== AU.revision || !AU.on) return;
+        if (AU.ctx.state !== 'running' || (!AU.labOpen && !AU.track.start(AU.choice))) {
+          sound('off'); note('This browser could not start sound.'); return;
+        }
+        note('Sound on: ' + VOICES[STYLE_VOICE[AU.choice.style]].name + '. The jukebox is loudest in the lounge. SOUND OFF to mute.');
+        renderSide();
+      }).catch(() => { if (revision === AU.revision) { sound('off'); note('This browser blocked sound.'); } });
+      renderSide();
+    } catch (_) { AU.on = false; note('This browser blocked sound.'); renderSide(); }
+    return;
   }
-  if (what === 'off') { theremin.silence(); AU.on = false; if (AU.ctx) AU.ctx.suspend(); note('Sound off.'); renderSide(); return; }
-  if (what === 'next') { AU.station = (AU.station + 1) % 3; if (!AU.on) sound('on'); return; }
+  if (what === 'off') {
+    ++AU.revision; theremin.silence(); AU.on = false; AU.track?.stop();
+    if (AU.ctx) Promise.resolve(AU.ctx.suspend()).catch(() => {});
+    note('Sound off.'); renderSide(); return;
+  }
+  if (what === 'next') {
+    const styles = Object.keys(BEAT_STYLES), style = styles[(styles.indexOf(AU.choice.style)+1)%styles.length];
+    selectSoundtrack({ ...AU.choice, style, bpm: BEAT_STYLES[style].bpm });
+    if (!AU.on) sound('on');
+    else note('Jukebox: ' + VOICES[STYLE_VOICE[style]].name + '.');
+    return;
+  }
   if (!AU.on || !AU.ctx) return;
   const t = AU.ctx.currentTime;
   if (what === 'ding') [0, 4, 7, 12].forEach((n, i) => tone(mtof(72 + n), t + i * 0.08, 0.5, 'triangle', 0.06, AU.fx));
@@ -284,10 +306,16 @@ function sound(what) {
 // ambient soundtrack while its field is open, then restore the existing setting.
 const theremin = createTheremin({
   slot: () => progress.key,
+  onSoundtrack: selectSoundtrack,
   onOpenChange: open => {
-    if (AU.ctx && AU.master) AU.master.gain.setTargetAtTime(open ? 0 : 0.5, AU.ctx.currentTime, 0.025);
+    AU.labOpen = open;
+    if (!AU.ctx) return;
+    AU.master.gain.setTargetAtTime(open ? 0 : .5, AU.ctx.currentTime, .025);
+    if (open) AU.track.stop();
+    else if (AU.on && AU.ctx.state === 'running' && !AU.track.start(AU.choice)) sound('off');
   },
 });
+window.addEventListener('pagehide', () => { ++AU.revision; AU.on = false; AU.track?.stop(); if (AU.ctx) Promise.resolve(AU.ctx.suspend()).catch(() => {}); });
 // The mural reads and commits only the local adventure; each completed stroke
 // uses the same revision guard as the command line (never an independent save).
 const mural = createMuralStudio({
@@ -391,7 +419,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -401,7 +429,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -410,7 +438,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220o')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

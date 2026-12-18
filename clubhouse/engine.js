@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220n';
-import { createSolo } from './lantern.js?v=20261220n';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220n';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220n';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220o';
+import { createSolo } from './lantern.js?v=20261220o';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220o';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220o';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -90,7 +90,7 @@ export const CHARACTERS = [
     lines: ['Users don\'t read. Users scan. Users pet the cat.', 'What would make you come back tomorrow?'] },
   { id: 'leo', name: 'Leo', role: 'synth builder', home: 'lounge', tags: ['music', 'hardware', 'print3d'], now: 'looking for a drummer who codes', away: true,
     hi: 'You don\'t happen to drum, do you? And code?',
-    proj: 'The jukebox is mine. It composes as it plays, so nobody hears the same song twice.',
+    proj: 'The jukebox is mine. Four original electronic soundtracks from the Sandbox Sound Lab.',
     ask: { jukebox: 'Generative. It knows what time it is. Late nights get slower.', theremin: 'Out of tune on purpose.' },
     lines: ['This jukebox is generative. Nobody hears the same song twice.', 'The theremin is out of tune on purpose.'] },
 ];
@@ -241,7 +241,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     rug: { n: ['rug', 'carpet'], at: 'lounge', fixed: 1, x: () => (S.flags.rug ? 'The rug is rolled back against a couch.' : 'A big oval rug, red with a gold border. One edge curls up, as if it has been lifted many times.') },
     trapdoor: { n: ['trap door', 'trapdoor', 'hatch'], at: 'lounge', fixed: 1, hide: () => !S.flags.rug, x: () => (S.flags.trap ? 'Open. A ladder leads down into the dark.' : 'A wooden trap door with an iron ring. Closed.') },
     kettle: { n: ['kettle', 'espresso machine', 'counter', 'menu'], at: 'lounge', fixed: 1, x: 'A chrome espresso machine with two pressure gauges like eyes. Everything is free, and imaginary. [[ORDER|order]].' },
-    jukebox: { n: ['jukebox', 'music'], at: 'lounge', fixed: 1, x: 'It composes as it plays, so nobody hears the same song twice. [[PLAY JUKEBOX|play jukebox]].' },
+    jukebox: { n: ['jukebox', 'music'], at: 'lounge', fixed: 1, x: 'Four original electronic soundtracks from the Sandbox Sound Lab. [[PLAY JUKEBOX|play jukebox]].' },
     speaker: { n: ['speaker', 'wall speaker', 'discord'], at: 'lounge', fixed: 1, x: () => { serviceDoor('discord'); return null; } },
     yarnwall: { n: ['yarn wall', 'yarn', 'polaroids'], at: 'lounge', fixed: 1, x: () => { if (io.yarnwall) { io.yarnwall.open('object'); return 'You step up to the corkboard.'; } return yarnText(); } },
     card: { n: ['question card', 'card', 'question', 'table'], at: 'lounge', fixed: 1, x: () => cardText() },
@@ -262,7 +262,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     labshelf: { n: ['lab shelf', 'experiments', 'sandbox experiments'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('lab'); return null; } },
     projector: { n: ['projector', 'sheet', 'hacker theater', 'theater'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('theater'); return null; } },
     cardtable: { n: ['card table', 'avatar cards', 'avatar game', 'matching game'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('avatarGame'); return null; } },
-    theremin: { n: ['theremin', 'theramin', 'sound lab', 'rhythm machine'], at: 'sandbox', fixed: 1, x: 'A wooden theremin with two antennas. You control pitch and volume, without touching a string. The little rhythm machine beside it makes the Sandbox Sound Lab. [[PLAY THEREMIN|play theremin]].' },
+    theremin: { n: ['theremin', 'theramin', 'sound lab', 'rhythm machine'], at: 'sandbox', fixed: 1, x: 'A wooden theremin with two antennas. You control pitch and volume, without touching a string. A synth and backing-track machine turn it into the Sandbox Sound Lab. [[PLAY THEREMIN|play theremin]].' },
     pit: { n: ['ball pit', 'pit', 'balls'], at: 'sandbox', fixed: 1, x: 'Chest-deep plastic balls in every color. Things get lost in here. [[SEARCH PIT|search pit]].' },
     duck: { n: ['duck', 'rubber duck'], at: 'sandbox', fixed: 1, x: 'A rubber duck. It has debugged more code than anyone. [[TALK TO DUCK|talk to duck]].' },
     button: { n: ['button', 'red button', 'pedestal'], at: 'sandbox', fixed: 1, x: 'A big red button. No label. [[PUSH BUTTON|push button]].' },
@@ -978,7 +978,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function theremin() {
     if (S.room !== 'sandbox') { out('The theremin is in the sandbox.'); return false; }
     if (!io.theremin?.open()) { out('The theremin needs a browser that can open its playing field.'); return false; }
-    out('You step up to the antennas. Move across the field to shape a note, add a drumbeat, or record your own take.');
+    out('You step up to the antennas. Move across the field to shape a note, choose a synth voice and backing track, or record your own take.');
     award('theremin'); return undefined;
   }
 

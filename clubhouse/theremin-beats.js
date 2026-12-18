@@ -23,7 +23,7 @@ export function beatHits(beat, step) {
  * volume bus. The loop only schedules a short audio-clock lookahead. Replay
  * schedules a bounded take once, with a hard end on the bus, independently of UI.
  */
-export function createBeatPlayer(ctx, { every = (fn, ms) => setInterval(fn, ms), cancel = id => clearInterval(id) } = {}) {
+export function createBeatPlayer(ctx, { every = (fn, ms) => setInterval(fn, ms), cancel = id => clearInterval(id), destination = ctx.destination } = {}) {
   let session = null, noise = null;
   function buffer() {
     if (noise) return noise;
@@ -48,7 +48,7 @@ export function createBeatPlayer(ctx, { every = (fn, ms) => setInterval(fn, ms),
   function make(beat) {
     stop();
     const bus = ctx.createGain(); bus.gain.value = beat.volume / 100;
-    bus.connect(ctx.destination);
+    bus.connect(destination);
     return session = { bus, sources: new Set(), timer: null };
   }
   function hit(s, kind, at, limit, soft) {
@@ -86,10 +86,10 @@ export function createBeatPlayer(ctx, { every = (fn, ms) => setInterval(fn, ms),
     for (const kind of beatHits(beat, index)) hit(s, kind, at, limit, beat.style === 'ambient' || (kind === 'hat' && index % 4 !== 0));
   }
   return {
-    start(beat) {
+    start(beat, start = ctx.currentTime) {
       if (!validBeat(beat) || ctx.state !== 'running') { stop(); return false; }
       try {
-        const s = make(beat), dt = stepSeconds(beat.bpm), start = ctx.currentTime;
+        const s = make(beat), dt = stepSeconds(beat.bpm);
         let index = 0;
         function tick() {
           if (session !== s) return;
