@@ -1043,9 +1043,10 @@ test('newsletter source links resolve same-site relative URLs before the Edge Fu
 
 test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
  const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
- assert.match(prompt, /human question, tension, surprising connection/);
- assert.match(prompt, /Charleston’s developer, entrepreneur, or creative community/);
- assert.match(prompt, /source links close to the factual details/);
+ assert.match(prompt, /Start with the strongest specific fact/);
+ assert.match(prompt, /Treat events as practical service information/);
+ assert.match(prompt, /News items contain headline and publication metadata only/);
+ assert.match(prompt, /Do not force unrelated sources into a common theme/);
  assert.match(prompt, /https:\/\/charlestonhacks\.com\/news\/story\.html/);
 });
 
@@ -1064,8 +1065,10 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /fictional non-human correspondent/);
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
-  assert.match(prompt, /human question, tension, surprising connection/);
-  assert.match(prompt, /source links close to the factual details/);
+  assert.match(prompt, /Start with the strongest specific fact/);
+  assert.match(prompt, /Treat events as practical service information/);
+  assert.match(prompt, /News items contain headline and publication metadata only/);
+  assert.match(prompt, /Do not force unrelated sources into a common theme/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
@@ -1193,7 +1196,8 @@ test('newsletter curation defaults to current, public, editorially useful materi
   ],
   devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
  },now);
- assert.deepEqual(sources.map(x=>x.title),['HarborHack','A current local story','A useful community need','A project','Public release']);
+ assert.deepEqual(sources.map(x=>x.title),['A project','A useful community need','A current local story','Public release','HarborHack']);
+ assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
- assert.ok(sources.length<=8);
+ assert.ok(sources.length<=10);
 });
