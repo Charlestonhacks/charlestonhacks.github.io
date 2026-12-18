@@ -20,6 +20,7 @@ import { createTheremin } from './theremin.js?v=20261220s';
 import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220s';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220s';
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220s';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220s';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -377,6 +378,11 @@ const real = createReal({ onChange: (what) => {
     note(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`);
   }
 } });
+const newsletterDesk = createNewsletterDesk({
+  snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs() }),
+  identity: () => real.identity(),
+});
+$('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
 // the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk.
 $('#deskOpenPanel').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); desk.open(); });
