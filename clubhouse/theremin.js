@@ -3,9 +3,9 @@
  * Recordings contain pitch/volume control changes and optional rhythm settings, never microphone audio.
  * No network or analytics; one bounded take per local adventure slot.
  */
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220r';
+import { BEAT_STYLES, DEFAULT_BEAT, GROOVES, grooveStepTime, stepSeconds, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261220s';
 
-import { VOICES, MODES, EFFECTS, CLASSIC, midiHz, pitchMidi, validSynth, resolveSynth, createVoice, createSoundtrack } from './sound-lab.js?v=20261220r';
+import { VOICES, MODES, EFFECTS, CLASSIC, midiHz, pitchMidi, validSynth, resolveSynth, createVoice, createSoundtrack } from './sound-lab.js?v=20261220s';
 
 export const FRAME_MS = 50;
 export const MAX_FRAMES = 600;
@@ -14,20 +14,20 @@ const unit = n => Math.min(1, Math.max(0, n));
 export const frequency = pitch => 130.8128 * 2 ** (3 * unit(pitch)); // C3–C6, continuous
 const frame = (p, v) => [Math.round(unit(p) * 1000), Math.round(unit(v) * 1000)];
 
-/** v1 melody-only takes remain readable in their existing per-slot storage key. */
+/** v1–v3 takes retain their original accompaniment; v4 selects the modern groove. */
 export function parseRecording(raw) {
   try {
     if (typeof raw !== 'string' || raw.length > 16000) return null;
     const t = JSON.parse(raw);
-    if (![1, 2, 3].includes(t?.v) || !Array.isArray(t.frames) || !t.frames.length || t.frames.length > MAX_FRAMES ||
+    if (![1, 2, 3, 4].includes(t?.v) || !Array.isArray(t.frames) || !t.frames.length || t.frames.length > MAX_FRAMES ||
         !t.frames.every(f => Array.isArray(f) && f.length === 2 && f.every(n => Number.isInteger(n) && n >= 0 && n <= 1000))) return null;
     if (t.v >= 2 && t.beat !== null && !validBeat(t.beat)) return null;
     const beat = t.v >= 2 && t.beat ? { style: t.beat.style, bpm: t.beat.bpm, volume: t.beat.volume } : null;
     if (!t.frames.some(f => f[1] > 0) && !(beat?.volume > 0)) return null;
-    if (t.v === 3) {
+    if (t.v >= 3) {
       if (!validSynth(t.synth) || (beat && beat.bpm !== t.synth.bpm)) return null;
       const { preset, mode, effect, bpm } = t.synth;
-      return { frames: t.frames, beat, synth: { preset, mode, effect, bpm } };
+      return { frames: t.frames, beat, synth: { preset, mode, effect, bpm }, ...(t.v === 4 ? { groove: true } : {}) };
     }
     return { frames: t.frames, beat };
   } catch (_) { return null; }
@@ -75,14 +75,14 @@ export function createThereminAudio(makeContext) {
     },
     beatVolume(value) { drums?.volume(value); backing?.volume(value); },
     stopBeat() { drums?.stop(); backing?.stop(); },
-    play(frames, beat = null, full = false) {
+    play(frames, beat = null, full = false, modern = false) {
       if (!ctx || !voice) return;
       const delay = beat ? .15 : 0, t = ctx.currentTime + delay;
       drums?.stop(); backing?.stop();
       if (config.preset !== 'classic' || config.mode !== 'free' || config.effect !== 'off') reset(t);
       if (beat) {
         const player = full ? (backing ||= createSoundtrack(ctx,{level:.5})) : (drums ||= createBeatPlayer(ctx));
-        if (!player.replay(beat,t,frames.length*FRAME_MS/1000)) throw new Error('rhythm unavailable');
+        if (!player.replay(beat,t,frames.length*FRAME_MS/1000,modern)) throw new Error('rhythm unavailable');
       }
       voice.silence(t);
       frames.forEach(([p,v],i) => voice.set(p/1000,v/1000,t+i*FRAME_MS/1000));
@@ -157,7 +157,10 @@ export function createTheremin({
     g.clearRect(0, 0, w, h);
     const rhythm = play ? take?.beat : beatOn ? beat : null;
     if (rhythm && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      const step = Math.max(0,Math.floor((now()-beatStart)/(60000/rhythm.bpm/4))) % 16;
+      const elapsed=Math.max(0,(now()-beatStart)/1000);
+      let index=Math.floor(elapsed/stepSeconds(rhythm.bpm));
+      if(grooveStepTime(rhythm,index,0,!play||!!take?.groove)>elapsed)index=Math.max(0,index-1);
+      const step=index%16;
       for (let i=0;i<16;i++) {
         g.fillStyle = i===step ? '#ffe2a8' : i%4===0 ? '#a47743' : '#ffb34730';
         g.fillRect(i*w/16+2,2,w/16-4,4);
@@ -207,7 +210,7 @@ export function createTheremin({
       styleInput.value = selected.style; bpmInput.value = String(selected.bpm); drumInput.value = String(selected.volume);
       bpmInput.setAttribute('aria-valuetext', selected.bpm + ' beats per minute');
       drumInput.setAttribute('aria-valuetext', selected.volume + ' percent');
-      beatReadout.textContent = `${selected.bpm} BPM · ${selected.volume}% backing`;
+      beatReadout.textContent = `${selected.bpm} BPM · ${selected.volume}% backing · ${play && take?.beat && !take.groove ? 'Classic beat' : GROOVES[selected.style].name}`;
     }
     if (hasSynth) {
       const selected = currentSynth();
@@ -308,7 +311,7 @@ export function createTheremin({
     take = value;
     try {
       if (!storage) throw new Error('no storage');
-      if (value) storage.setItem(key, JSON.stringify({ v: value.synth ? 3 : 2, frames: value.frames, beat: value.beat, ...(value.synth ? { synth: value.synth } : {}) }));
+      if (value) storage.setItem(key, JSON.stringify({ v: value.synth ? (value.groove ? 4 : 3) : 2, frames: value.frames, beat: value.beat, ...(value.synth ? { synth: value.synth } : {}) }));
       else storage.removeItem(key);
       fallback.delete(key);
       return true;
@@ -319,7 +322,7 @@ export function createTheremin({
     const { frames, beat: recordedBeat, synth: recordedSynth } = rec;
     cancel(rec.timer); rec = null;
     if (frames.some(f => f[1] > 0) || recordedBeat?.volume > 0) {
-      const saved = saveTake({ frames, beat: recordedBeat, ...(recordedSynth ? { synth: recordedSynth } : {}) });
+      const saved = saveTake({ frames, beat: recordedBeat, ...(recordedSynth ? { synth: recordedSynth, groove: true } : {}) });
       status.textContent = saved ? 'Take saved in this browser.' : 'Take kept in this tab. Browser storage is unavailable.';
     } else status.textContent = 'No sound recorded. Your previous take is unchanged.';
     controls();
@@ -370,7 +373,7 @@ export function createTheremin({
       if (!ok) { stopReplay('Sound could not start. Try replay again.'); return; }
       const clip = take.frames;
       a.configure?.(take.synth || CLASSIC);
-      const delay = (take.beat ? a.play(clip, take.beat, !!take.synth) : a.play(clip)) || 0;
+      const delay = (take.beat ? a.play(clip, take.beat, !!take.synth, !!take.groove) : a.play(clip)) || 0;
       const start = now() + delay; beatStart = start; animate();
       let last = -1;
       function tick() {
@@ -431,7 +434,7 @@ export function createTheremin({
     bpmInput.addEventListener('input', () => {
       const next = Number(bpmInput.value);
       if (active && !rec && !play && validBeat({ ...beat, bpm: next })) {
-        beatReadout.textContent = `${next} BPM · ${beat.volume}% backing`;
+        beatReadout.textContent = `${next} BPM · ${beat.volume}% backing · ${GROOVES[beat.style].name}`;
         bpmInput.setAttribute('aria-valuetext', next + ' beats per minute');
       }
     });
