@@ -13,7 +13,7 @@
  *    against fresh Innovation Engine data before it is sent, and withdrawn if the idea card changes.
  *  - One write at a time; an unclear outcome is checked before anything is claimed.
  */
-import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220i';
+import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220j';
 import { safeHttps } from './real-core.js?v=20261220i';
 
 const TUBE = [
@@ -148,6 +148,31 @@ export function createWorkshopUI({
       listProjects(b.projects.filter((p) => p.skills.some((s) => skillKey(s) === k || skillKey(s).includes(k))), { title: `THE PROJECT BOARD · looking for ${skillList([skill])[0] || skill}`, empty: 'No active project lists that skill right now.' }, at);
     } else listProjects(b.projects, { title: 'THE PROJECT BOARD · real projects on Innovation Engine', empty: 'The board is bare: no active projects right now. Be the first: NEW PROJECT.' }, at);
   }, { force: true }); // a list someone asked for is always fresh
+
+  /** The box's tray: projects whose creator is still the only team member. */
+  const unclaimed = () => withBoard((b, at) => {
+    const list = unclaimedProjects(b.projects);
+    head('THE UNCLAIMED · waiting for their next person', at);
+    if (!list.length) {
+      say('The tray is quiet. No active Innovation Engine projects are waiting for a first teammate right now.', '', at);
+      line([{ cmd: 'projects', label: 'BROWSE ALL PROJECTS' }, { cmd: 'new project', label: 'START AN IDEA' }], '', at);
+      quiet('Only real projects with verified team membership appear here. Fictional character notes are kept separate.', at);
+      return;
+    }
+    const tokens = ['FOLDED NOTE', 'BRASS KEY', 'UNFINISHED PIECE', 'GLASS MARBLE'];
+    list.slice(0, LIMITS.list).forEach((p, i) => {
+      const teammates = p.skills.length ? `looking for ${p.skills.join(', ')}` : 'open to another perspective';
+      line([`[${tokens[i % tokens.length]}] `, { strong: p.title },
+        `\\n  started by ${p.creator || 'a member'} · creator is the only team member`,
+        p.description ? `\\n  ${p.description}` : '',
+        `\\n  ${teammates} · `,
+        { cmd: `project ${p.id}`, label: 'OPEN' },
+        ' ',
+        { cmd: `join ${p.id}`, label: 'ASK TO JOIN' }], '', at);
+    });
+    quiet('These are real Innovation Engine projects. ASK TO JOIN sends a pending request to the creator; it does not add you automatically.', at);
+    line([{ cmd: 'projects', label: 'ALL PROJECTS' }, { href: IE_LINKS.projects, label: 'Open Innovation Engine' }], '', at);
+  }, { force: true });
   const helpWanted = () => withBoard((b, at) => {
     listProjects(b.projects.filter((p) => p.skills.length && !p.yours && !p.member), { title: 'HELP WANTED · projects asking for skills', empty: 'No project is asking for specific skills right now.' }, at);
     if (!b.me.skills.length) quiet('Add skills to your Innovation Engine profile and the board will put your best matches first.', at);
@@ -414,12 +439,13 @@ export function createWorkshopUI({
       const c = parse(t, src, { draft: !!draft, pending: !!pending });
       if (!c) return null;
       const ref = { id: c.id, n: c.n, skill: c.skill };
-      const counted = { projects: 'projects', helpwanted: 'needs_help', opportunities: 'opportunities', skills: 'skills', collaborate: 'collaborate', new: 'idea_card' }[c.cmd];
+      const counted = { unclaimed: 'unclaimed', projects: 'projects', helpwanted: 'needs_help', opportunities: 'opportunities', skills: 'skills', collaborate: 'collaborate', new: 'idea_card' }[c.cmd];
       if (counted) onEvent('workshop_action', { action: counted });
       switch (c.cmd) {
         case 'confirm': confirm(); break;
         case 'cancel': pending = null; say('Never mind. Nothing was sent.'); onChange(); break;
         case 'menu': this.menu(); break;
+        case 'unclaimed': unclaimed(); break;
         case 'projects': projects(c.skill); break;
         case 'helpwanted': helpWanted(); break;
         case 'project': details(ref); break;
