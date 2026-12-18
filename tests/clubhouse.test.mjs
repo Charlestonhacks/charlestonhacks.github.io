@@ -1167,7 +1167,7 @@ test('newsletter editor keeps the primary flow clear and moves secondary control
  assert.match(html, /Add a project from Devpost/);
  assert.match(html, /Other ways to start/);
  assert.match(html, /Editorial and privacy notes/);
- assert.match(html, /Events are limited to the next 90 days|90-day/);
+ assert.match(html, /Ama filters stale news, internal development activity and distant events/);
 });
 
 test('newsletter curation defaults to current, public, editorially useful material', () => {
