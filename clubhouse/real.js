@@ -155,13 +155,13 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       }
       let profile = null;
       if (user) {
-        const { data, error } = await sb.from('community').select('name, is_disabled').eq('user_id', user.id).maybeSingle();
+        const { data, error } = await sb.from('community').select('name, is_disabled, role, user_role').eq('user_id', user.id).maybeSingle();
         if (error) throw error;
         profile = data || null;
       }
       if (run !== identityRun) return; // a newer session change won
       // userId only chooses which saved adventure this browser shows (progress.js); it is never displayed or sent.
-      identity = { ...identityFrom(user, profile), userId: (user && user.id) || null };
+      identity = { ...identityFrom(user, profile), userId: (user && user.id) || null, isAdmin: !!profile && (String(profile.role || '').toLowerCase() === 'admin' || String(profile.user_role || '').toLowerCase() === 'admin') };
     } catch (_) {
       if (run !== identityRun) return;
       identity = { state: 'unknown', name: '' };
