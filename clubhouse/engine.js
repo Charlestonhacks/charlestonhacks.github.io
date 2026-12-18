@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220q';
-import { createSolo } from './lantern.js?v=20261220q';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220q';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220q';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220r';
+import { createSolo } from './lantern.js?v=20261220r';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220r';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220r';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -283,7 +283,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     coil: { n: ['copper coil', 'coil'], at: 'hidden', treasure: 1, x: 'A coil of grass woven with copper thread. It hums when you touch it.' },
     cutters: { n: ['flush cutters', 'cutters'], at: 'hidden', x: 'The good flush cutters. Maya◇ has been looking for these.' },
   };
-  LOST.forEach(([n, d, o], i) => { O['lost' + i] = { n: [n], at: 'hidden', owner: o, x: cap(d) + '. A tag says: return to ' + o[0].toUpperCase() + '.' }; });
+  LOST.forEach(([n, d, o], i) => {
+    const aliases = { cassette: ['cassette tape'], sketchbook: ['sketch book'], notebook: ['note book'] };
+    O['lost' + i] = { n: [n, ...(aliases[n] || [])], at: 'hidden', owner: o, x: cap(d) + '.' };
+  });
   DRINKS.forEach(([n, d], i) => { O['drink' + i] = { n: [n, 'drink', ...['coffee', 'tea', 'latte', 'espresso', 'mocha', 'brew'].filter((w) => n.includes(w))], at: 'gone', drink: 1, x: cap(n) + ': ' + d + '.' }; });
   function where(id) { return S.loc[id] || O[id].at; }
   const put = (id, l) => { S.loc[id] = l; };
@@ -307,6 +310,46 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     return best;
   }
   function findChar(words) { const w = words.toLowerCase(); return CHARACTERS.find((p) => new RegExp('(^|\\s)' + p.id + '($|\\s)').test(w)) || null; }
+
+  // Lost objects are fictional story items. Expose the next valid action
+  // rather than requiring visitors to guess a verb or decipher a single initial.
+  function lostNamed(name) {
+    return Object.keys(O).find(id => O[id].owner && O[id].n.includes(name)) || null;
+  }
+  function lostActions(id) {
+    const name = O[id].n[0], owner = byId(O[id].owner), room = rOf(owner);
+    if (where(id) !== 'me') {
+      out(`[[Take ${name}|take ${name}]] and return it to ${N(owner)}.`, 'amb');
+    } else if (room === S.room) {
+      out(`${N(owner)} is here. [[Return ${name} to ${owner.name}|give ${name} to ${owner.id}]].`, 'amb');
+    } else if (room === 'away') {
+      out(`${N(owner)} is out for now. Keep the ${name} safe and check [[who is here|who]] later.`, 'amb');
+    } else {
+      out(`${N(owner)} was last seen in ${ROOMS[room].name.toLowerCase()}. [[Find ${owner.name}|follow ${owner.id}]].`, 'amb');
+    }
+  }
+  function inspectLost(id) {
+    if (!lit()) { out("It's too dark to see."); return false; }
+    if (!visible().includes(id)) { out("You don't see that here."); return false; }
+    const owner = byId(O[id].owner);
+    out(O[id].x + (id === 'lost3' ? ' The pages turn rising and falling tides into flower petals. A few penciled musical notes curl around one stem.' : ''));
+    out(`A tag marked ${owner.name[0]} points to ${N(owner)}. This is a misplaced item from Lost + Found.`);
+    lostActions(id);
+    return false;
+  }
+  function returnLost(id) {
+    if (where(id) !== 'me') {
+      if (S.returned.includes(id) && where(id) === 'gone') { out(`You already returned the ${O[id].n[0]}.`); return false; }
+      if (lit() && visible().includes(id)) { out(`Pick up the ${O[id].n[0]} first.`); lostActions(id); return false; }
+      out("You don't have that."); return false;
+    }
+    if (rOf(byId(O[id].owner)) !== S.room) { lostActions(id); return false; }
+    return give(O[id].n[0], O[id].owner);
+  }
+  function nearbyLostReturns() {
+    if (!lit()) return;
+    Object.keys(O).filter(id => O[id].owner && where(id) === 'me' && rOf(byId(O[id].owner)) === S.room).forEach(lostActions);
+  }
 
   /* ---- real-world doors (links only, never data reads) */
   function door(id, label) { return `((${label || DOORS[id].label}|${id}))`; }
@@ -457,7 +500,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     }
     realHere();
     out('[[Look around|look]] for the whole room.', 'amb');
-    exits();
+    nearbyLostReturns(); exits();
   }
   function look(full = true) {
     const r = ROOMS[S.room];
@@ -468,6 +511,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     visible().filter((id) => !O[id].fixed && !O[id].quiet && where(id) === S.room).forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     visible().filter((id) => O[id].quiet && where(id) === S.room && S.room !== 'workshop').forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     here().forEach((p) => out(`[[${N(p)}|talk to ${p.id}]] is here, ${p.now}.`));
+    nearbyLostReturns();
     realHere();
     if (S.cat === S.room) out(`Pixel${CHARACTER_MARK}, the clubhouse cat, is ${pick(['asleep on something warm', 'washing one paw with great focus', 'sitting exactly where you were about to put something'])}. [[Pet Pixel|pet cat]]?`);
     exits();
@@ -618,6 +662,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if ((m = t.match(/^(say|yell|shout) (.+)$/))) return sayLine();
     if ((m = t.match(/^follow (.+)$/))) return follow(m[1]);
     if ((m = t.match(/^give (.+) to (.+)$/))) return give(m[1], m[2]);
+    if ((m = t.match(/^return (.+?)(?: to (.+))?$/))) {
+      const id = lostNamed(m[1]); if (id) return m[2] ? give(O[id].n[0], m[2]) : returnLost(id);
+    }
+    const lostId = lostNamed(t) || lostNamed(t.replace(/^(?:open|use|read|play|examine|x|inspect|look at|check|look in) /, ''));
+    if (lostId) return inspectLost(lostId);
     if ((m = t.match(/^(put|place|drop) (.+) (in|into|inside) (.+)$/))) return putIn(m[2], m[4]);
     if ((m = t.match(/^(take|get|grab|pick up|pick) (.+?)( up)?$/))) return take(m[2]);
     if ((m = t.match(/^drop (.+)$/))) return drop(m[1]);
@@ -674,7 +723,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function dark() { S.flags.dark = (S.flags.dark || 0) + 1; if (S.flags.dark >= 2) { S.flags.dark = 0; out('A large, soft hand takes your elbow in the dark. "Up you go," says a deep voice, kindly. "No light, no visit." You\'re back on the lounge rug.'); S.room = 'lounge'; look(false); } }
 
   /* ---- things */
-  function inventory() { const inv = Object.keys(O).filter((id) => where(id) === 'me'); out(inv.length ? 'You are carrying:\n' + inv.map((id) => '  ' + O[id].n[0] + (id === 'worklight' && S.flags.lit ? ' (on)' : '')).join('\n') : 'You are empty-handed, apart from curiosity.'); return false; }
+  function inventory() { const inv = Object.keys(O).filter((id) => where(id) === 'me'); out(inv.length ? 'You are carrying:\n' + inv.map((id) => '  ' + (O[id].owner ? '{' + O[id].n[0] + '}' : O[id].n[0]) + (id === 'worklight' && S.flags.lit ? ' (on)' : '')).join('\n') : 'You are empty-handed, apart from curiosity.'); return false; }
   function examine(w) {
     if (!lit()) { out('It\'s too dark to see.'); return false; }
     const p = findChar(w);
@@ -682,6 +731,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (/cat|pixel/.test(w) && S.cat === S.room) { out('Pixel◇ is a small black cat with one white whisker and strong opinions about warm laptops.'); return false; }
     const id = findObj(w);
     if (!id) { out(p ? `${N(p)} isn't here.` : 'You don\'t see that here.'); return false; }
+    if (O[id].owner) return inspectLost(id);
     const x = typeof O[id].x === 'function' ? O[id].x() : O[id].x;
     if (x) out(x);
     return false;
@@ -693,9 +743,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (id === 'bridge' && printPct() < 1) { out(`The print is ${Math.round(printPct() * 100)}% done. Wait a bit.`); return false; }
     if (id === 'pineapple' && where('pineapple') === 'vane') { out('It\'s screwed onto the weathervane. You\'d need something to unscrew it.'); return false; }
     if (!id) { out('You don\'t see that here.'); return false; }
-    if (where(id) === 'me') { out('You already have that.'); return false; }
+    if (where(id) === 'me') { out('You already have that.'); if (O[id].owner) lostActions(id); return false; }
     if (O[id].fixed) { out(pick(['That\'s staying where it is.', 'It\'s part of the building.'])); return false; }
     put(id, 'me'); out('Taken.');
+    if (O[id].owner) lostActions(id);
     if (id === 'bridge') { award('bridge_f'); S.flags.print0 = now(); }
     if (id === 'modem') { award('modem_f'); out('Gary◇ nods without looking up. "Take it upstairs. Things like that should be seen."'); }
     if (id === 'lanyard') award('lanyard_f');
@@ -726,7 +777,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
         out(stillOut ? 'The remaining objects are already out in the Clubhouse. Return them to their owners; each tag points home.' : 'The box is empty for now. Someone has left a note: LEAVE SOMETHING HERE IF IT BELONGS TO SOMEONE.');
         return undefined;
       }
-      put('lost' + i, 'lobby'); out(`You pull out ${LOST[i][1]}. A tag says: return to ${LOST[i][2][0].toUpperCase()}. The {${LOST[i][0]}} is here now.`); return undefined;
+      put('lost' + i, 'lobby'); out(`You pull out ${LOST[i][1]}. A tag says: return to ${LOST[i][2][0].toUpperCase()}. The {${LOST[i][0]}} is here now. [[Take ${LOST[i][0]}|take ${LOST[i][0]}]].`); return undefined;
     }
     if (/pit|balls/.test(w) && S.room === 'sandbox') { if (!S.flags.cutters) { S.flags.cutters = 1; put('cutters', 'sandbox'); out('You wade into the ball pit. Your hand closes on cold metal: the good {flush cutters}.'); return undefined; } out('Balls. And the duck, watching.'); return undefined; }
     if (/mat/.test(w)) return lookUnder('mat');
@@ -830,11 +881,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       out('Gary◇: "Nice. But what I really miss is a good cup of coffee."'); return undefined;
     }
     const p = findChar(to);
-    if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
+    if (!p || rOf(p) !== S.room) { out('They\'re not here.'); if (O[id].owner) lostActions(id); return false; }
     if (O[id].drink) { put(id, 'gone'); out(`${N(p)}: "${pick(['Exactly what I needed.', 'For me? I owe you one bug fix.'])}"`); yarn(p.id, 2, 'shared a ' + O[id].n[0]); award('gift'); return undefined; }
     if (O[id].owner) {
-      if (O[id].owner === p.id) { put(id, 'gone'); S.returned.push(id); const story = LOST_STORIES[id]; out(story ? story.returned + ' Ask ' + N(p) + ' about ' + story.topic + ' if you want the rest.' : `${N(p)}: "No way! I\\'ve been looking everywhere. Thank you!"`); yarn(p.id, 3, 'returned their ' + O[id].n[0]); award('return'); return undefined; }
-      out(`${N(p)}: "Not mine. Pretty sure that's ${N(byId(O[id].owner))}'s."`); return undefined;
+      if (O[id].owner === p.id) { put(id, 'gone'); S.returned.push(id); const story = LOST_STORIES[id]; out(story ? story.returned + ` [[Ask ${N(p)} about ${story.topic}|ask ${p.id} about ${story.topic}]] if you want the rest.` : `${N(p)}: "No way! I\\'ve been looking everywhere. Thank you!"`); yarn(p.id, 3, 'returned their ' + O[id].n[0]); award('return'); return undefined; }
+      out(`${N(p)}: "Not mine. Pretty sure that's ${N(byId(O[id].owner))}'s."`); lostActions(id); return undefined;
     }
     if (id === 'cutters' && p.id === 'maya') { put(id, 'gone'); out('Maya◇ clutches the flush cutters to her chest. "The GOOD ones."'); yarn('maya', 3, 'returned the good cutters'); award('cutters'); return undefined; }
     if (O[id].treasure) { out(`${N(p)}: "That belongs in the trophy case."`); return undefined; }
@@ -1149,7 +1200,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`Type plain English or tap the underlined words. Names ending in ${CHARACTER_MARK} are fictional characters.
   Moving:  NORTH (N), SOUTH, EAST, WEST, UP, DOWN, GO TO LOUNGE, FOLLOW MAYA
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
-  Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name
+  Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name · RETURN lost item
   Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
   Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more. HOST helps you choose where to begin.
   Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY / TUNE RADIO, SIGN IN, REAL
@@ -1259,7 +1310,10 @@ Not here yet:
   function moveChar(p, to) {
     const from = rOf(p); if (from === to) return; S.npc[p.id].room = to;
     if (from === S.room && lit()) out(`${N(p)} ${to === 'away' ? 'heads out the front door.' : 'wanders off toward ' + ROOMS[to].name.toLowerCase() + '.'}`, 'amb');
-    if (to === S.room && lit()) out(`${N(p)} ${from === 'away' ? 'comes in, ' + pick(['shaking rain off a jacket', 'carrying a box of donuts', 'already mid-sentence']) : 'wanders in from ' + ROOMS[from].name.toLowerCase()}.`, 'amb');
+    if (to === S.room && lit()) {
+      out(`${N(p)} ${from === 'away' ? 'comes in, ' + pick(['shaking rain off a jacket', 'carrying a box of donuts', 'already mid-sentence']) : 'wanders in from ' + ROOMS[from].name.toLowerCase()}.`, 'amb');
+      Object.keys(O).filter(id => O[id].owner === p.id && where(id) === 'me').forEach(lostActions);
+    }
   }
   function tick() {
     CHARACTERS.forEach((p) => {
