@@ -553,7 +553,7 @@ test('every service also lives somewhere in the building, and works from anywher
     if (s.id === 'events') { assert.match(out, /BULLETIN BOARD/); continue; }
     if (s.id === 'chat') { assert.match(out, /BBS|Guestbook/); continue; }
     if (s.id === 'innovation') { assert.ok(ids.includes('ieWorkspace'), s.id); continue; }
-    if (s.id === 'nearify') { assert.ok(ids.includes('nearify')); continue; }
+    if (s.id === 'nearify') { assert.deepEqual(ids, ['nearifyCard', 'nearifyScan', 'nearifyShowQR', 'nearifyMet', 'nearifyConnections']); continue; }
     assert.ok(ids.includes(s.door), `${s.id}: ${out}`);
     ids.forEach((id) => assert.ok(DOORS[id], id));
   }
@@ -915,4 +915,32 @@ test('the Workshop marks its Innovation Engine handoff as originating in the Clu
   const source = readFileSync(new URL('../clubhouse/engine.js', import.meta.url), 'utf8');
   assert.match(source, /innovation-engine\/\?explorer=projects&ch_origin=clubhouse/);
   assert.match(source, /paste it into the idea box, then choose Discover/);
+});
+
+test('the pocket radio tunes directly to verified Nearify card, QR, and reconnect routes', () => {
+  const h = harness({ saved: { v: 1, name: 'Sam', room: 'roof' } });
+  const urls = [
+    'https://nearify.org/handshake/',
+    'https://nearify.org/scan/?web=1',
+    'https://nearify.org/handshake/?show=qr',
+    'https://nearify.org/connections/',
+    'https://nearify.org/people/connections/',
+  ];
+  for (const command of ['examine pocket radio', 'tune radio', 'tune the pocket radio', 'listen to radio', 'turn on radio', 'use pocket radio', 'play radio', 'nearify']) {
+    h.run(command);
+    const message = h.take();
+    const links = [...message.matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map(m => DOORS[m[2]]?.href);
+    assert.deepEqual(links, urls, command);
+    assert.match(message, /INTRODUCE YOURSELF/);
+    assert.match(message, /MAKE A CONNECTION/);
+    assert.match(message, /RECONNECT/);
+    assert.match(message, /never reads or records your relationships/);
+    assert.equal(h.game.state.room, 'roof');
+  }
+  assert.equal(h.game.state.pts.doors, 1, 'repeat tuning cannot farm the existing door award');
+  assert.ok(!Object.keys(h.game.state).some(k => /nearify|connection|contact|radio/i.test(k)), 'no new stored relationship or radio state');
+  const elsewhere = harness({ saved: { v: 1, name: 'Sam', room: 'lobby' } });
+  elsewhere.run('nearify');
+  assert.match(elsewhere.text(), /MAKE A CONNECTION/);
+  assert.equal(elsewhere.game.state.room, 'lobby', 'the global Nearify shortcut still works without moving the player');
 });
