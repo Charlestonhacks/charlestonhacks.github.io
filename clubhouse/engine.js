@@ -15,9 +15,9 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220k';
-import { createSolo } from './lantern.js?v=20261220k';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220k';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220l';
+import { createSolo } from './lantern.js?v=20261220l';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220l';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -256,7 +256,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     labshelf: { n: ['lab shelf', 'experiments', 'sandbox experiments'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('lab'); return null; } },
     projector: { n: ['projector', 'sheet', 'hacker theater', 'theater'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('theater'); return null; } },
     cardtable: { n: ['card table', 'avatar cards', 'avatar game', 'matching game'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('avatarGame'); return null; } },
-    theremin: { n: ['theremin'], at: 'sandbox', fixed: 1, x: 'A wooden theremin, out of tune on purpose. [[PLAY THEREMIN|play theremin]].' },
+    theremin: { n: ['theremin', 'theramin'], at: 'sandbox', fixed: 1, x: 'A wooden theremin with two antennas. You control pitch and volume, without touching a string. [[PLAY THEREMIN|play theremin]].' },
     pit: { n: ['ball pit', 'pit', 'balls'], at: 'sandbox', fixed: 1, x: 'Chest-deep plastic balls in every color. Things get lost in here. [[SEARCH PIT|search pit]].' },
     duck: { n: ['duck', 'rubber duck'], at: 'sandbox', fixed: 1, x: 'A rubber duck. It has debugged more code than anyone. [[TALK TO DUCK|talk to duck]].' },
     button: { n: ['button', 'red button', 'pedestal'], at: 'sandbox', fixed: 1, x: 'A big red button. No label. [[PUSH BUTTON|push button]].' },
@@ -617,7 +617,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if ((m = t.match(/^(push|press|hit|poke) (.+)$/))) { if (/button/.test(m[2])) return button(); out('It doesn\'t budge.'); return undefined; }
     if ((m = t.match(/^(unscrew|remove|loosen) (.+?)( with .+)?$/))) return unscrew(m[2]);
     if ((m = t.match(/^(order|buy) ?(.*)$/))) return order(m[2]);
-    if ((m = t.match(/^(play|use) (.+)$/))) { if (/jukebox|music/.test(m[2])) return jukebox(); if (/theremin/.test(m[2])) return theremin(); if (/hammock/.test(m[2])) return hammock(); out('You fiddle with it. Nothing interesting happens.'); return undefined; }
+    if ((m = t.match(/^(play|use) (.+)$/))) { if (/jukebox|music/.test(m[2])) return jukebox(); if (/theremin|theramin/.test(m[2])) return theremin(); if (/hammock/.test(m[2])) return hammock(); out('You fiddle with it. Nothing interesting happens.'); return undefined; }
     if ((m = t.match(/^(sit|lie|lay|relax)( down)?( on| in| at)? ?(.*)$/))) return sit(m[4]);
     if ((m = t.match(/^(join|sit at) (.+)$/))) return joinBench(m[2]);
     if ((m = t.match(/^(pet|stroke|scratch|pat) (.+)$/))) { if (/cat|pixel/.test(m[2])) return pet(); out('It does not seem to want that.'); return undefined; }
@@ -924,7 +924,12 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function pet() { if (S.cat !== S.room) { out(`Pixel◇ isn't here. Last seen in ${ROOMS[S.cat].name.toLowerCase()}.`); return false; } out(pick(['Pixel◇ purrs like a tiny diesel engine.', 'Pixel◇ leans into your hand, then bites it gently. You\'re friends now.'])); award('cat'); return undefined; }
   function jukebox() { if (S.room !== 'lounge') { out('The jukebox is in the lounge.'); return false; } io.sound && io.sound('next'); out('You thump the jukebox. It changes its mind about the song.'); return undefined; }
-  function theremin() { if (S.room !== 'sandbox') { out('The theremin is in the sandbox.'); return false; } io.sound && io.sound('theremin'); out('You wave your hands near the antennas. A wobbly, ghostly melody, slightly out of tune, as intended.'); award('theremin'); return undefined; }
+  function theremin() {
+    if (S.room !== 'sandbox') { out('The theremin is in the sandbox.'); return false; }
+    if (!io.theremin?.open()) { out('The theremin needs a browser that can open its playing field.'); return false; }
+    out('You step up to the antennas. Move across the field to shape a note, and record your own melody if you like.');
+    award('theremin'); return undefined;
+  }
 
   /* ---- the Sandbox game cabinet: original Clubhouse games and future experiments */
   const CABINET = [

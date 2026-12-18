@@ -13,8 +13,8 @@
  *    against fresh Innovation Engine data before it is sent, and withdrawn if the idea card changes.
  *  - One write at a time; an unclear outcome is checked before anything is claimed.
  */
-import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, unclaimedSuggestions, foundTeammate, UNCLAIMED_TOKENS, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220k';
-import { safeHttps } from './real-core.js?v=20261220k';
+import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, unclaimedSuggestions, foundTeammate, UNCLAIMED_TOKENS, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220l';
+import { safeHttps } from './real-core.js?v=20261220l';
 
 const TUBE = [
   'The brass tube hisses and coughs up a canister.',

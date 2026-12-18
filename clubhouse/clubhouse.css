@@ -332,3 +332,36 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 .desk-filter[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .desk-past > summary { cursor: pointer; min-height: 36px; list-style: revert; }
 .desk-past > summary h3 { display: inline; }
+
+
+/* Sandbox Theremin: pitch/volume playing field and a one-take local recorder. */
+.theremin { width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); margin: auto; padding: 18px; background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px #000; }
+.theremin::backdrop { background: #0b0603e6; }
+.theremin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.theremin h2, .theremin h3 { font: inherit; color: var(--hi); margin: 0; }
+.theremin h2 { font-size: 32px; line-height: 1.1; }
+.theremin h3 { font-size: 24px; }
+.theremin p { margin: 0 0 10px; }
+.theremin-enable { min-height: 44px; padding: 5px 14px; margin-bottom: 12px; border-radius: 6px; border: 1px solid var(--ink); background: #ffb347; color: var(--bg); }
+.theremin-enable[aria-pressed="true"] { background: #29190b; color: var(--hi); }
+.theremin-enable:disabled { opacity: .65; cursor: wait; }
+.theremin-field { display: flex; gap: 8px; align-items: stretch; }
+.theremin-axis { width: 26px; flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 4px 0 26px; color: var(--dim); font-size: 14px; }
+.theremin-axis span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.theremin-surface { flex: 1; }
+#thereminPad { display: block; position: relative; width: 100%; height: clamp(150px, 32dvh, 285px); border: 1px solid #ffb34788; border-radius: 8px; background: radial-gradient(ellipse at 50% 55%, #3b220b, #160d05 76%); padding: 0; touch-action: none; user-select: none; cursor: crosshair; overflow: hidden; }
+#thereminPad[aria-pressed="true"] { border-color: var(--hi); box-shadow: 0 0 14px #ffb34744; }
+#thereminPad:disabled { cursor: default; }
+#thereminCanvas { display: block; width: 100%; height: 100%; }
+.theremin-pitch-axis { display: flex; justify-content: space-between; color: var(--dim); font-size: 15px; margin-top: 4px; }
+.theremin-readout { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: var(--hi); margin: 8px 0; }
+.theremin-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 0 12px; }
+.theremin-sliders label { display: grid; color: var(--hi); gap: 4px; }
+.theremin-sliders input { width: 100%; min-height: 30px; margin: 0; accent-color: var(--ink); }
+.theremin-recorder { border-top: 1px dashed var(--line); padding-top: 12px; }
+.theremin-buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 8px; }
+.theremin-buttons button { min-height: 44px; padding: 5px 14px; border: 1px solid #ffb34766; border-radius: 6px; background: #29190b; color: var(--hi); }
+.theremin-buttons button:disabled { opacity: .45; cursor: default; }
+#thereminRecord[aria-pressed="true"] { border-color: #ff9975; color: #ff9975; }
+.theremin .theremin-status { color: var(--hi); margin: 4px 0 0; }
+@media (max-width: 480px) { .theremin { padding: 12px; } .theremin-head { margin-bottom: 8px; } .theremin h2 { font-size: 28px; } .theremin-buttons button { flex: 1 1 auto; padding: 4px 8px; } }
