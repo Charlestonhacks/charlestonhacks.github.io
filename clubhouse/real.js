@@ -141,7 +141,15 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
         });
         (Array.isArray(pulls) ? pulls : []).filter((p) => p.merged_at).slice(0, 7).forEach((p) => {
           const url = safeHttps(p.html_url);
-          if (url && p.title) items.push({ type: 'Build update', title: String(p.title).slice(0, 180), detail: [repo.label, p.merged_at.slice(0, 10)].join(' · '), url });
+          if (!url || !p.title) return;
+          // Public PR descriptions explain what changed; omit author identity and cap the source text.
+          const summary = String(p.body || '')
+            .replace(/<!--[\s\S]*?-->/g, ' ')
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1')
+            .replace(/[\x60*_>#]/g, ' ')
+            .replace(/\s+/g, ' ').trim().slice(0, 850);
+          items.push({ type: 'Build update', title: String(p.title).slice(0, 180), detail: [repo.label, 'merged ' + p.merged_at.slice(0, 10), summary].filter(Boolean).join(' · '), url });
         });
         return { ok: true, items };
       } catch (_) {

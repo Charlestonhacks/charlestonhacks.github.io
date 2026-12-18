@@ -21,6 +21,7 @@ const plain = (s) => String(s||'').replace(/\s+/g,' ').trim();
 export const NEWSLETTER_EVENT_WINDOW_DAYS = 90;
 export const NEWSLETTER_NEWS_WINDOW_DAYS = 120;
 export const NEWSLETTER_RELEASE_WINDOW_DAYS = 180;
+export const NEWSLETTER_BUILD_WINDOW_DAYS = 60;
 const DAY = 86400000;
 function sourceDate(value) { const time = Date.parse(String(value || '')); return Number.isFinite(time) ? time : NaN; }
 /** Curate a story-first packet. Events are useful service information, not a substitute for reporting. */
@@ -33,6 +34,10 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
  const activeNeeds = needs.filter(n => plain(n?.title) && plain(n?.summary) && safeLink(n?.actionUrl))
   .slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
  const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && safeLink(x.url)).slice(0,2);
+ const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
+  const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
+  return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_BUILD_WINDOW_DAYS * DAY;
+ })()).slice(0,2).map(x => ({ id:'build:'+x.url, type:'Build update', title:plain(x.title), detail:plain(x.detail).slice(0,1000), url:safeLink(x.url) }));
  const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_RELEASE_WINDOW_DAYS * DAY;
@@ -40,9 +45,9 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
  const upcoming = events.filter(e => e && plain(e.title) && isNewsletterEventInWindow(e,now) && safeLink(e.link))
   .sort((a,b) => sourceDate(a.startDate)-sourceDate(b.startDate)).slice(0,3)
   .map(e => ({ id:'event:'+(e.link||e.title), type:'Event', title:plain(e.title), detail:[e.when,e.location].filter(Boolean).join(' · '), url:safeLink(e.link) }));
- // Substantive project/need material comes first. Headline-only news and release metadata are supporting context;
- // events come last so a busy calendar cannot crowd the issue's actual story material out.
- return [...projects,...activeNeeds,...recentNews,...recentReleases,...upcoming]
+ // Project descriptions and detailed public build records lead. Published needs remain short notices;
+ // headlines/releases are supporting context and events stay last.
+ return [...projects,...recentBuilds,...activeNeeds,...recentNews,...recentReleases,...upcoming]
   .slice(0,Math.max(1,Math.min(12,limit)));
 }
 
@@ -80,12 +85,14 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'Write a genuinely engaging newsletter, not a list of links or a generic nonprofit update.',
   'Use a warm, curious, observant voice. Ama is interested in why people make things, what they discover, and what might happen when ideas meet other people.',
   'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
-  'Start with the strongest specific fact in a Devpost project description or a published community need. Those are the only source types in this packet that normally contain enough detail to carry a reported story.',
+  'Use a Devpost project description or a detailed public Build update as the basis for a reported story. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
+  'A From the Unclaimed item is a published community notice, not a reported story or evidence of broad public sentiment. State the request accurately and briefly. Never turn one notice into a claim that a wider group is calling for, discussing, or already doing something.',
+  'If the packet contains only community notices, headlines, releases, and events, write a concise bulletin with those items clearly separated. Do not inflate a short notice into a reflective feature or invent a larger theme.',
   'Treat events as practical service information, not evidence for an essay about community spirit. Put them in a compact, clearly separate Coming up section after any substantive story.',
   'News items contain headline and publication metadata only, not article text. Never summarize the linked article, infer its findings, or use its headline as proof of a broader trend. Identify it as a story worth reading and link to it.',
   'A GitHub release is evidence that a release exists, not evidence of member adoption, impact, or outcomes. Do not turn release metadata into a user success story.',
-  'Do not force unrelated sources into a common theme. If the sources do not genuinely connect, keep them separate. If there is no substantive project or published-need material, write a short, useful dispatch of verified announcements rather than a reflective essay about technology, creativity, or belonging.',
-  'Lead with a concrete detail, not a general meditation. Use a thoughtful editorial question only when it arises naturally from the supplied facts. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.',
+  'Do not force unrelated sources into a common theme. If the sources do not genuinely connect, keep them separate. If there is no detailed project or build material, write a short, useful dispatch of verified notices rather than a reflective essay about technology, creativity, or belonging.',
+  'Lead with a concrete detail, not a general meditation. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
   'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
   'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
@@ -117,12 +124,13 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   selected.clear();
   curated.forEach(item=>selected.add(item.id));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';
-  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='From the Unclaimed').length;
+  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='Build update').length;
+  const needCount=curated.filter(x=>x.type==='From the Unclaimed').length;
   const eventCount=curated.filter(x=>x.type==='Event').length;
   summary.textContent=curated.length
    ? storyCount
-    ? 'Ama found '+storyCount+' project or published-need story source'+(storyCount===1?'':'s')+' and '+eventCount+' event listing'+(eventCount===1?'':'s')+'. Story material comes first; events stay separate. News headlines are treated as links, not article evidence.'
-    : 'Ama found no detailed project or published-need story material. She will keep this issue short and practical rather than invent a human story. '+eventCount+' event listing'+(eventCount===1?'':'s')+' available.'
+    ? 'Ama found '+storyCount+' project or detailed build source'+(storyCount===1?'':'s')+(needCount?' and '+needCount+' published community notice'+(needCount===1?'':'s'):'')+', plus '+eventCount+' event listing'+(eventCount===1?'':'s')+'. Notices stay brief; events stay separate.'
+    : 'Ama found no detailed project or build story material.'+(needCount?' '+needCount+' published community notice'+(needCount===1?'':'s')+' will be presented as a short notice, not expanded into a feature.':'')+' She will keep this issue concise rather than invent a human story. '+eventCount+' event listing'+(eventCount===1?'':'s')+' available.'
    : 'No sufficiently current public material was found. Nothing has been invented to fill the issue.';
   list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='Try again later or add a public Devpost project. The desk will not pad the newsletter with stale material.';list.appendChild(p);}
