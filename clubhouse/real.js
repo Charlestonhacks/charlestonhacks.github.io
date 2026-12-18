@@ -51,6 +51,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   let identity = { state: 'checking', name: '' };
   let needs = { status: 'loading', items: [] };
   let news = { status: 'loading', items: [] };
+  let github = { status: 'loading', items: [] };
   let client = null;
   let identityRun = 0;
 
