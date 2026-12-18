@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
@@ -1176,6 +1176,12 @@ test('newsletter editor keeps the primary flow clear and moves secondary control
  assert.match(html, /Ama gathers recent public build details, published community notices, news headlines and nearby events/);
 });
 
+test('newsletter source filter excludes newsletter production work but keeps substantive product changes', () => {
+ assert.equal(isNewsletterInfrastructureUpdate('Give Ama real build stories and stricter evidence boundaries', 'This changes the newsletter source curation and editorial prompt.'), true);
+ assert.equal(isNewsletterInfrastructureUpdate('Make Ama newsletter story-first and evidence-led', 'Improve source selection for the newsletter.'), true);
+ assert.equal(isNewsletterInfrastructureUpdate('Add a project discovery workflow', 'Members can browse public projects and offer skills to join a build.'), false);
+});
+
 test('newsletter curation defaults to current, public, editorially useful material', () => {
  const now=Date.parse('2026-12-18T12:00:00Z');
  const sources=curateNewsletterSources({
@@ -1194,6 +1200,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
   ],
   github:[
    {type:'Build update',title:'A detailed product improvement',detail:'Innovation Engine · merged 2026-12-18 · Added a new project discovery workflow with clear descriptions, skills needed, and a direct way for members to express interest in joining.',url:'https://github.com/Charlestonhacks/repo/pull/1'},
+   {type:'Build update',title:'Give Ama real build stories and stricter evidence boundaries',detail:'CharlestonHacks site · merged 2026-12-18 · Changes the newsletter source curation, Ama editorial prompt and email drafting workflow.',url:'https://github.com/Charlestonhacks/repo/pull/newsletter'},
    {type:'Build update',title:'An old product improvement',detail:'Innovation Engine · merged 2026-09-01 · This older improvement had a long description but is outside the editorial window.',url:'https://github.com/Charlestonhacks/repo/pull/old'},
    {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
    {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
@@ -1202,6 +1209,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
  },now);
  assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
+ assert.ok(!sources.some(x=>x.title.includes('Ama real build stories')));
  assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
