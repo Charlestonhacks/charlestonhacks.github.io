@@ -8,11 +8,11 @@ Deno.serve(createNewsletterHandler({
     const { data, error } = await createClient(url, anon, { auth }).auth.getUser(token);
     return error ? null : data.user?.id ?? null;
   },
-  async isMember(url, service, actor) {
+  async isEditor(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
-      .from("community").select("user_id,is_disabled").eq("user_id", actor).maybeSingle();
+      .from("community").select("user_id,is_disabled,role,user_role").eq("user_id", actor).maybeSingle();
     if (error) return null;
-    return !!data && data.is_disabled !== true;
+    return !!data && data.is_disabled !== true && (String(data.role || '').toLowerCase() === 'admin' || String(data.user_role || '').toLowerCase() === 'admin');
   },
   async reserve(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
