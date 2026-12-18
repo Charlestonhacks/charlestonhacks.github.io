@@ -34,7 +34,7 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   .slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
  const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && safeLink(x.url)).slice(0,2);
  const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && safeLink(x.url) && (() => {
-  const match=String(x.detail||'').match(/\\b(20\\d{2}-\\d{2}-\\d{2})\\b/); const date=match&&sourceDate(match[1]);
+  const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_RELEASE_WINDOW_DAYS * DAY;
  })()).slice(0,1).map(x => ({ id:'github:'+x.url, type:'Release', title:plain(x.title), detail:plain(x.detail), url:safeLink(x.url) }));
  const upcoming = events.filter(e => e && plain(e.title) && isNewsletterEventInWindow(e,now) && safeLink(e.link))
