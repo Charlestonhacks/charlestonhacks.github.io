@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt, safeNewsletterLink, validDevpostProject } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 
@@ -1149,4 +1149,23 @@ test('newsletter Gemini handler stops when the shared free-tier quota is exhaust
   }));
   assert.equal(response.status, 429);
   assert.equal(providerCalls, 0);
+});
+
+test('newsletter event candidates stay within a 90-day editorial window', () => {
+ const now = Date.parse('2026-12-18T12:00:00Z');
+ const event = (date) => ({ startDate: new Date(date).toISOString() });
+ assert.equal(NEWSLETTER_EVENT_WINDOW_DAYS, 90);
+ assert.equal(isNewsletterEventInWindow(event('2026-12-18T13:00:00Z'), now), true);
+ assert.equal(isNewsletterEventInWindow(event('2027-03-18T12:00:00Z'), now), true);
+ assert.equal(isNewsletterEventInWindow(event('2027-06-01T12:00:00Z'), now), false);
+ assert.equal(isNewsletterEventInWindow(event('2026-12-01T12:00:00Z'), now), false);
+ assert.equal(isNewsletterEventInWindow({ title: 'No date' }, now), false);
+});
+test('newsletter editor keeps the primary flow clear and moves secondary controls behind details', () => {
+ const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+ assert.match(html, /Write with Ama · Gemini Free/);
+ assert.match(html, /Add a project from Devpost/);
+ assert.match(html, /Other ways to start/);
+ assert.match(html, /Editorial and privacy notes/);
+ assert.match(html, /next 90 days/);
 });
