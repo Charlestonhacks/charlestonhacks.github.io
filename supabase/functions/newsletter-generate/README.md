@@ -16,7 +16,7 @@ If Gemini returns a quota response, the editor tells the user to try later. It d
 ## Security and data boundaries
 
 - `verify_jwt` must remain enabled.
-- The function authenticates the Supabase user and verifies that the user has an active `community` member record.
+- The function authenticates the Supabase user and verifies that the user has an active `community` record with an administrator role.
 - The API key remains in Supabase Edge Function secrets and is never sent to the browser.
 - Only selected public source items are accepted. The server validates source types, limits item count and text length, and accepts HTTPS links only.
 - The function does not read member profiles, messages, Guestbook posts, presence, contacts, analytics, or private project activity.
