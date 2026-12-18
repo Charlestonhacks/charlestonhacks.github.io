@@ -46,12 +46,12 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
  ].join('\n');
 }
 
-export function createNewsletterDesk({doc=document,snapshot,identity}) {
+export function createNewsletterDesk({doc=document,snapshot,identity,getClient}) {
  const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
- const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),preview=$ (doc,'newsletterPreview');
+ const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),preview=$ (doc,'newsletterPreview'),factCheck=$ (doc,'newsletterFactCheck');
  const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],loaded=false;
  function read(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:null;}catch(_){return null;}}
- function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
  function renderSources(){
   list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{}; items=[];
   if(ev.status==='ok')(ev.all||[]).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link)});});
@@ -72,11 +72,36 @@ export function createNewsletterDesk({doc=document,snapshot,identity}) {
   lines.push('A NOTE BEFORE YOU GO','','If something here catches your attention, follow the source and take the next step. Better still, bring someone with you. A community is mostly made of people who decide to show up.','','See you around,','Ama◇','Clubhouse correspondent (fictional character)','','---','Editorial note: This is an assembled draft. Verify dates, links and details before publication. Member profiles, quotes and project spotlights are absent until their owners opt in.');
   subject.value='Notes from the Clubhouse · '+dateLabel(new Date());body.value=lines.join('\n');preview.textContent=body.value;status.textContent='Draft assembled from '+chosen.length+' selected public items. Review every fact before use.';
  }
- function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);(Array.isArray(saved.selectedSourceIds)?saved.selectedSourceIds:[]).forEach(id=>selected.add(id));}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
+ function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);(Array.isArray(saved.selectedSourceIds)?saved.selectedSourceIds:[]).forEach(id=>selected.add(id));}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';status.textContent='Your previous local draft is loaded. Last saved: '+(dateLabel(saved.savedAt)||'unknown date')+'.';}else if(!loaded)status.textContent='Choose public items, then assemble a draft. Nothing is published or sent from here.';loaded=true;preview.textContent=body.value;}
  $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);
  $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
  $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();status.textContent='Devpost project added and selected. It will be included in Ama’s writing brief.';});$(doc,'newsletterAssemble').addEventListener('click',compose);$(doc,'newsletterSave').addEventListener('click',save);
- $(doc,'newsletterAiBrief').addEventListener('click',async()=>{const chosen=items.filter(x=>selected.has(x.id));if(!chosen.length){status.textContent='Select at least one source item before preparing Ama’s writing brief.';return;}const prompt=buildAmaPrompt({items:chosen});try{await navigator.clipboard.writeText(prompt);status.textContent='Ama’s source-grounded writing brief is copied. Paste it into your AI assistant, then paste the subject and newsletter body back here for review.';}catch(_){status.textContent='Clipboard blocked. Try again from a secure browser context, or copy the source material manually.';}});$(doc,'newsletterBody').addEventListener('input',()=>preview.textContent=body.value);
+ $(doc,'newsletterAiBrief').addEventListener('click',async()=>{const chosen=items.filter(x=>selected.has(x.id));if(!chosen.length){status.textContent='Select at least one source item before preparing Ama’s writing brief.';return;}const prompt=buildAmaPrompt({items:chosen});try{await navigator.clipboard.writeText(prompt);status.textContent='Ama’s source-grounded writing brief is copied. Paste it into your AI assistant, then paste the subject and newsletter body back here for review.';}catch(_){status.textContent='Clipboard blocked. Try again from a secure browser context, or copy the source material manually.';}});
+ $(doc,'newsletterGenerate').addEventListener('click',async()=>{
+  const who=identity(),chosen=items.filter(x=>selected.has(x.id));
+  if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to generate the newsletter.';return;}
+  if(!chosen.length){status.textContent='Select at least one public source item first.';return;}
+  const button=$(doc,'newsletterGenerate');button.disabled=true;
+  status.textContent='Ama is writing from the selected public sources using Gemini’s free tier. This may take a little while.';
+  try{
+   if(typeof getClient!=='function')throw new Error('Newsletter AI is not connected.');
+   const sb=await getClient();
+   const {data,error}=await sb.functions.invoke('newsletter-generate',{body:{date:new Date().toISOString().slice(0,10),items:chosen.map(x=>({type:x.type,title:x.title,detail:x.detail||'',url:x.url||''}))}});
+   if(error){
+    const code=error.context?.status;
+    if(code===429)throw new Error('The free-tier daily limit has been reached. Try again later.');
+    if(code===404)throw new Error('The Gemini newsletter function is not deployed yet. The manual writing brief is still available.');
+    if(code===401||code===403)throw new Error('Please sign in again with an active CharlestonHacks member account.');
+    throw new Error('Gemini could not generate the issue. No paid fallback was attempted; your current draft is unchanged.');
+   }
+   if(!data?.draft?.subject||!data?.draft?.body)throw new Error('Gemini returned an incomplete draft. Your current draft is unchanged.');
+   subject.value=data.draft.subject;body.value=data.draft.body;
+   if(factCheck)factCheck.textContent=(data.draft.factCheck||[]).map((x,i)=>(i+1)+'. '+x).join('\n')||'No additional fact-check notes returned.';
+   preview.textContent=body.value;save();
+   status.textContent='Ama has drafted the issue with Gemini Free. Review the fact-check notes, edit the copy, and save when ready. Nothing has been published or sent.';
+  }catch(error){status.textContent=error?.message||'Newsletter generation is unavailable. Your current draft is unchanged.';}
+  finally{button.disabled=false;}
+ });$(doc,'newsletterBody').addEventListener('input',()=>preview.textContent=body.value);
  $(doc,'newsletterCopyEmail').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('Subject: '+subject.value+'\n\n'+body.value);status.textContent='Email draft copied. Paste it into your email editor or Mailchimp.';}catch(_){status.textContent='Clipboard blocked. Select and copy the subject and draft manually.';}});
  $(doc,'newsletterCopyWeb').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(body.value);status.textContent='Web edition text copied.';}catch(_){status.textContent='Clipboard blocked. Select and copy the draft manually.';}});
  return {open,close:()=>dialog.close(),render:renderSources};
