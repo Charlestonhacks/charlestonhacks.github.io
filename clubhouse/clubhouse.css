@@ -260,6 +260,29 @@ body.desk-open { overflow: hidden; }
 .desk-head h2 { flex: 1; margin: 0; font: inherit; font-size: 26px; color: var(--hi); }
 .desk-close { background: #2a1a0c; color: var(--hi); border: 1px solid var(--line); border-radius: 6px; min-height: 40px; min-width: 44px; padding: 0 12px; }
 .desk .legend { color: var(--dim); margin: 4px 0 10px; }
+/* HOST is the desk's guide, not a separate window or another service. */
+.desk-title-detail { color: var(--dim); font-size: 19px; }
+.host-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px 0 10px; }
+.host-mode, .host-intents button, .host-action { min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: #26170a; color: var(--hi); }
+.host-mode[aria-pressed="true"], .host-intents button[aria-pressed="true"] { background: #ffb34724; border-color: var(--ink); color: var(--hi); box-shadow: inset 3px 0 var(--ink); }
+.host-mode:hover, .host-intents button:hover, .host-action:hover { border-color: var(--ink); }
+.host-welcome { display: flex; align-items: center; gap: 14px; padding: 12px 0 14px; }
+.host-welcome h3 { color: var(--hi); font: inherit; font-size: 26px; line-height: 1.1; margin: 0; }
+.host-screen { flex: 0 0 60px; width: 60px; height: 50px; border: 6px solid #a78a63; border-radius: 8px; background: #170e05; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 3px 0 #6e593e, inset 0 0 8px #ffb34733; }
+.host-eyes { display: flex; gap: 10px; }
+.host-eyes i { display: block; width: 6px; height: 7px; background: var(--ink); box-shadow: 0 0 6px #ffb34788; }
+.host-mouth { width: 18px; height: 5px; border: 2px solid var(--ink); border-top: 0; }
+.host-intents { display: grid; gap: 6px; }
+.host-intents button { text-align: left; }
+.host-answer { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #ffb34708; }
+.host-answer h4 { font: inherit; font-size: 24px; color: var(--hi); margin: 0 0 4px; }
+.host-answer p { margin: 0 0 12px; }
+.host-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.host-actions a { padding: 5px 0; min-height: 44px; }
+.host-next-event { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; }
+.host-next-event p { margin-bottom: 4px; }
+.desk [hidden] { display: none !important; }
+@media (max-width: 420px) { .desk-title-detail { font-size: 17px; } .host-welcome h3 { font-size: 24px; } .host-actions { align-items: flex-start; flex-direction: column; } }
 .desk-sec { border-top: 1px dashed var(--line); padding: 8px 0 4px; }
 .desk-sec h3 { margin: 0 0 4px; font: inherit; color: var(--hi); font-size: 21px; }
 .desk-list, .desk-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

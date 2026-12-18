@@ -491,8 +491,9 @@ test('presence has a one-line browser switch that leaves gameplay alone', () => 
 });
 
 /* ---------------- the Clubhouse as the Member Portal (desk.js, desk-ui.js, hub.html) */
-import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, eventContext, service as deskService } from '../clubhouse/desk.js';
+import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, HOST_WORDS, hostIntent, eventContext, service as deskService } from '../clubhouse/desk.js';
 import vm from 'node:vm';
+import { createDeskUI } from '../clubhouse/desk-ui.js';
 
 // The former card portal's inventory (docs/clubhouse/MEMBER_PORTAL.md): its eleven cards and its Quick Access rail.
 const HUB_CARDS = ['events', 'innovation', 'chat', 'discord', 'nearify', 'sandbox', 'ie-hackathon', 'hacker-theater', 'news', 'swag', 'game'];
@@ -596,6 +597,123 @@ test('DESK opens the desk in any mode and is never taken as a name or a move', (
   for (const w of ['sit at desk', 'deskx', 'x desk', 'look']) assert.ok(!DESK_WORDS.test(w), w);
   const plain = harness(); begin(plain); plain.run('desk');
   assert.match(plain.text(), /ieWorkspace/, 'without the dialog, DESK still prints the services');
+});
+
+test('HOST and DESK share one dialog but enter separate modes; HOST topics preselect the guide', () => {
+  const calls = [];
+  const h = harness({ io: { desk: { open: (...args) => calls.push(args) } } });
+  h.game.boot();
+  h.run('HOST');
+  assert.deepEqual(calls.pop(), ['guide', null]);
+  assert.equal(h.game.mode, 'name');
+  assert.ok(!h.game.state.name);
+  h.run('DESK');
+  assert.deepEqual(calls.pop(), ['services', null]);
+  h.run('Sam'); h.run('skip');
+  const moves = h.game.state.moves;
+  h.run('guide me');
+  assert.deepEqual(calls.pop(), ['guide', null]);
+  assert.equal(h.game.state.moves, moves);
+  h.run('n');
+  h.run('talk to host');
+  assert.deepEqual(calls.pop(), ['guide', null]);
+  h.run('ask host about unclaimed');
+  assert.deepEqual(calls.pop(), ['guide', 'contribution']);
+  h.run('ask host about connection');
+  assert.deepEqual(calls.pop(), ['guide', 'connection']);
+  h.run('ask host about something else');
+  assert.deepEqual(calls.pop(), ['guide', null]);
+  h.run('w'); h.run('talk to host');
+  assert.equal(calls.length, 0, 'in-room conversation still requires the lobby');
+  assert.match(h.text(), /HOST is at the lobby desk/);
+  for (const [topic, intent] of Object.entries({ experiments: 'curiosity', people: 'connection', projects: 'creation', 'lost + found': 'contribution', rooms: 'exploration' })) assert.equal(hostIntent(topic), intent);
+  assert.equal(hostIntent('go to cellar'), null, 'a topic cannot inject a command');
+  assert.ok(HOST_WORDS.test('open host'));
+});
+
+test('the combined desk defaults to direct services and offers five optional, actionable intentions', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-desk-mode="services" aria-pressed="true"/);
+  assert.match(html, /data-desk-mode="guide" aria-pressed="false"/);
+  assert.match(html, /id="deskGuide"[^>]+ hidden/);
+  assert.match(html, /<div id="deskServices">/);
+  const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
+  assert.deepEqual([...html.matchAll(/data-host-intent="([^"]+)"/g)].map(m => m[1]), intents);
+  assert.deepEqual([...html.matchAll(/data-host-answer="([^"]+)" hidden/g)].map(m => m[1]), intents);
+  const guide = html.slice(html.indexOf('id="deskGuide"'), html.indexOf('id="deskServices"'));
+  for (const k of ['data-go="sandbox"', 'data-guide-run="yarn wall"', 'data-guide-run="new project"', 'data-guide-run="unclaimed"', 'data-guide-run="look"']) assert.ok(guide.includes(k), k);
+  for (const href of ['/experimental.html?returnTo=clubhouse', 'https://nearify.org/', '/clubhouse/innovation-engine.html', '/news.html?returnTo=clubhouse']) assert.ok(guide.includes('href="' + href + '"'), href);
+});
+
+test('desk UI switches views, keeps static access on failure, and acts only on explicit clicks', () => {
+  const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
+  const events = {}, calls = [], nav = [], writes = [];
+  const node = (dataset = {}) => ({
+    dataset, hidden: false, attrs: {}, textContent: '', listeners: {},
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(k, cb) { this.listeners[k] = cb; },
+    focus() { this.focused = true; }, scrollIntoView() {},
+    querySelector() { return this.heading ||= node(); },
+    replaceChildren() {}, appendChild() {}, append() {},
+    closest(selector) {
+      const field = selector.slice(6, -1).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      return Object.hasOwn(this.dataset, field) ? this : null;
+    },
+  });
+  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText deskH-happening'.split(' ').map(id => [id, node()]));
+  const dialog = ids.desk;
+  const answers = intents.map(hostAnswer => node({ hostAnswer }));
+  const choices = intents.map(hostIntent => node({ hostIntent }));
+  const modes = ['guide', 'services'].map(deskMode => node({ deskMode }));
+  const actions = [node({ go: 'workshop', thing: 'pegboard' }), node({ guideRun: 'unclaimed' })];
+  dialog.querySelectorAll = sel => ({ '[data-host-answer]': answers, '[data-host-intent]': choices, '[data-desk-mode]': modes, '[data-go], [data-guide-run]': actions })[sel] || [];
+  dialog.addEventListener = (k, cb) => (events[k] ||= []).push(cb);
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; events.close.forEach(cb => cb()); };
+  const opener = node();
+  const classes = new Set();
+  const doc = { getElementById: id => ids[id] || null, body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } }, activeElement: opener, contains: el => el === opener, createElement: () => node() };
+  const win = { location: { hash: '#desk', pathname: '/clubhouse/', search: '', assign: u => nav.push(u) }, history: { replaceState() {} } };
+  const desk = createDeskUI({ doc, win, storage: { setItem: (...args) => writes.push(args) } });
+  const click = target => events.click.forEach(cb => cb({ target }));
+  assert.equal(desk.openFromAddress(), true);
+  assert.equal(ids.deskServices.hidden, false);
+  assert.equal(ids.deskGuide.hidden, true);
+  assert.ok(classes.has('desk-open'));
+  desk.fail();
+  assert.equal(ids.deskNote.hidden, false);
+  click(modes[0]); click(choices[3]);
+  assert.equal(ids.deskGuide.hidden, false);
+  assert.equal(ids.deskServices.hidden, true);
+  assert.equal(answers[3].hidden, false);
+  assert.equal(answers[0].hidden, true);
+  assert.equal(choices[3].attrs['aria-pressed'], 'true');
+  assert.ok(answers[3].heading.focused);
+  assert.ok(actions.every(a => a.hidden));
+  click(actions[1]); assert.deepEqual(calls, []);
+  click(modes[1]);
+  assert.equal(ids.deskServices.hidden, false);
+  assert.ok(answers.every(a => a.hidden));
+  let walk = false;
+  desk.connect({ identity: () => ({ state: 'visitor' }), events: () => ({ status: 'ok', featured: { title: 'Hack Night', when: 'Thursday', isCharlestonHacks: true } }), canWalk: () => walk, run: c => calls.push(c), onSignOut() {} });
+  desk.open('guide', 'connection');
+  assert.equal(ids.deskNote.hidden, true);
+  assert.match(ids.hostNextEventText.textContent, /Hack Night/);
+  assert.equal(ids.hostNextEvent.hidden, false);
+  click(node({ hostEvents: '' }));
+  assert.equal(ids.deskServices.hidden, false);
+  assert.ok(ids['deskH-happening'].focused);
+  walk = true;
+  desk.open('guide', 'contribution');
+  assert.ok(actions.every(a => !a.hidden));
+  assert.deepEqual(calls, []);
+  click(actions[1]); assert.deepEqual(calls, ['unclaimed']);
+  assert.equal(desk.isOpen(), false);
+  assert.ok(opener.focused);
+  desk.open('guide', 'contribution');
+  click(actions[0]); assert.deepEqual(calls, ['unclaimed', 'go to workshop', 'examine pegboard']);
+  assert.deepEqual(nav, []);
+  assert.deepEqual(writes, [], 'intentions are never persisted or handed off');
 });
 
 test('the boot text and HELP point at the desk', () => {
