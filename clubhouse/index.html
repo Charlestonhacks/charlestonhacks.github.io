@@ -171,7 +171,7 @@
     </section>
     <section class="desk-sec" aria-labelledby="deskH-support"><h3 id="deskH-support">Support and follow</h3>
       <ul class="desk-list">
-        <li data-service="newsletter"><a href="/subscribe.html">Newsletter</a><span class="desk-blurb">Event news by email.</span><button type="button" class="link desk-place" data-go="porch" data-thing="mailbox">Front Porch: mailbox</button></li>
+        <li data-service="newsletter"><a href="/subscribe.html">Newsletter signup</a><span class="desk-blurb">Your existing email newsletter and subscription page.</span><button type="button" id="newsletterDeskOpen" class="link">Open the Editor\u2019s Desk</button></li>
         <li data-service="donations"><a href="/donations.html">Sponsorship &amp; donations</a><span class="desk-blurb">Back CharlestonHacks events.</span><button type="button" class="link desk-place" data-go="porch" data-thing="mailbox">Front Porch: mailbox</button></li>
       </ul>
       <p class="desk-follow"><a href="https://www.linkedin.com/company/charlestonhacks" target="_blank" rel="noopener noreferrer">LinkedIn ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.instagram.com/charlestonhacks/" target="_blank" rel="noopener noreferrer">Instagram ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="https://www.facebook.com/charlestonhacks" target="_blank" rel="noopener noreferrer">Facebook ↗<span class="sr"> (opens in a new tab)</span></a> · <a href="mailto:hello@charlestonhacks.com">Email us</a></p>
@@ -268,6 +268,14 @@
       <p id="thereminTake" class="legend">No recorded take yet.</p>
     </section>
     <p id="thereminStatus" role="status" class="theremin-status">Enable sound, then play.</p>
+  </dialog>
+  <dialog id="newsletterDesk" class="newsletter-desk" aria-labelledby="newsletterTitle">
+    <header class="newsletter-head"><div><p class="legend">Clubhouse editorial room · Ama◇</p><h2 id="newsletterTitle" tabindex="-1">The Editor's Desk</h2></div><button type="button" id="newsletterDeskClose" class="desk-close">Close</button></header>
+    <p class="newsletter-intro">A working draft for Notes from the Clubhouse. Choose public source material, assemble an issue, then edit it. Ama is fictional; the stories and details below come from real public sources.</p>
+    <section class="newsletter-section"><div class="newsletter-section-head"><h3>Worth a look</h3><button type="button" id="newsletterRefresh">Refresh sources</button></div><div id="newsletterSources" class="newsletter-sources"><p>Open the desk to collect current public material.</p></div><button type="button" id="newsletterAssemble">Assemble this week's draft</button></section>
+    <section class="newsletter-section"><h3>Working draft</h3><label class="newsletter-field">Email subject<input id="newsletterSubject" maxlength="180" type="text"></label><label class="newsletter-field">Issue text<textarea id="newsletterBody" rows="16" maxlength="30000" placeholder="Choose source material and assemble a draft, or write your own."></textarea></label><div class="newsletter-actions"><button type="button" id="newsletterSave">Save draft</button><button type="button" id="newsletterCopyEmail">Copy email draft</button><button type="button" id="newsletterCopyWeb">Copy web text</button></div><p id="newsletterStatus" class="newsletter-status" role="status">Drafts stay in this browser. Nothing is published or sent.</p></section>
+    <details class="newsletter-preview"><summary>Preview the issue</summary><pre id="newsletterPreview"></pre></details>
+    <p class="newsletter-footnote">Draft-only first release. No Mailchimp connection, subscriber access, automatic publication, or sending.</p>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
   <script type="module" src="/clubhouse/desk-boot.js?v=20261220s"></script>
