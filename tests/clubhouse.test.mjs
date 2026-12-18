@@ -530,7 +530,8 @@ test('the desk in index.html lists every service with its real link, without fra
     assert.ok(li.length > 20, s.id);
     assert.ok(li.includes(`href="${esc(SERVICE_DOORS[s.door].href)}"`), s.id + ' link');
     if (!SERVICE_DOORS[s.door].sameTab) assert.match(li, /target="_blank" rel="noopener noreferrer"/, s.id + ' new tab');
-    assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
+    if (s.id === 'newsletter') assert.ok(li.includes('id="newsletterDeskOpen"'), 'newsletter opens its editorial desk');
+    else assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
   }
   for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
   assert.ok(d.includes('data-auth="google"') && d.includes('data-auth="github"') && d.includes('id="deskSignout"'));
