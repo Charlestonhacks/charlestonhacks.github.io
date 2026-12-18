@@ -24,13 +24,13 @@ const SCHEMA = {
   required: ["subject", "body", "factCheck"],
 };
 
-const headersFor = (origin: string) => ({
+const headersFor = (origin) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
-const reply = (origin: string, status: number, body: unknown) =>
+const reply = (origin, status, body) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { ...headersFor(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -100,7 +100,7 @@ export function createNewsletterHandler(deps) {
       if (reserved === null) return reply(origin, 503, { error: "AI usage limit is unavailable." });
       if (!reserved) return reply(origin, 429, { error: "The shared daily free-tier AI limit has been reached. Try again later." });
 
-      let result: Response;
+      let result;
       try {
         result = await deps.fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
