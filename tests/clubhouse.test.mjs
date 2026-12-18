@@ -1029,7 +1029,8 @@ test('Devpost newsletter sources accept only canonical public project pages', ()
  assert.equal(validDevpostProject({ title: '', url: 'https://devpost.com/software/demo' }), null);
 });
 
-\ntest('newsletter Gemini input accepts only bounded selected public source items', () => {
+
+test('newsletter Gemini input accepts only bounded selected public source items', () => {
   const source = [{ type: 'Event', title: 'Show & Tell', detail: 'Jan 18 · 5 PM', url: 'https://www.meetup.com/charlestonhacks/events/1/' }];
   assert.deepEqual(normalizeNewsletterItems(source), source);
   assert.equal(normalizeNewsletterItems([]), null);
