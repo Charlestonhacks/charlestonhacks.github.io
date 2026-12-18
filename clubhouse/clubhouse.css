@@ -505,3 +505,28 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
 #newsletterAiBrief { border-color:var(--hi); }
 
 .newsletter-desk button:disabled { opacity: .55; cursor: wait; }
+
+/* Streamlined newsletter desk */
+.newsletter-intro { margin:8px 0 14px; }
+.newsletter-hint { margin:5px 0 10px; color:var(--dim); font-size:14px; }
+.newsletter-section { padding:10px 0; margin-top:8px; }
+.newsletter-section h3 { font-size:18px; }
+.newsletter-source-summary { font-size:13px; margin:0 0 5px; }
+.newsletter-source { padding:7px; }
+.newsletter-source small,.newsletter-source a { font-size:13px; }
+.newsletter-primary-actions button { width:100%; min-height:48px; font-weight:600; }
+.newsletter-tools,.newsletter-footnote-details { margin-top:10px; color:var(--dim); }
+.newsletter-tools summary,.newsletter-detail-title,.newsletter-footnote-details summary { cursor:pointer; color:var(--hi); padding:7px 0; }
+.newsletter-devpost-section { border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.newsletter-devpost-section .newsletter-detail-title { font-size:17px; }
+.newsletter-preview { margin:8px 0; }
+.newsletter-field textarea { min-height:190px; }
+.newsletter-status { margin:8px 0 0; font-size:14px; }
+.newsletter-footnote { font-size:13px; }
+@media(max-width:480px) {
+ .newsletter-desk { width:calc(100vw - 12px); max-height:94dvh; padding:12px; }
+ .newsletter-head h2 { font-size:21px; }
+ .newsletter-devpost-browser { display:grid; grid-template-columns:minmax(0,1fr); }
+ .newsletter-devpost-browser button { width:100%; }
+ .newsletter-actions button { flex:1 1 100%; }
+}

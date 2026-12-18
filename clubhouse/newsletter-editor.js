@@ -18,6 +18,12 @@ export function safeNewsletterLink(value, base = 'https://charlestonhacks.com/')
 const safeLink = safeNewsletterLink;
 const dateLabel = (value) => { if(!value)return ''; const d=new Date(value); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(d); };
 const plain = (s) => String(s||'').replace(/\s+/g,' ').trim();
+export const NEWSLETTER_EVENT_WINDOW_DAYS = 90;
+/** Keep the editorial event list timely; allow a short look-back for ongoing events. */
+export function isNewsletterEventInWindow(event, now = Date.now(), days = NEWSLETTER_EVENT_WINDOW_DAYS) {
+ const start = Date.parse(event?.startDate || '');
+ return Number.isFinite(start) && start >= now - 7 * 86400000 && start <= now + days * 86400000;
+}
 
 /** Accept only a public Devpost project page, never a gallery, profile, or lookalike host. */
 export function validDevpostProject({ title, url, description = '' } = {}) {
@@ -70,15 +76,15 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
  function save(){try{localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,selectedSourceIds:[...selected],savedAt:new Date().toISOString()}));status.textContent='Draft saved in this browser. It has not been published or sent.';}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';}}
  function renderSources(){
   list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{}; items=[];
-  if(ev.status==='ok')(ev.all||[]).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link,doc.baseURI)});});
+  if(ev.status==='ok')(ev.all||[]).filter(e=>isNewsletterEventInWindow(e)).forEach(e=>{if(e&&plain(e.title))items.push({id:'event:'+(e.link||e.title),type:'Event',title:plain(e.title),detail:[e.when,e.location].filter(Boolean).join(' · '),url:safeLink(e.link,doc.baseURI)});});
   if(news.status==='ok')(news.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'news:'+(n.url||n.title),type:'News',title:plain(n.title),detail:[n.publisher,n.date].filter(Boolean).join(' · '),url:safeLink(n.url,doc.baseURI)});});
   if(needs.status==='ok')(needs.items||[]).forEach(n=>{if(n&&plain(n.title))items.push({id:'need:'+(n.actionUrl||n.title),type:'From the Unclaimed',title:plain(n.title),detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '),url:safeLink(n.actionUrl,doc.baseURI)});});
   if(gh.status==='ok')(gh.items||[]).forEach(x=>{if(x&&plain(x.title))items.push({id:'github:'+x.url,type:x.type||'GitHub',title:plain(x.title),detail:x.detail||'',url:safeLink(x.url,doc.baseURI)});});
   devpostItems.forEach(x=>items.push(x));
-  const summary=doc.createElement('p');summary.className='newsletter-source-summary';summary.textContent='Source status: events '+ev.status+' · news '+news.status+' · published needs '+needs.status+' · GitHub '+gh.status+' · Devpost projects added by you. Unavailable is not treated as empty.';list.appendChild(summary);
+  const summary=doc.createElement('p');summary.className='newsletter-source-summary';summary.textContent='Events: next '+NEWSLETTER_EVENT_WINDOW_DAYS+' days · News: '+news.status+' · Unclaimed: '+needs.status+' · GitHub: '+gh.status+'.';list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='No eligible public items are available right now. Nothing has been invented to fill the issue.';list.appendChild(p);}
   items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=20){check.checked=false;status.textContent='Choose up to 20 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);check.disabled=generationBusy;list.appendChild(label);});
-  const note=doc.createElement('p');note.className='newsletter-permission';note.textContent='Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Hacker of the Week and member project features require specific opt-in.';list.appendChild(note);
+
  }
  function compose(){
   const chosen=items.filter(x=>selected.has(x.id)),events=chosen.filter(x=>x.type==='Event'),news=chosen.filter(x=>x.type==='News'),needs=chosen.filter(x=>x.type==='From the Unclaimed');
