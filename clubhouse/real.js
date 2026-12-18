@@ -213,5 +213,6 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     identity: () => identity,
     needs: () => needs,
     news: () => news,
+    github: () => github,
   };
 }
