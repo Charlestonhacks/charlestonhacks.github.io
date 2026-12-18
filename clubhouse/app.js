@@ -20,7 +20,7 @@ import { createTheremin } from './theremin.js?v=20261220s';
 import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220s';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220s';
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220s';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220s';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220t';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -373,7 +373,7 @@ let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity') followAccount();
   renderSide();
-  if (newsletterDesk && ['events', 'news', 'needs'].includes(what)) newsletterDesk.render();
+  if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
   if (what === 'identity' && !offeredName && game.mode === 'name' && id.state === 'member') {
     offeredName = true;
