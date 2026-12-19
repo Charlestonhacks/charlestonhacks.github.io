@@ -1184,6 +1184,8 @@ test('newsletter editor supports a repeatable weekly one-button workflow with op
  assert.match(editor, /function scheduleSave/);
  assert.match(editor, /weekOf:weekLabel\(\)/);
  assert.match(editor, /newsletterSubject.*addEventListener\('input',scheduleSave\)/);
+ assert.match(editor, /renderSources\(\);[\s\S]*?const chosen=items\.filter/);
+ assert.match(editor, /Waiting for the public sources to finish loading/);
 });
 
 test('newsletter source filter excludes the exact merged newsletter-pipeline PRs and keeps product changes', () => {
