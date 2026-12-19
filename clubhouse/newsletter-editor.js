@@ -152,9 +152,25 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
  $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery','https://harborhack-24.devpost.com/project-gallery','https://hackops.devpost.com/project-gallery','https://hack-nights.devpost.com/project-gallery','https://charlestonhacks-hfg.devpost.com/project-gallery','https://charlestonhacksharborhack.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
  $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}if(selected.size>=20){status.textContent='Choose up to 12 source items for one issue.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();scheduleSave();status.textContent='Devpost project added for this issue.';});
  $(doc,'newsletterGenerate').addEventListener('click',async()=>{
-  const who=identity(),chosen=items.filter(x=>selected.has(x.id));
+  const who=identity();
   if(!who||who.state!=='member'||!who.isAdmin){status.textContent='Newsletter generation is limited to CharlestonHacks administrators.';return;}
-  if(!chosen.length){status.textContent='Ama could not find enough current public material for an issue. Nothing has been invented to fill the gap.';return;}
+  // Rebuild from the latest feed snapshot. The editor can open before the async
+  // public feeds finish loading, so never treat that first empty snapshot as final.
+  renderSources();
+  const feedsLoading=()=>['events','news','needs','github'].some(key=>snapshot()?.[key]?.status==='loading');
+  if(feedsLoading()){
+   setGenerationBusy(true);
+   status.textContent='Waiting for the public sources to finish loading…';
+   const deadline=Date.now()+12000;
+   while(feedsLoading()&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    renderSources();
+   }
+   setGenerationBusy(false);
+  }
+  renderSources();
+  const chosen=items.filter(x=>selected.has(x.id));
+  if(!chosen.length){status.textContent='No current public material is ready for this issue. Try Refresh sources in the optional source panel, or add a public Devpost project. Nothing has been invented to fill the gap.';return;}
   const button=$(doc,'newsletterGenerate');setGenerationBusy(true);
   status.textContent='Ama is gathering this week’s public sources and writing the issue with Gemini Free…';
   try{
