@@ -173,6 +173,8 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
 
   async function refreshIdentity(userOverride) {
     const run = ++identityRun;
+    // Suppress analytics during any account/profile lookup, including account switches.
+    identity = { state: 'checking', name: '' };
     try {
       const sb = await getClient();
       let user = userOverride;
@@ -223,6 +225,9 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       const sb = await getClient();
       sb.auth.onAuthStateChange((_event, session) => {
         // Defer queries until Supabase releases its auth callback lock (same pattern as the BBS).
+        // Invalidate older pending reads before deferring the query.
+        ++identityRun;
+        identity = { state: 'checking', name: '' };
         setTimeout(() => refreshIdentity((session && session.user) || null), 0);
       });
     } catch (_) {}
