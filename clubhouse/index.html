@@ -278,7 +278,7 @@
 
     <section class="newsletter-section">
       <div class="newsletter-section-head"><h3>This week's issue</h3></div>
-      <p class="newsletter-hint">Ama gathers public project descriptions and substantive product build updates, plus current notices, reading links and upcoming events. Newsletter and editorial-tooling changes are excluded. You do not need to select sources.</p>
+      <p class="newsletter-hint">Ama gathers described public projects and substantive product changes, plus actionable community notices and upcoming events. Headline-only links and internal newsletter work are left out. You do not need to select sources.</p>
       <div class="newsletter-actions newsletter-primary-actions">
         <button type="button" id="newsletterGenerate">Create this week's issue with Ama · Gemini Free</button>
       </div>
@@ -307,7 +307,7 @@
       <form id="newsletterDevpostForm" class="newsletter-devpost-form">
         <label class="newsletter-field">Project title<input id="newsletterDevpostTitle" type="text" maxlength="240" required placeholder="Project name"></label>
         <label class="newsletter-field">Public project URL<input id="newsletterDevpostUrl" type="url" maxlength="500" required placeholder="https://devpost.com/software/…"></label>
-        <label class="newsletter-field">Short description <span class="legend">(optional)</span><textarea id="newsletterDevpostDescription" rows="2" maxlength="1200" placeholder="What does it do?"></textarea></label>
+        <label class="newsletter-field">Project description <span class="legend">(required for the newsletter)</span><textarea id="newsletterDevpostDescription" rows="3" maxlength="1200" minlength="80" required placeholder="In 1–2 sentences, explain what it does, who it helps, and why it matters."></textarea></label>
         <button type="submit">Add project</button>
       </form>
     </details>

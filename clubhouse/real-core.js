@@ -29,6 +29,19 @@ export function isNewsletterInfrastructureUpdate(title, description = '', metada
   return /\bama\b/i.test(titleText) && /\b(prompt|editorial|writing brief|generate|curat(?:e|ion))\b/i.test(text);
 }
 
+/** True only when a merged public change describes a concrete capability people can use. */
+export function isSubstantiveCommunityBuild(title, description = '', metadata = {}) {
+  if (isNewsletterInfrastructureUpdate(title, description, metadata)) return false;
+  const heading = String(title || '').trim();
+  const text = heading + '\n' + String(description || '');
+  // Internal maintenance is not a community story, even when its PR description is long.
+  if (/\b(chore|cleanup|housekeeping|refactor|restructure|schema|migration|database|sql|backup table|drop (?:an? )?table|remove (?:an? )?table|dependency update|bump dependencies|lint|formatting|cache bust|test coverage|ci only|docs only)\b/i.test(heading)) return false;
+  const action = /\b(add|build|create|launch|introduce|improve|fix|restore|support|enable|allow|surface|connect|show|simplify|open|publish|share|make)\w*\b/i.test(text);
+  const audienceOrThing = /\b(member|user|public|community|project|discover|join|team|event|mobile|accessibility|onboard|volunteer|opportunit(?:y|ies)|search|browse|profile|card|notification|contact|connection|nearify|collaborat|capabilit)\w*\b/i.test(text);
+  const concreteOutcome = /\b(can now|now (?:lets|allows|shows|supports|offers)|direct (?:way|link|path)|so members can|so users can|members can|users can|publicly available|available to members|lets members|allows users|enables members|enables users)\b/i.test(text);
+  return action && audienceOrThing && concreteOutcome;
+}
+
 /** Validates one published community need. Mirrors Innovation Engine's login preview. */
 export function validNeed(row) {
   const url = safeHttps(row && row.action_url);

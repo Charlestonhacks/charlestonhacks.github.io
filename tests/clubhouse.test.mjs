@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
@@ -1048,10 +1048,10 @@ test('newsletter source links resolve same-site relative URLs before the Edge Fu
 
 test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
  const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
- assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+ assert.match(prompt, /Use a Devpost project description, detailed public Build update, or substantive release notes/);
   assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.match(prompt, /Treat events as practical service information/);
- assert.match(prompt, /News items contain headline and publication metadata only/);
+ assert.match(prompt, /A headline and publication date alone are not enough/);
  assert.match(prompt, /Do not force unrelated sources into a common theme/);
  assert.match(prompt, /https:\/\/charlestonhacks\.com\/news\/story\.html/);
 });
@@ -1071,10 +1071,11 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /fictional non-human correspondent/);
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
-  assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+  assert.match(prompt, /Use a described public Devpost project, detailed public Build update, or substantive release notes/);
+  assert.match(prompt, /database housekeeping, empty-table removal, schema cleanup/);
   assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
   assert.match(prompt, /Treat events as practical service information/);
-  assert.match(prompt, /News items contain headline and publication metadata only/);
+  assert.match(prompt, /A headline and publication date alone are not enough/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
@@ -1178,8 +1179,8 @@ test('newsletter editor supports a repeatable weekly one-button workflow with op
  assert.match(html, /Review sources \(optional\)/);
  assert.match(html, /Add a project manually \(optional\)/);
  assert.match(html, /Editorial and privacy notes/);
- assert.match(html, /Ama gathers public project descriptions and substantive product build updates/);
- assert.match(html, /Newsletter and editorial-tooling changes are excluded/);
+ assert.match(html, /Ama gathers described public projects and substantive product changes, plus actionable community notices and upcoming events/);
+ assert.match(html, /Headline-only links and internal newsletter work are left out/);
  assert.doesNotMatch(html, /Other ways to start|newsletterAssemble|newsletterAiBrief|newsletterSave/);
  assert.match(editor, /function scheduleSave/);
  assert.match(editor, /weekOf:weekLabel\(\)/);
@@ -1206,7 +1207,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {title:'No link event',startDate:'2027-01-01T12:00:00Z',link:''},
   ],
   news:[
-   {title:'A current local story',date:'Dec 10, 2026',dateTime:'2026-12-10',publisher:'Local',url:'https://charlestonhacks.com/news/current'},
+   {title:'A current local story',summary:'A local article summary explains how a Charleston group is testing a public tool and what readers can learn from the reported work.',date:'Dec 10, 2026',dateTime:'2026-12-10',publisher:'Local',url:'https://charlestonhacks.com/news/current'},
    {title:'Old archive story',date:'May 2, 2024',dateTime:'2024-05-02',url:'https://charlestonhacks.com/news/old'},
    {title:'Undated story',url:'https://charlestonhacks.com/news/unknown'},
   ],
@@ -1219,17 +1220,39 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {type:'Build update',number:637,title:'Give Ama real build stories and stricter evidence boundaries',detail:'CharlestonHacks site · merged 2026-12-18 · Changes the newsletter source curation, Ama editorial prompt and email drafting workflow.',url:'https://github.com/Charlestonhacks/repo/pull/637'},
    {type:'Build update',number:636,title:'Make Ama newsletter story-first and evidence-led',detail:'CharlestonHacks site · merged 2026-12-18 · Updates the newsletter prompt and source selection.',url:'https://github.com/Charlestonhacks/repo/pull/636'},
    {type:'Build update',title:'An old product improvement',detail:'Innovation Engine · merged 2026-09-01 · This older improvement had a long description but is outside the editorial window.',url:'https://github.com/Charlestonhacks/repo/pull/old'},
-   {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
+   {type:'Release',title:'Launch public project finder',detail:'CharlestonHacks site · v1 · 2026-12-01 · Members can now browse public projects and contact teams directly.',url:'https://github.com/Charlestonhacks/repo/releases/1'},
    {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
   ],
-  devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
+  devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find projects where their skills are useful.',url:'https://devpost.com/software/a-project'}]
  },now);
- assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
+ assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Launch public project finder','HarborHack']);
  assert.ok(!sources.some(x=>/Ama real build stories|newsletter story-first|More community involvement/.test(x.title)));
  assert.match(sources.find(x=>x.type==='From the Unclaimed').detail,/Next step: Volunteer for this project/);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
  assert.ok(!sources.some(x=>x.title.includes('Ama real build stories')));
- assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
+ assert.match(sources.find(x=>x.type==='News').detail,/A local article summary explains/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
+});
+
+
+test('newsletter editorial source filter prefers concrete community capabilities over internal housekeeping', () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const detailed='Innovation Engine · merged 2026-12-18 · Added a project discovery workflow with clear descriptions, skills needed, and a direct way for members to express interest in joining.';
+ assert.equal(isSubstantiveCommunityBuild('Add a project discovery workflow', detailed), true);
+ assert.equal(isSubstantiveCommunityBuild('Retire the empty messages_backup table', 'After confirming zero rows, document schema dependencies and remove the unused table.'), false);
+ assert.equal(isSubstantiveCommunityBuild('Refactor internal source loading', 'Improve the internal loading path and add tests for the newsletter editor.'), false);
+ const sources=curateNewsletterSources({
+  devpost:[
+   {type:'Devpost project',title:'Title only project',detail:'',url:'https://devpost.com/software/title-only'},
+   {type:'Devpost project',title:'Described project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find a project where their skills are useful.',url:'https://devpost.com/software/described-project'}
+  ],
+  github:[
+   {type:'Build update',title:'Retire the empty messages_backup table',detail:'Innovation Engine · merged 2026-12-18 · After confirming zero rows, document schema dependencies and remove the unused table.',url:'https://github.com/example/repo/pull/1'},
+   {type:'Build update',title:'Add a project discovery workflow',detail:detailed,url:'https://github.com/example/repo/pull/2'},
+  ],
+  news:[{title:'Headline without reporting',summary:'',dateTime:'2026-12-10',url:'https://example.org/headline'}]
+ },now);
+ assert.deepEqual(sources.map(x=>x.title),['Described project','Add a project discovery workflow']);
+ assert.ok(!sources.some(x=>x.title==='Headline without reporting'));
 });

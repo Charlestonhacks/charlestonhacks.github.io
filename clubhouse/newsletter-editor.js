@@ -1,4 +1,4 @@
-import { isNewsletterInfrastructureUpdate } from './real-core.js?v=20261220v';
+import { isSubstantiveCommunityBuild } from './real-core.js?v=20261220v';
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
@@ -29,9 +29,10 @@ function sourceDate(value) { const time = Date.parse(String(value || '')); retur
 export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 10) {
  const recentNews = news.filter(n => {
   const date = sourceDate(n?.dateTime || n?.date);
-  return plain(n?.title) && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
+  const summary = plain(n?.summary || n?.description);
+  return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
  }).sort((a,b) => sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,2)
-  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.publisher,n.date,'Headline only; open the article before making claims about its contents.'].filter(Boolean).join(' · '), url:safeLink(n.url) }));
+  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
   const url = safeLink(n?.actionUrl);
@@ -40,12 +41,12 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
     && !/^(learn more|read more|view|details)$/i.test(action)
     && url && path !== '/' && path !== '/index.html';
  }).slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', '),'Next step: '+plain(n.actionLabel)].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
- const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && safeLink(x.url)).slice(0,2);
- const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && !isNewsletterInfrastructureUpdate(x.title, x.detail, { number: x.number }) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
+ const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && plain(x.detail).length >= 80 && safeLink(x.url)).slice(0,2);
+ const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail, { number: x.number }) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_BUILD_WINDOW_DAYS * DAY;
  })()).slice(0,2).map(x => ({ id:'build:'+x.url, type:'Build update', title:plain(x.title), detail:plain(x.detail).slice(0,1000), url:safeLink(x.url) }));
- const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && !isNewsletterInfrastructureUpdate(x.title, x.detail) && safeLink(x.url) && (() => {
+ const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_RELEASE_WINDOW_DAYS * DAY;
  })()).slice(0,1).map(x => ({ id:'github:'+x.url, type:'Release', title:plain(x.title), detail:plain(x.detail), url:safeLink(x.url) }));
@@ -92,13 +93,13 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'Write a genuinely engaging newsletter, not a list of links or a generic nonprofit update.',
   'Use a warm, curious, observant voice. Ama is interested in why people make things, what they discover, and what might happen when ideas meet other people.',
   'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
-  'Use a Devpost project description or a detailed public Build update as the basis for a reported story. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
+  'Use a Devpost project description, detailed public Build update, or substantive release notes as the basis for a reported story. A project title or release tag without a meaningful description is not story material. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
   'Do not use newsletter production, Ama prompt changes, editorial tooling, source curation, or email workflow changes as community stories. Those are internal publishing operations, not stories about what the community is making.',
   'A From the Unclaimed item is an optional published community notice, not a reported story or evidence of broad public sentiment. Include it only when the source provides a specific next step with a non-generic action label and a direct destination. If the action is merely “Learn more” or points to a general homepage, omit it. State any eligible request accurately and briefly; never turn one notice into a claim about a wider group.',
   'If the packet contains only community notices, headlines, releases, and events, write a concise bulletin with those items clearly separated. Do not inflate a short notice into a reflective feature or invent a larger theme.',
   'Treat events as practical service information, not evidence for an essay about community spirit. Put them in a compact, clearly separate Coming up section after any substantive story.',
-  'News items contain headline and publication metadata only, not article text. Never summarize the linked article, infer its findings, or use its headline as proof of a broader trend. Identify it as a story worth reading and link to it.',
-  'A GitHub release is evidence that a release exists, not evidence of member adoption, impact, or outcomes. Do not turn release metadata into a user success story.',
+  'Use a news item only when the source packet includes a substantive article summary or excerpt. A headline and publication date alone are not enough; omit headline-only items rather than inventing why they matter.',
+  'Release notes may explain a concrete capability, but a tag, version number, or release announcement alone is not a story. Never infer adoption, impact, or outcomes from release notes.',
   'Do not force unrelated sources into a common theme. If the sources do not genuinely connect, keep them separate. If there is no detailed project or build material, write a short, useful dispatch of verified notices rather than a reflective essay about technology, creativity, or belonging.',
   'Lead with a concrete detail, not a general meditation. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
