@@ -1048,7 +1048,7 @@ test('newsletter source links resolve same-site relative URLs before the Edge Fu
 
 test('Ama prompt asks for an editorial thread, community relevance and nearby source links', () => {
  const prompt = buildAmaPrompt({ items: [{ type: 'News', title: 'A public story', detail: 'A documented development', url: '/news/story.html' }] });
- assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+ assert.match(prompt, /Use a Devpost project description, detailed public Build update, or substantive release notes/);
   assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.match(prompt, /Treat events as practical service information/);
  assert.match(prompt, /A headline and publication date alone are not enough/);
@@ -1224,7 +1224,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
   ],
   devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find projects where their skills are useful.',url:'https://devpost.com/software/a-project'}]
  },now);
- assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
+ assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Launch public project finder','HarborHack']);
  assert.ok(!sources.some(x=>/Ama real build stories|newsletter story-first|More community involvement/.test(x.title)));
  assert.match(sources.find(x=>x.type==='From the Unclaimed').detail,/Next step: Volunteer for this project/);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
