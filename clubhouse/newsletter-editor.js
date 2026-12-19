@@ -59,7 +59,7 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
  // appearance and prevent the same link or near-identical headline appearing twice.
  const seenUrls=new Set(),seenTitles=new Set(),unique=[];
  for(const item of [...projects,...recentBuilds,...activeNeeds,...recentNews,...recentReleases,...upcoming]){
-  const url=safeLink(item.url),key=url?url.replace(/\/$/,'').toLowerCase():'';
+  const url=safeLink(item.url),key=url?url.split('#')[0].replace(/\/$/,'').toLowerCase():'';
   const title=plain(item.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   if((key&&seenUrls.has(key))||(title&&seenTitles.has(title)))continue;
   if(key)seenUrls.add(key);if(title)seenTitles.add(title);
