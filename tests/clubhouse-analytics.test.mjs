@@ -4,15 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createAnalytics, clean, cleanLocation, browserSaysNo, hitUrl, EVENTS, HIT_FIELDS, CONSENT_KEY, CLIENT_KEY, ENDPOINT, MEASUREMENT_ID } from '../clubhouse/analytics.js';
+import { createAnalytics, identityExcluded, TEST_KEY, clean, cleanLocation, browserSaysNo, hitUrl, EVENTS, HIT_FIELDS, CONSENT_KEY, CLIENT_KEY, ENDPOINT, MEASUREMENT_ID } from '../clubhouse/analytics.js';
 
-function env({ consent = null, nav = {}, priv = false, who = 'visitor', t0 = 1_800_000_000_000 } = {}) {
+function env({ consent = null, nav = {}, priv = false, who = 'visitor', internal = false, href = 'https://charlestonhacks.com/clubhouse/?code=SECRET#x', t0 = 1_800_000_000_000 } = {}) {
   const mem = new Map(consent ? [[CONSENT_KEY, consent]] : []);
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-  const win = { navigator: nav, location: { href: 'https://charlestonhacks.com/clubhouse/?code=SECRET#x' } };
+  const win = { navigator: nav, location: { href } };
   const urls = [];
-  const s = { priv, who, t: t0 };
-  const a = createAnalytics({ win, storage, isPrivate: () => s.priv, who: () => s.who, now: () => s.t, send: (u) => urls.push(u) });
+  const s = { priv, who, internal, t: t0 };
+  const a = createAnalytics({ win, storage, isPrivate: () => s.priv, isInternal: () => s.internal, who: () => s.who, now: () => s.t, send: (u) => urls.push(u) });
   const hits = () => urls.map((u) => Object.fromEntries(new URL(u).searchParams));
   return { a, win, storage, mem, urls, hits, s };
 }
@@ -156,4 +156,31 @@ test('no Google script anywhere; features report only fixed words', () => {
   const csp = html.match(/Content-Security-Policy" content="([^"]*)"/)[1];
   assert.ok(!/googletagmanager|\*\.google-analytics|analytics\.google/.test(csp), 'the page cannot load Google scripts');
   assert.match(csp, /connect-src [^;]*https:\/\/www\.google-analytics\.com/);
+});
+
+test('admin and unresolved identities are excluded, but regular developer members are not', () => {
+  for (const id of [{state:'member',isAdmin:true}, {state:'checking'}, {state:'unknown'}, {state:'no-profile'}, {state:'disabled'}]) assert.equal(identityExcluded(id),true);
+  assert.equal(identityExcluded({state:'member',role:'Developer',isAdmin:false}),false);
+  assert.equal(identityExcluded({state:'visitor'}),false);
+  const e=env({consent:'granted',internal:true,who:'account:admin'});
+  assert.equal(e.a.shouldAsk(),false);
+  for(const name of Object.keys(EVENTS)) assert.equal(e.a.track(name),false);
+  assert.equal(e.a.visit({returning:false,member:true}),false);
+  assert.equal(e.a.room('lobby'),false);
+  assert.equal(e.urls.length,0);assert.equal(e.mem.has(CLIENT_KEY),false);
+  e.s.internal=false;e.s.who='account:member';assert.equal(e.a.visit({returning:false,member:true}),true);
+  e.s.internal=true; e.s.who='account:admin';assert.equal(e.a.room('lounge'),false);assert.equal(e.urls.length,1);
+});
+test('developer preview origins cannot send counts even with consent',()=>{
+  for(const href of ['http://localhost:3000/clubhouse/','https://charlestonhacks.github.io/clubhouse/','https://preview.example.org/clubhouse/']){
+    const e=env({consent:'granted',href});assert.equal(e.a.track('guestbook_post'),false);assert.equal(e.urls.length,0);
+  }
+});
+test('browser testing mode persists and does not override consent when ended',()=>{
+  const e=env({consent:'granted'});e.a.visit({returning:false,member:false});
+  e.a.setTesting(true);assert.equal(e.mem.get(TEST_KEY),'on');assert.equal(e.mem.has(CLIENT_KEY),false);
+  const a=createAnalytics({win:e.win,storage:e.storage,send:url=>e.urls.push(url)});
+  assert.equal(a.testing(),true);assert.equal(a.track('guestbook_post'),false);assert.equal(e.urls.length,1);
+  a.setTesting(false);assert.equal(a.track('guestbook_post'),true);
+  a.set('denied');a.setTesting(true);a.setTesting(false);assert.equal(a.track('guestbook_post'),false);
 });

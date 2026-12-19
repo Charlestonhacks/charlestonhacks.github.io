@@ -3,24 +3,24 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220v';
-import { createReal, safeHttps } from './real.js?v=20261220v';
-import { createPresenceUI } from './presence-ui.js?v=20261220v';
-import { createPresenceStory } from './presence-story.js?v=20261220v';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220v';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220v';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220v';
-import { createYarnWall } from './yarnwall-view.js?v=20261220v';
-import { createGuestbook } from './guestbook-view.js?v=20261220v';
-import { createAnalytics } from './analytics.js?v=20261220v';
-import { createAccount, PROVIDERS } from './account.js?v=20261220v';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220v';
-import { desk } from './desk-boot.js?v=20261220v';
-import { createTheremin } from './theremin.js?v=20261220v';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220v';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220v';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220v';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220v';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220w';
+import { createReal, safeHttps } from './real.js?v=20261220w';
+import { createPresenceUI } from './presence-ui.js?v=20261220w';
+import { createPresenceStory } from './presence-story.js?v=20261220w';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220w';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220w';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220w';
+import { createYarnWall } from './yarnwall-view.js?v=20261220w';
+import { createGuestbook } from './guestbook-view.js?v=20261220w';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261220w';
+import { createAccount, PROVIDERS } from './account.js?v=20261220w';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220w';
+import { desk } from './desk-boot.js?v=20261220w';
+import { createTheremin } from './theremin.js?v=20261220w';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220w';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220w';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220w';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220w';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -101,11 +101,17 @@ function renderUsage() {
   const box = $('#usageBox'); if (!box) return;
   const c = analytics.consent();
   const say = (t) => { $('#usageText').textContent = t; };
-  $('#usageYes').hidden = c === 'granted' || analytics.browserSaysNo();
-  $('#usageNo').hidden = c !== 'granted' && !analytics.shouldAsk();
+  const excluded = analytics.excluded();
+  $('#usageTest').textContent = analytics.testing() ? 'End testing mode' : 'Testing mode';
+  $('#usageTest').setAttribute('aria-pressed', String(analytics.testing()));
+  $('#usageYes').hidden = excluded || c === 'granted' || analytics.browserSaysNo();
+  $('#usageNo').hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
   $('#usageYes').textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
   $('#usageNo').textContent = c === 'granted' ? 'Turn off' : 'No thanks';
   if (analytics.browserSaysNo()) say('Your browser asks sites not to track you, so the Clubhouse sends no usage counts.');
+  else if (analytics.testing()) say('Testing mode: this browser sends no usage counts, even when signed out.');
+  else if (real.identity().isAdmin) say('Admin activity is excluded from Clubhouse Insights. For signed-out testing, enable testing mode.');
+  else if (excluded) say('Usage counts are unavailable while sign-in is unverified or this page is outside the live site.');
   else if (c === 'granted') say('Anonymous usage counts are on: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type, and nothing while you explore privately.');
   else if (c === 'denied') say('Usage counts are off.');
   else say('Help us see which parts of the Clubhouse people choose to use? Anonymous counts on CharlestonHacks\' Google Analytics: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type.');
@@ -383,7 +389,7 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220v')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220w')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
@@ -397,6 +403,7 @@ const story = createPresenceStory();
 // Until presence is ready, treat the visitor as private: nothing is sent.
 const analytics = createAnalytics({
   isPrivate: () => { try { return presenceUI.isPrivate(); } catch (_) { return true; } },
+  isInternal: () => identityExcluded(real.identity()),
   // Who is using the page, compared in this browser only (never sent): a different person gets a fresh counting id.
   who: () => { const id = real.identity(); if (!['member', 'no-profile', 'disabled', 'visitor'].includes(id.state)) return undefined; return id.state === 'visitor' ? 'visitor' : 'account:' + (id.userId || ''); },
 });
@@ -424,7 +431,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220v')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220w')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -434,7 +441,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220v')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220w')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -443,7 +450,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220v')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220w')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -551,6 +558,7 @@ document.addEventListener('keydown', (e) => {
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
 $('#usageYes').addEventListener('click', () => { analytics.set('granted'); renderUsage(); countUsage(); });
 $('#usageNo').addEventListener('click', () => { analytics.set('denied'); renderUsage(); });
+$('#usageTest').addEventListener('click', () => { analytics.setTesting(!analytics.testing()); renderUsage(); countUsage(); });
 $('#guestbookOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); guestbook.open({ via: 'panel' }); });
 $('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); });
 $('#newGame').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); game.meta('new game'); renderSide(); if (finePointer) cmd.focus(); });

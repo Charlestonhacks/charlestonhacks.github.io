@@ -17,7 +17,8 @@
  * Rules kept here:
  *  - Nothing is sent, and nothing is stored for counting, until the visitor says yes.
  *    Global Privacy Control or Do Not Track counts as no, without asking.
- *  - Members exploring privately send nothing, whatever they said about analytics.
+ *  - Members exploring privately, administrators, non-production hosts and explicit test browsers send nothing.
+ *    Testing preference remains local; it is never included in a Google Analytics request.
  *  - Only the events and values listed in EVENTS, and only the request fields in HIT_FIELDS.
  *    No names, account ids, messages, relationships, project text or typed commands.
  *  - The anonymous counting id is random, kept only in this browser, deleted when counts are
@@ -28,6 +29,7 @@
 export const MEASUREMENT_ID = 'G-6NDKG07DY6';
 export const ENDPOINT = 'https://www.google-analytics.com/g/collect';
 export const CONSENT_KEY = 'ch:clubhouse:analytics:v1';
+export const TEST_KEY = 'ch:clubhouse:analytics-test:v1';
 export const CLIENT_KEY = 'ch:clubhouse:analytics-client:v1';
 const SESSION_MS = 30 * 60 * 1000;
 const ROOMS = ['porch', 'lobby', 'lounge', 'workshop', 'sandbox', 'roof', 'cellar'];
@@ -96,12 +98,24 @@ export function hitUrl(fields, params) {
   return ENDPOINT + '?' + q.toString();
 }
 
+export function isProductionLocation(href) {
+  try { return ['https://charlestonhacks.com', 'https://www.charlestonhacks.com'].includes(new URL(href).origin); }
+  catch (_) { return false; }
+}
+
+/** Unknown or incomplete signed-in profiles are not eligible for anonymous public reporting. */
+export function identityExcluded(identity) {
+  return !identity || identity.isAdmin === true ||
+    !['member', 'visitor'].includes(identity.state);
+}
+
 function rand31() { return Math.floor(Math.random() * 2147483647) + 1; }
 
 export function createAnalytics({
   win = window,
   storage = (() => { try { return window.localStorage; } catch (_) { return null; } })(),
   isPrivate = () => false, // () => true while the member explores privately
+  isInternal = () => false, // current identity exclusion, checked for every event
   who = () => 'visitor', // () => a stable local key for the person using the page, or undefined while unknown
   now = () => Date.now(),
   send = null, // (url) => void; default: fetch, no cookies, no referrer
@@ -122,7 +136,15 @@ export function createAnalytics({
 
   const denied = () => browserSaysNo(win.navigator);
   const consent = () => (denied() ? 'denied' : storage ? readConsent(storage) : null);
-  const allowed = () => consent() === 'granted' && !isPrivate();
+  let testMode = false;
+  const testing = () => {
+    try { return testMode || storage?.getItem(TEST_KEY) === 'on'; } catch (_) { return testMode; }
+  };
+  const excluded = () => {
+    try { return !isProductionLocation(win.location.href) || testing() || isInternal(); }
+    catch (_) { return true; }
+  };
+  const allowed = () => consent() === 'granted' && !isPrivate() && !excluded();
 
   const transport = send || ((url) => {
     try { win.fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }).catch(() => {}); } catch (_) { /* not counted */ }
@@ -133,7 +155,12 @@ export function createAnalytics({
   function forgetClient() { try { storage.removeItem(CLIENT_KEY); } catch (_) { /* nothing kept */ } }
 
   function track(name, params = {}) {
-    if (!allowed() || !storage) return false;
+    if (!allowed() || !storage) {
+      // Do not charge blocked time to the next recorded event. Preserve the existing
+      // counting ID during transient profile checks; no new ID is created for a blocked identity.
+      engaged = 0; since = now();
+      return false;
+    }
     const p = clean(name, params);
     if (!p) return false;
     const w = who();
@@ -167,7 +194,15 @@ export function createAnalytics({
   return {
     consent,
     /** Ask only when there is no answer and the browser hasn't already said no. */
-    shouldAsk: () => !denied() && consent() === null,
+    shouldAsk: () => !denied() && !excluded() && consent() === null,
+    testing,
+    excluded,
+    setTesting(on) {
+      testMode = !!on;
+      try { if (storage) { if (on) storage.setItem(TEST_KEY, 'on'); else storage.removeItem(TEST_KEY); testMode = false; } } catch (_) { /* keep in-memory exclusion if persistence fails */ }
+      if (on) { forgetClient(); sentVisit = false; roomsSeen.clear(); lastWho = null; }
+      engaged = 0; since = now();
+    },
     browserSaysNo: denied,
     set(choice) {
       if (!storage || (choice !== 'granted' && choice !== 'denied')) return;
@@ -176,14 +211,14 @@ export function createAnalytics({
     },
     /** Once per page per person: first or returning (from the adventure saved in this browser), member or not. */
     visit({ returning, member }) {
-      if (sentVisit && lastWho === whoTag(who())) return false;
+      if (!excluded() && sentVisit && lastWho === whoTag(who())) return false;
       const ok = track('clubhouse_visit', { visit: returning ? 'returning' : 'first', member: member ? 'yes' : 'no' });
       if (ok) sentVisit = true;
       return ok;
     },
     /** Rooms used this page visit, each counted once per person. */
     room(id) {
-      if (roomsSeen.has(id) && lastWho === whoTag(who())) return false;
+      if (!excluded() && roomsSeen.has(id) && lastWho === whoTag(who())) return false;
       const ok = track('clubhouse_room', { room: id });
       if (ok) roomsSeen.add(id);
       return ok;
