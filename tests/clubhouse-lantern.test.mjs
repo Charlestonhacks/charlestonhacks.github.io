@@ -213,7 +213,7 @@ test('engine: the Lounge shows an obvious entrance, and the bookshelf still reve
   h.game.boot(); h.run('sam'); h.run('skip'); h.run('go to lounge'); h.take();
   h.run('look');
   const t = h.take();
-  assert.match(t, /\[\[THE LANTERN HOUR →\|lantern hour\]\]/);
+  assert.match(t, /\[\[ENTER BACK ROOM\|lantern hour\]\]/);
   assert.match(t, /\{bookshelf\}/);
   h.run('examine bookshelf');
   assert.match(h.take(), /BRING COMPANY[\s\S]*\[\[LIGHT A LANTERN\|lantern hour\]\]/);

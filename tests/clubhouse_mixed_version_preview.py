@@ -175,6 +175,7 @@ def main():
                 disclosure = page.locator('#chips details.chip-more')
                 assert disclosure.count() == 1, 'Lounge has no More commands disclosure'
                 disclosure.locator('summary').click()
+                assert page.locator('#chips button[data-c="lantern hour"]').inner_text() == 'ENTER BACK ROOM'
                 available = {b.get_attribute('data-c') for b in page.locator('#chips button[data-c]').all()}
                 assert {'look', 'lantern hour', 'e', 'i', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
                 disclosure.locator('summary').click()
