@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220v';
-import { createSolo } from './lantern.js?v=20261220v';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220v';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220v';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220w';
+import { createSolo } from './lantern.js?v=20261220w';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220w';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220w';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';

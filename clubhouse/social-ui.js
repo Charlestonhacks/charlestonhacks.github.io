@@ -8,8 +8,8 @@
  * has-real class, so they're cleared with the presence lines when you hide,
  * sign out or switch accounts. Nothing here is saved.
  */
-import { createSocial, parse, reasonText, cleanText, SAY_MAX, FAST_MS, SLOW_MS, RULES } from './social.js?v=20261220v';
-import { REAL_MARK } from './presence-story.js?v=20261220v';
+import { createSocial, parse, reasonText, cleanText, SAY_MAX, FAST_MS, SLOW_MS, RULES } from './social.js?v=20261220w';
+import { REAL_MARK } from './presence-story.js?v=20261220w';
 
 /** A real member's name: plain text, green ●, "(real member)" for screen readers. */
 export function realNode(doc, name) {
