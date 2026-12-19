@@ -1018,7 +1018,7 @@ test('Ama newsletter prompt uses only selected public sources and guards against
  assert.match(prompt, /Do not invent events, dates, people, quotes/);
  assert.match(prompt, /published community notice, not a reported story/);
  assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
- assert.match(prompt, /Never turn one notice into a claim that a wider group is calling for/);
+ assert.match(prompt, /never turn one notice into a claim about a wider group/);
  assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
