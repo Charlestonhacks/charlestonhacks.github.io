@@ -69,6 +69,34 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
 
+        # Local development must never count, even with consent.
+        ctx, page, errors, outside = cp.page_for(b, gp.MEMBER)
+        google = []; ga(page, google)
+        page.evaluate("localStorage.setItem('ch:clubhouse:analytics:v1', 'granted')")
+        page.reload(); page.wait_for_timeout(900)
+        check(not google, 'localhost cannot send counts')
+        ctx.close()
+
+        # Exercise the real production-origin gate using only local fixtures. All
+        # requests bearing the live origin are fulfilled by the local HTTP server.
+        local_base = cp.BASE
+        cp.BASE = 'https://charlestonhacks.com'
+        local_page_for = cp.page_for
+        cp.page_for = lambda *args, **kwargs: local_page_for(*args, serve_base=local_base, **kwargs)
+
+        admin_fixture = json.loads(json.dumps(gp.MEMBER))
+        admin_fixture['tables']['community']['user_role'] = 'admin'
+        ctx, page, errors, outside = cp.page_for(b, admin_fixture)
+        google = []; ga(page, google)
+        page.evaluate("localStorage.setItem('ch:clubhouse:analytics:v1', 'granted')")
+        page.reload(); page.wait_for_timeout(900)
+        check('Admin activity is excluded' in page.inner_text('#usageBox') and not google, 'admin consent never generates counts')
+        page.click('#usageTest')
+        check('Testing mode: this browser' in page.inner_text('#usageBox'), 'explicit testing mode enabled')
+        page.reload(); page.wait_for_timeout(900)
+        check('Testing mode: this browser' in page.inner_text('#usageBox') and not google, 'testing mode persists on reload')
+        ctx.close()
+
         # Default: asked, nothing sent.
         ctx, page, errors, outside = cp.page_for(b, gp.MEMBER)
         google = []; ga(page, google)
