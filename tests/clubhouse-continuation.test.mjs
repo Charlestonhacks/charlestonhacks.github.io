@@ -26,8 +26,8 @@ test('continuation expires and rejects unsupported or unsafe payloads', () => {
   assert.equal(readContinuation(win, 1000 + 15 * 60 * 1000 + 1), null);
   assert.equal(win.values.has(CONTINUATION_KEY), false);
   assert.equal(saveContinuation({ kind: 'join', projectId: 'secret' }, win, 1000), false);
-  assert.equal(saveContinuation({ kind: 'collaborate', skills: ['<script>'] }, win, 1000), true);
-  assert.equal(readContinuation(win, 1000), null, 'unsafe skill text is stripped to empty');
+  assert.equal(saveContinuation({ kind: 'collaborate', skills: ['<script>'] }, win, 1000), false);
+  assert.equal(readContinuation(win, 1000), null, 'unsafe skill text is rejected');
 });
 
 test('clear and unavailable session storage fail safely', () => {
