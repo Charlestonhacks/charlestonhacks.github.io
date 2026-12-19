@@ -4,7 +4,7 @@
  */
 
 import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220t';
-import { createReal, safeHttps } from './real.js?v=20261220t';
+import { createReal, safeHttps } from './real.js?v=20261218t2';
 import { createPresenceUI } from './presence-ui.js?v=20261220t';
 import { createPresenceStory } from './presence-story.js?v=20261220t';
 import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220t';
@@ -20,7 +20,7 @@ import { createTheremin } from './theremin.js?v=20261220t';
 import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220t';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220t';
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220t';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220t';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261218t2';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
