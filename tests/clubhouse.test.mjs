@@ -1079,6 +1079,10 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /Treat events as practical service information/);
   assert.match(prompt, /A headline and publication date alone are not enough/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
+  assert.match(prompt, /one clear centerpiece/);
+  assert.match(prompt, /Do not repeat the lead headline/);
+  assert.match(prompt, /two outlets repeating one press release are not two independent developments/);
+  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
