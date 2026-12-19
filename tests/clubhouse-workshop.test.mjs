@@ -102,6 +102,40 @@ test('collaborators: matching skills, never the existing team', () => {
   assert.deepEqual(findCollaborators(people, []), []);
 });
 
+test('collaborators: curated related skills are shown separately from exact matches', () => {
+  const people = [
+    { id: 'a', name: 'Ari', skills: ['community engagement'] },
+    { id: 'b', name: 'Bo', skills: ['community organization'] },
+    { id: 'c', name: 'Cy', skills: ['graphic design'] },
+    { id: 'd', name: 'Dee', skills: ['unrelated'] },
+  ];
+  const found = findCollaborators(people, ['community organization']);
+  assert.deepEqual(found.map((p) => p.name), ['Bo', 'Ari']);
+  assert.deepEqual(found[0].matches, ['community organization']);
+  assert.deepEqual(found[0].relatedMatches, []);
+  assert.deepEqual(found[1].matches, []);
+  assert.deepEqual(found[1].relatedMatches, [{ needed: 'community organization', listed: 'community engagement' }]);
+  assert.deepEqual(findCollaborators(people, ['community organization'], { exclude: new Set(['a']) }).map((p) => p.name), ['Bo']);
+});
+
+test('a visitor who asks to find collaborators preserves only the public capability search', () => {
+  const calls = [];
+  const makeNode = () => {
+    const node = { children: [], dataset: {}, appendChild(child) { this.children.push(child); }, setAttribute() {} };
+    Object.defineProperty(node, 'textContent', { get() { return this.children.map((child) => child.textContent || '').join(''); } });
+    return node;
+  };
+  const ui = createWorkshopUI({
+    doc: { createElement: makeNode, createTextNode: (text) => ({ textContent: text }) },
+    append() {},
+    identity: () => ({ state: 'visitor' }),
+    getClient: async () => null,
+    onSignInIntent: (intent) => calls.push(intent),
+  });
+  ui.command('collaborate on community organization', 'COLLABORATE on community organization');
+  assert.deepEqual(calls, [{ kind: 'collaborate', skills: ['community organization'] }]);
+});
+
 test('drafts: a title and a real description are required', () => {
   assert.equal(checkDraft({ title: '', description: 'long enough here' }).why, 'title');
   assert.equal(checkDraft({ title: 'X', description: 'short' }).why, 'description');
