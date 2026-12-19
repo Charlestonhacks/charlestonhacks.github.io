@@ -1179,7 +1179,7 @@ test('newsletter editor supports a repeatable weekly one-button workflow with op
  assert.match(html, /Review sources \(optional\)/);
  assert.match(html, /Add a project manually \(optional\)/);
  assert.match(html, /Editorial and privacy notes/);
- assert.match(html, /Ama gathers public project descriptions and substantive product build updates/);
+ assert.match(html, /Ama gathers described public projects and substantive product changes, plus actionable community notices and upcoming events/);
  assert.match(html, /Newsletter and editorial-tooling changes are excluded/);
  assert.doesNotMatch(html, /Other ways to start|newsletterAssemble|newsletterAiBrief|newsletterSave/);
  assert.match(editor, /function scheduleSave/);
