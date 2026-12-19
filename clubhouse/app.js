@@ -3,24 +3,24 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220t';
-import { createReal, safeHttps } from './real.js?v=20261218t2';
-import { createPresenceUI } from './presence-ui.js?v=20261220t';
-import { createPresenceStory } from './presence-story.js?v=20261220t';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220t';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220t';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220t';
-import { createYarnWall } from './yarnwall-view.js?v=20261220t';
-import { createGuestbook } from './guestbook-view.js?v=20261220t';
-import { createAnalytics } from './analytics.js?v=20261220t';
-import { createAccount, PROVIDERS } from './account.js?v=20261220t';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220t';
-import { desk } from './desk-boot.js?v=20261220t';
-import { createTheremin } from './theremin.js?v=20261220t';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220t';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220t';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220t';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261218t2';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220u';
+import { createReal, safeHttps } from './real.js?v=20261220u';
+import { createPresenceUI } from './presence-ui.js?v=20261220u';
+import { createPresenceStory } from './presence-story.js?v=20261220u';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220u';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220u';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220u';
+import { createYarnWall } from './yarnwall-view.js?v=20261220u';
+import { createGuestbook } from './guestbook-view.js?v=20261220u';
+import { createAnalytics } from './analytics.js?v=20261220u';
+import { createAccount, PROVIDERS } from './account.js?v=20261220u';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220u';
+import { desk } from './desk-boot.js?v=20261220u';
+import { createTheremin } from './theremin.js?v=20261220u';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220u';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220u';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220u';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220u';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -383,7 +383,7 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220t')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220u')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
@@ -424,7 +424,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220t')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220u')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -434,7 +434,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220t')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220u')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -443,7 +443,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220t')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220u')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
