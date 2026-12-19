@@ -108,7 +108,7 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
-def page_for(browser, fake, events=EVENTS, mobile=False, storage=None, axe=False):
+def page_for(browser, fake, events=EVENTS, mobile=False, storage=None, axe=False, serve_base=None):
     ctx = browser.new_context(bypass_csp=axe, **({'viewport': {'width': 390, 'height': 844}, 'device_scale_factor': 3, 'is_mobile': True, 'has_touch': True,
                                   'user_agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'}
                                if mobile else {'viewport': {'width': 1280, 'height': 860}}))
@@ -119,6 +119,8 @@ def page_for(browser, fake, events=EVENTS, mobile=False, storage=None, axe=False
         if url.startswith(BASE):
             if events is None and url.endswith('/assets/data/events.json'):
                 return r.fulfill(status=404, body='')
+            if serve_base:
+                return r.fulfill(response=r.fetch(url=serve_base + url[len(BASE):], max_redirects=0))
             return r.continue_()
         if url.startswith('https://esm.sh/@supabase/supabase-js'):
             return r.fulfill(status=200, content_type='application/javascript', body=FAKE_SUPABASE)
