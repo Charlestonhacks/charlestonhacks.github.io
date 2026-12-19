@@ -162,10 +162,13 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   const newsCount=curated.filter(x=>x.type==='News').length;
   const needCount=curated.filter(x=>x.type==='From the Unclaimed').length;
   const eventCount=curated.filter(x=>x.type==='Event').length;
+  const sourceCounts=[];
+  if(storyCount)sourceCounts.push(storyCount+' project or build source'+(storyCount===1?'':'s'));
+  if(newsCount)sourceCounts.push(newsCount+' regional news item'+(newsCount===1?'':'s'));
+  if(needCount)sourceCounts.push(needCount+' published community notice'+(needCount===1?'':'s'));
+  if(eventCount)sourceCounts.push(eventCount+' event listing'+(eventCount===1?'':'s'));
   summary.textContent=curated.length
-   ? storyCount
-    ? 'Ama found '+storyCount+' project or build source'+(storyCount===1?'':'s')+(newsCount?' and '+newsCount+' regional news story'+(newsCount===1?'':'ies'):'')+(needCount?' and '+needCount+' published community notice'+(needCount===1?'':'s'):'')+', plus '+eventCount+' event listing'+(eventCount===1?'':'s')+'. Ama will look across all three story types; notices stay brief and events stay separate.'
-    : 'Ama found no detailed project or build story material.'+(needCount?' '+needCount+' published community notice'+(needCount===1?'':'s')+' will be presented as a short notice, not expanded into a feature.':'')+' She will keep this issue concise rather than invent a human story. '+eventCount+' event listing'+(eventCount===1?'':'s')+' available.'
+   ? 'Ama found '+sourceCounts.join(', ')+'. She will compare the available story types rather than let one plentiful feed dominate; notices stay brief and events stay separate.'
    : 'No sufficiently current public material was found. Nothing has been invented to fill the issue.';
   list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='Try again later or add a public Devpost project. The desk will not pad the newsletter with stale material.';list.appendChild(p);}
