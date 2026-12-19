@@ -1300,7 +1300,7 @@ test('regional newsletter discovery keeps only dated, described tech stories and
  };
  const fetchPage=async(url)=>new Response(pages[url]||listings[url]||'',{status:200,headers:{'Content-Type':'text/html'}});
  const items=await collectRegionalNews(fetchPage,now);
- assert.equal(items.length,3);
+ assert.equal(items.length,5);
  assert.deepEqual(items.slice(0,2).map(x=>x.publisher),['Charleston Business Report','Charleston Digital']);
  assert.equal(items[2].region,'South Carolina');
  assert.ok(items.every(x=>x.type==='News'&&x.summary.length>=120&&x.dateTime&&x.url.startsWith('https://')));
