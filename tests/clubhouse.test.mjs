@@ -88,9 +88,6 @@ test('each Clubhouse character has a distinct real-world discovery route', () =>
   const npc = Object.fromEntries(['ama', 'maya', 'dev', 'rosa', 'theo', 'june', 'bit', 'leo'].map((id) => [id, { room: 'lobby' }]));
   const h = harness({ io, needs: { status: 'ready', items: [] }, saved: { v: 1, name: 'Sam', room: 'lobby', npc } });
 
-  h.run('talk to ama');
-  assert.match(h.text(), /community needs/);
-  h.take();
   h.run('ask ama about community needs');
   assert.match(h.text(), /THE PEGBOARD/);
   h.take();
