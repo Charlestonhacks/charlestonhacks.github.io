@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220z';
-import { createSolo } from './lantern.js?v=20261220z';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220z';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220z';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221a';
+import { createSolo } from './lantern.js?v=20261221a';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221a';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221a';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -1311,6 +1311,7 @@ Not here yet:
   function modeInput(v) {
     const m = mode; mode = 'normal';
     if (m === 'name') {
+      if (/^(enter|skip)$/i.test(v.trim())) { S.name = 'guest'; mode = 'tags'; modeInput('skip'); return; }
       const id = real.identity();
       if (/^y(es)?$/i.test(v) && id.state === 'member') S.name = id.name.split(' ')[0].slice(0, 20);
       else S.name = v.replace(/[^\p{L}\p{N}\- ']/gu, '').trim().slice(0, 20) || 'guest';
@@ -1368,15 +1369,15 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('The CharlestonHacks Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
+    out('A gathering place for Charleston’s curious minds, makers and creatives. · Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
     out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
-    out('The Member Desk is in the lobby. Type [[DESK|desk]] from anywhere to open every member service; no puzzles needed. [[HOST|host]] helps you find a place to start.', 'amb');
+    out('Explore without signing in. The Member Desk is in the lobby: [[DESK|desk]] for services, [[HOST|host]] for guidance.', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); }
     else {
       mode = 'name';
       const id = real.identity();
-      out('\nA breeze comes off the harbor. You\'re outside an old brick warehouse with the door propped open. What should the characters call you?');
+      out('\nA breeze comes off the harbor. You\'re outside an old brick warehouse with the door propped open. [[ENTER|enter]] to explore now, or choose a name. What should the characters call you?');
       if (id.state === 'member') out(`(You're signed in as ${id.name}. Type YES to use your first name, or type another name. It's only used inside this game.)`, 'amb');
     }
   }

@@ -125,6 +125,19 @@ test('onboarding asks for a name and labels the fiction', () => {
   assert.deepEqual(h.game.state.tags, ['ai', 'web']);
 });
 
+test('ENTER skips both personalization questions without using the account name', () => {
+  const h = harness({ identity: { state: 'member', name: 'Ada Lovelace' } });
+  h.game.boot();
+  assert.match(h.text(), /\[\[ENTER\|enter\]\]/);
+  h.run('enter');
+  assert.equal(h.game.mode, 'normal');
+  assert.equal(h.game.state.name, 'guest');
+  assert.deepEqual(h.game.state.tags, []);
+  assert.match(h.text(), /Front Porch/);
+  h.run('n');
+  assert.equal(h.game.state.room, 'lobby');
+});
+
 test('a signed-in member can use their first name, and only by choice', () => {
   const h = harness({ identity: { state: 'member', name: 'Ada Lovelace' } });
   h.game.boot();
