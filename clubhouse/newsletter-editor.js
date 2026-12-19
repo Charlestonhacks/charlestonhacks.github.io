@@ -32,7 +32,7 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   const date = sourceDate(n?.dateTime || n?.date);
   const summary = plain(n?.summary || n?.description);
   return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
- }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,5)
+ }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,4)
   .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
@@ -158,7 +158,8 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   selected.clear();
   curated.forEach(item=>selected.add(item.id));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';
-  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='Build update'||x.type==='Release').length;\n  const newsCount=curated.filter(x=>x.type==='News').length;
+  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='Build update'||x.type==='Release').length;
+  const newsCount=curated.filter(x=>x.type==='News').length;
   const needCount=curated.filter(x=>x.type==='From the Unclaimed').length;
   const eventCount=curated.filter(x=>x.type==='Event').length;
   summary.textContent=curated.length
