@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220x';
-import { createSolo } from './lantern.js?v=20261220x';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220x';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220x';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220y';
+import { createSolo } from './lantern.js?v=20261220y';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220y';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220y';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -481,24 +481,36 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     return false;
   }
   function pegboardPaths() {
-    out('YOUR NEXT STEPS · real contributions', 'room');
-    out('The Spark — [[start a project|new project]]\nThe Builder — [[find an unclaimed project|unclaimed]]\nThe Connector — ' + door('nearifyConnections', 'connect on Nearify') + '\nThe Catalyst, Maker and Finisher — ' + door('ieWorkspace', 'develop your existing project') + '\nFind an event — [[Member Desk|desk]]');
-    out('Your own accomplishments belong in your private [[Trophy Case|trophies]]. The pegboard is for opportunities, not a public trophy leaderboard.', 'amb');
+    out('HAVE A PROBLEM TO SOLVE?', 'room');
+    out('Publish a community need using ' + door('ieProjects', 'Innovation Engine Projects') + ' → Publish a community need. Your request can appear here once published.');
+    out('Need a team? [[Open your Yarn Wall|yarn wall]] to reconnect with people you know, or [[find people by skill|skills]] to discover visible profiles.', 'amb');
   }
   function readNeeds() {
-    const nd = real.needs();
-    out('THE PEGBOARD · community needs published on Innovation Engine', 'room');
-    if (nd.status === 'loading') { out('The cards are still arriving through the pneumatic tube. Try again in a moment.'); pegboardPaths(); return; }
-    if (nd.status === 'unavailable') { out('The tube is quiet, so nothing is pinned. Innovation Engine may be unreachable right now.'); out(door('ie', 'Open Innovation Engine') + ' to look directly.'); pegboardPaths(); return; }
-    if (!nd.items.length) { out('No needs are published right now. Organizations publish them on Innovation Engine when they want help.'); pegboardPaths(); return; }
-    nd.items.slice(0, 5).forEach((n) => {
-      const parts = [`${n.title}${n.organization ? ' · ' + n.organization : ''}\n  ${n.summary}\n  ${n.capabilities.length ? 'Could use: ' + n.capabilities.join(', ') + '\n  ' : ''}`];
-      parts.push({ text: n.actionLabel + ' ↗', href: n.actionUrl });
-      rich(parts);
+    out('THE PEGBOARD · real community problems looking for help', 'room');
+    const render = (nd) => {
+      if (nd.status === 'loading') { out('The cards are still arriving. Try reading the pegboard again in a moment.'); pegboardPaths(); return; }
+      if (nd.status === 'unavailable') { out('Published needs could not be checked just now. [[Try again|read pegboard]].'); pegboardPaths(); return; }
+      if (!nd.items.length) { out('No needs are published right now. Organizations publish them on Innovation Engine when they want help.'); pegboardPaths(); return; }
+      nd.items.forEach((n) => {
+        const parts = [`${n.title}${n.organization ? ' · ' + n.organization : ''}\n  ${n.summary}\n  ${n.capabilities.length ? 'Could use: ' + n.capabilities.join(', ') + '\n  ' : ''}`];
+        parts.push({ text: n.actionLabel + ' ↗', href: n.actionUrl });
+        if (n.capabilities.length) parts.push(' · ', { text: 'Find collaborators for these skills', skills: n.capabilities });
+        rich(parts);
+      });
+      out('These are live, explicitly published requests. Respond on the publisher’s page; skill search is optional.', 'amb');
+      award('needs');
+      pegboardPaths();
+    };
+    if (!real.refreshNeeds) { render(real.needs()); return; }
+    const serial = commandSerial;
+    out('Checking for newly published and still-open needs…', 'amb');
+    Promise.resolve().then(() => real.refreshNeeds()).then(() => {
+      if (serial !== commandSerial || S.room !== 'workshop' || mode !== 'normal') return;
+      render(real.needs());
+      save();
+    }, () => {
+      if (serial === commandSerial && S.room === 'workshop' && mode === 'normal') render({ status: 'unavailable', items: [] });
     });
-    out('These are real, explicitly published requests. Responding happens on the publisher\'s page.', 'amb');
-    award('needs');
-    pegboardPaths();
   }
 
   /* ---- describing */
@@ -536,9 +548,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function exitList() { const ex = ROOMS[S.room].exits; return Object.keys(ex).filter((k) => DIRNAME[k] && (typeof ex[k] === 'function' ? ex[k]() : ex[k])); }
   function exits() { out('Exits: ' + exitList().map((k) => `[[${DIRNAME[k]}|${k}]]`).join(', '), 'amb'); }
   function yarnText() {
-    const mine = Object.entries(S.yarn).sort((a, b) => b[1].w - a[1].w);
-    return 'A corkboard of polaroids of the Clubhouse characters, joined with yarn. Red yarn shows how well you know each character: part of the game, kept in this browser. Real connections get green yarn on the Yarn Wall (YARN), and are never scored.\n' +
-      (mine.length ? mine.map(([id, t]) => `  ${N(byId(id)).padEnd(6)} ${'█'.repeat(Math.min(t.w, 12))}  last: ${t.n[0]}`).join('\n') : '  No red yarn yet.');
+    const mine = Object.entries(S.yarn).sort((a, b) => N(byId(a[0])).localeCompare(N(byId(b[0]))));
+    return 'Fictional character memories, kept in this browser. Open the Yarn Wall (YARN) for your real collaborators.\n' +
+      (mine.length ? mine.map(([id, t]) => `  ${N(byId(id)).padEnd(6)} ${t.n.length ? '·' : ''}  last: ${t.n[0]}`).join('\n') : '  No red yarn yet.');
   }
   const TOPICS = [
     { q: 'What\'s the most cursed thing you\'ve ever plugged into a USB port?', a: [['maya', 'A soil moisture sensor. Inside a potato.'], ['bit', 'A 1989 modem through four adapters. It worked.']] },
@@ -653,10 +665,10 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     }
     if (['doors', 'links'].includes(t)) { out(`${io.guestbook ? 'Kept conversation: [[THE GUESTBOOK|guestbook]] (here, no new tab)\nReal doors: ' : `Real doors: ${door('bbs', 'BBS (in the lounge)')} · `}${door('ieWorkspace', 'Innovation Engine')} · ${door('nearify', 'Nearify')} · ${door('discord', 'Discord')} · ${door('meetup', 'Events on Meetup')} · ${door('posters', 'Posters')} · ${door('news', 'News')}\nEvery member service, in one place: [[THE MEMBER DESK|desk]]`); return false; }
     if (['yarn', 'threads', 'yarn wall', 'open yarn wall', 'corkboard'].includes(t)) {
-      if (io.yarnwall) { out('The Yarn Wall unrolls: red yarn for the characters, green for real connections. (YARN TEXT for a plain list.)', 'amb'); io.yarnwall.open(); return false; }
+      if (io.yarnwall) { out('The Yarn Wall is your private collaboration map: accepted connections and project teammates. Character memories are separate. (YARN TEXT for a plain list.)', 'amb'); io.yarnwall.open(); return false; }
       out(yarnText()); return false;
     }
-    if (t === 'yarn text' || t === 'yarn list') { out(yarnText()); return false; }
+    if (t === 'yarn text' || t === 'yarn list') { if (io.yarnwall) io.yarnwall.open('text'); else out(yarnText()); return false; }
     if (t === 'verbose') { S.flags.discoveryVerbose = 1; S.verbose = true; out('Full room descriptions.'); return false; }
     if (t === 'brief') { delete S.flags.discoveryVerbose; S.verbose = false; out('Short room descriptions. LOOK still shows everything.'); return false; }
     if (['restart', 'new game', 'reset', 'reset progress', 'start over'].includes(t)) { askRestart(); return false; }

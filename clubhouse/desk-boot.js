@@ -6,7 +6,7 @@
  * the live parts. If the adventure hasn't connected after a script error, or after STARTUP_MS, the desk
  * says so plainly instead of waiting for "Checking sign-in…" forever.
  */
-import { createDeskUI } from './desk-ui.js?v=20261220x';
+import { createDeskUI } from './desk-ui.js?v=20261220y';
 
 export const STARTUP_MS = 8000;
 export const desk = createDeskUI();

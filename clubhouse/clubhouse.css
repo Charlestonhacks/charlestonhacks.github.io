@@ -193,15 +193,27 @@ body.yw-open { overflow: hidden; }
 .yw-projects ul { margin: 8px 0 0 18px; padding: 0; overflow-wrap: anywhere; }
 .yw-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; color: var(--dim); font-size: 15px; }
 .yw-legend { margin: 0; display: flex; gap: 4px 14px; flex-wrap: wrap; }
-.yw-key.yw-fiction::before, .yw-key.yw-connection::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+.yw-key.yw-fiction::before, .yw-key.yw-connection::before, .yw-key.yw-project::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
 .yw-key.yw-fiction::before { background: #c8332b; } .yw-key.yw-connection::before { background: #2f9e4f; }
-.yw-key.yw-fiction, .yw-key.yw-connection { stroke: none; }
+.yw-key.yw-project::before { background: #8a5ad6; }
+.yw-key.yw-fiction, .yw-key.yw-connection, .yw-key.yw-project { stroke: none; }
+.yw-actions { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
+.yw-text-mode { grid-template-rows: auto auto 1fr; overflow: auto; }
+.yw-text-mode .yw-stage { min-height: 0; background: transparent; box-shadow: none; }
+.yw-text-mode .yw-status { position: static; transform: none; max-width: none; text-align: left; }
+.yw-text-mode .yw-foot { grid-column: 1; grid-row: 3; align-content: start; overflow: auto; }
+.yw-text-mode .yw-list { flex-basis: 100%; }
+.yw-text-mode .yw-list ul { max-height: none; }
+.yw-text-mode .yw-detail { grid-row: 2 / 4; }
 .yw-list summary { cursor: pointer; min-height: 32px; color: var(--hi); }
 .yw-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow: auto; }
 #side .yw-openbtn { margin-top: 6px; }
 @media (max-width: 860px) {
   .yw { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
   .yw-head h2 { font-size: 19px; flex-basis: 100%; }
+  .yw-text-mode { grid-template-rows: auto auto auto 1fr; }
+  .yw-text-mode .yw-detail { grid-row: 3; }
+  .yw-text-mode .yw-foot { grid-row: 4; }
   .yw-detail { grid-column: 1; grid-row: 3; width: auto; max-width: none; max-height: 38dvh; }
 }
 @media (prefers-reduced-motion: reduce) { .yw-strand { filter: none; } }

@@ -9,6 +9,7 @@ const ME = '11111111-1111-4111-8111-111111111111';
 const A = '22222222-2222-4222-8222-222222222222';
 const B = '33333333-3333-4333-8333-333333333333';
 const H = '44444444-4444-4444-8444-444444444444';
+const P1 = '66666666-6666-4666-8666-666666666666', P2 = '77777777-7777-4777-8777-777777777777', P3 = '88888888-8888-4888-8888-888888888888';
 
 function fakeClient({ session = true, tables = {} } = {}) {
   const calls = [];
@@ -37,13 +38,13 @@ test('fiction and real yarn: real strands carry no weight, score or rank', () =>
   const realEdges = wall.edges.filter((e) => e.kind === 'connection');
   assert.equal(realEdges.length, 2);
   for (const e of realEdges) assert.deepEqual(Object.keys(e).sort(), ['kind', 'source', 'target'], 'no weight, strength or score on real yarn');
-  assert.equal(wall.edges.find((e) => e.kind === 'fiction').w, 5, 'fictional yarn thickens (it is the game)');
+  assert.equal(wall.edges.find((e) => e.kind === 'fiction').w, undefined, 'character memories are not scored on the wall');
   assert.equal(wall.nodes[0].initials, 'AL');
 });
 
 test('only enabled kinds are drawn; future kinds are reserved', () => {
-  assert.deepEqual(Object.entries(EDGE_KINDS).filter(([, k]) => k.enabled).map(([id]) => id), ['fiction', 'connection']);
-  for (const id of ['adventure', 'nearify', 'project']) assert.equal(EDGE_KINDS[id].enabled, false);
+  assert.deepEqual(Object.entries(EDGE_KINDS).filter(([, k]) => k.enabled).map(([id]) => id), ['fiction', 'connection', 'project']);
+  for (const id of ['adventure', 'nearify']) assert.equal(EDGE_KINDS[id].enabled, false);
   assert.equal(EDGE_KINDS.fiction.real, false);
   assert.equal(EDGE_KINDS.connection.real, true);
 });
@@ -94,14 +95,14 @@ test('real yarn: visitors get none; errors are errors, not "no friends"', async 
 test('projects together: both on the team (not pending), still listed', async () => {
   const c = fakeClient({ tables: {
     project_members: { data: [
-      { project_id: 'p1', user_id: ME, role: 'creator' }, { project_id: 'p1', user_id: A, role: 'member' },
-      { project_id: 'p2', user_id: ME, role: 'member' }, { project_id: 'p2', user_id: A, role: 'pending' },
-      { project_id: 'p3', user_id: ME, role: 'member', left_at: '2026-01-01' }, { project_id: 'p3', user_id: A, role: 'member' },
+      { project_id: P1, user_id: ME, role: 'creator' }, { project_id: P1, user_id: A, role: 'member' },
+      { project_id: P2, user_id: ME, role: 'member' }, { project_id: P2, user_id: A, role: 'pending' },
+      { project_id: P3, user_id: ME, role: 'member', left_at: '2026-01-01' }, { project_id: P3, user_id: A, role: 'member' },
     ], error: null },
-    projects: (call) => ({ data: [{ id: 'p1', title: 'Tide Alarm', status: 'active' }].filter((p) => call.ops.find((o) => o[0] === 'in' && o[1] === 'id')[2].includes(p.id)), error: null }),
+    projects: (call) => ({ data: [{ id: P1, title: 'Tide Alarm', status: 'active' }].filter((p) => call.ops.find((o) => o[0] === 'in' && o[1] === 'id')[2].includes(p.id)), error: null }),
   } });
-  assert.deepEqual(await sharedProjects(c, ME, A), [{ id: 'p1', title: 'Tide Alarm', status: 'active' }]);
-  assert.deepEqual(c.calls.find((x) => x.table === 'projects').ops.find((o) => o[0] === 'in' && o[1] === 'id')[2], ['p1']);
+  assert.deepEqual(await sharedProjects(c, ME, A), [{ id: P1, title: 'Tide Alarm', status: 'active' }]);
+  assert.deepEqual(c.calls.find((x) => x.table === 'projects').ops.find((o) => o[0] === 'in' && o[1] === 'id')[2], [P1]);
 });
 
 test('presence consent: remembered only when chosen, per account, on this device', () => {
@@ -134,4 +135,39 @@ test('the wall draws text safely, reads only, and remembers presence only by exp
   assert.match(html, /img-src 'self' data: https:\/\/mqbsjlgnsirqsmfnreqd\.supabase\.co\/storage\/v1\/object\/public\/[ ;]/, 'portraits only from public storage');
   assert.match(html, /<input id="presenceRemember" type="checkbox">/);
   assert.doesNotMatch(html, /id="presenceRemember" type="checkbox" checked/, 'remembering is never pre-ticked');
+});
+
+test('active teammates are distinct from accepted connections, with no pending or departed seats', async () => {
+  const C='99999999-9999-4999-8999-999999999999';
+  const c = fakeClient({tables:{
+    community: call => call.ops.some(o=>o[0]==='maybeSingle')
+      ? {data:{id:ME,name:'Ada'}}
+      : {data:[{id:A,name:'Both'},{id:B,name:'Teammate'},{id:H,name:'Hidden',is_hidden:true},{id:C,name:'Pending'}]},
+    connections:{data:[{from_user_id:ME,to_user_id:A,status:'accepted'},{from_user_id:ME,to_user_id:C,status:'pending'}]},
+    project_members:{data:[
+      {project_id:P1,user_id:ME,role:'creator'}, {project_id:P1,user_id:A,role:'member'},
+      {project_id:P1,user_id:B,role:'member'}, {project_id:P1,user_id:H,role:'member'},
+      {project_id:P1,user_id:C,role:'pending'}, {project_id:P2,user_id:ME,role:'member',left_at:'yesterday'},
+      {project_id:P2,user_id:C,role:'member'}, {project_id:P3,user_id:ME,role:'member'}, {project_id:P3,user_id:C,role:'member'},
+    ]},
+    projects:{data:[{id:P1,title:'Active',status:'active'},{id:P2,title:'Left',status:'open'},{id:P3,title:'Done',status:'completed'}]},
+  }});
+  const real=await loadReal(c);
+  assert.deepEqual(real.people.map(p=>[p.name,p.connected,p.teammate]), [['Both',true,true],['Teammate',false,true]]);
+  const wall=buildWall({real});
+  assert.deepEqual(wall.edges.map(e=>e.kind), ['connection','project']);
+  assert.ok(wall.edges.every(e=>!('w' in e)));
+  const team=c.calls.filter(x=>x.table==='project_members')[1];
+  assert.deepEqual(team.ops.find(o=>o[0]==='in'&&o[1]==='project_id'),['in','project_id',[P1]]);
+  assert.ok(!c.calls.some(x=>x.table.startsWith('nearify')));
+});
+test('failed project membership reads preserve accepted connections, not false empty team results',async()=>{
+  const c=fakeClient({tables:{
+    community: call=>call.ops.some(o=>o[0]==='maybeSingle')?{data:{id:ME,name:'Ada'}}:{data:[{id:A,name:'Alan'}]},
+    connections:{data:[{from_user_id:ME,to_user_id:A,status:'accepted'}]},
+    project_members:{error:new Error('offline')},
+  }});
+  const real=await loadReal(c);
+  assert.equal(real.projectsOk,false);
+  assert.deepEqual(real.people.map(p=>[p.name,p.connected]),[['Alan',true]]);
 });

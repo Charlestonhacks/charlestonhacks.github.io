@@ -20,9 +20,9 @@
  * Nothing here is saved. Members' names are plain text with the ● mark, cleared with the other
  * real-member lines when you hide, sign out or switch accounts. Postcards carry no names.
  */
-import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220x';
-import { cleanName } from './presence.js?v=20261220x';
-import { REAL_MARK } from './presence-story.js?v=20261220x';
+import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220y';
+import { cleanName } from './presence.js?v=20261220y';
+import { REAL_MARK } from './presence-story.js?v=20261220y';
 
 /** Multiplayer is off until separately approved. */
 export const COOP_ENABLED = false;

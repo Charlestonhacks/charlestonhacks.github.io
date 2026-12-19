@@ -20,8 +20,8 @@ import {
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261220x';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261220x';
+} from '/assets/js/events-core.js?v=20261220y';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261220y';
 
 export { safeHttps };
 
@@ -44,7 +44,7 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220x'), fetchPage = (...args) => fetch(...args) } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220y'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
@@ -175,6 +175,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     const run = ++identityRun;
     // Suppress analytics during any account/profile lookup, including account switches.
     identity = { state: 'checking', name: '' };
+    onChange('identity-checking');
     try {
       const sb = await getClient();
       let user = userOverride;
@@ -199,7 +200,12 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     onChange('identity');
   }
 
-  async function refreshNeeds() {
+  let needsRequest = null;
+  function refreshNeeds() {
+    if (!needsRequest) needsRequest = fetchNeeds().finally(() => { needsRequest = null; });
+    return needsRequest;
+  }
+  async function fetchNeeds() {
     try {
       const sb = await getClient();
       const { data, error } = await sb.from('published_community_needs')
@@ -213,6 +219,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       needs = { status: 'unavailable', items: [] };
     }
     onChange('needs');
+    return needs;
   }
 
   async function start() {
@@ -228,6 +235,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
         // Invalidate older pending reads before deferring the query.
         ++identityRun;
         identity = { state: 'checking', name: '' };
+        onChange('identity-checking');
         setTimeout(() => refreshIdentity((session && session.user) || null), 0);
       });
     } catch (_) {}
@@ -245,6 +253,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     events: () => events,
     identity: () => identity,
     needs: () => needs,
+    refreshNeeds,
     news: () => news,
     github: () => github,
   };

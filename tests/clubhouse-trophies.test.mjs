@@ -8,7 +8,7 @@ const member = id => ({state:'member', userId:id});
 const YES = {status:'authorized',use_context:true,share_relationship_context:true,choices_confirmed_at:'2026-12-10'};
 const ok = count => ({count,error:null});
 const defer = () => { let resolve; const promise = new Promise(r=>{resolve=r;}); return {promise,resolve}; };
-function fixture({ permission=YES, link=1, connection=1, response, initial=member(A) }={}) {
+function fixture({ permission=YES, link=1, connection=1, ieConnection=0, response, initial=member(A) }={}) {
   let identity=initial, updates=0;
   const calls=[];
   const client={from(table){
@@ -19,12 +19,13 @@ function fixture({ permission=YES, link=1, connection=1, response, initial=membe
       if(table==='community_experience_authorizations')return {data:permission};
       if(table==='nearify_identity_map')return ok(link);
       if(table==='nearify_relationship_context')return ok(connection);
+      if(table==='connections')return ok(ieConnection);
       if(table==='project_tasks')return {error:new Error('unreachable')};
       if(table==='projects'&&q.steps.some(s=>s[0]==='eq'&&s[1]==='status'))return ok(0);
       return ok(1);
     };
     const b={then:(resolve,reject)=>Promise.resolve(finish()).then(resolve,reject)};
-    for(const name of ['select','eq','in','is','neq','not','maybeSingle']) b[name]=(...args)=>{q.steps.push([name,...args]);return b;};
+    for(const name of ['select','eq','in','is','neq','not','or','maybeSingle']) b[name]=(...args)=>{q.steps.push([name,...args]);return b;};
     return b;
   }};
   const caseView=createTrophyCase({identity:()=>identity,getClient:async()=>client,onChange:()=>updates++});
@@ -42,7 +43,7 @@ test('only explicit private opt-in queries existing member-scoped records; all t
   assert.deepEqual(f.calls[0].steps,[['select','id'],['eq','user_id',A],['maybeSingle']]);
   for(const q of f.calls.filter(q=>!['community','community_experience_authorizations'].includes(q.table))){
     assert.deepEqual(q.steps[0][2],{count:'exact',head:true});
-    assert.ok(q.steps.some(s=>s[0]==='eq'&&s[2]===MEMBER));
+    assert.ok(q.steps.some(s=>s[0]==='eq'&&s[2]===MEMBER || s[0]==='or'&&s[1]===`from_user_id.eq.${MEMBER},to_user_id.eq.${MEMBER}`));
   }
   const connection=f.calls.find(q=>q.table==='nearify_relationship_context');
   assert.deepEqual(connection.steps,[['select','community_id',{count:'exact',head:true}],['eq','community_id',MEMBER],['eq','connection_status','accepted']]);
@@ -89,4 +90,17 @@ test('in-flight results are discarded on hide or switching accounts; fresh conse
     assert.equal(f.caseView.snapshot().status,'hidden');
     assert.ok(!f.calls.some(q=>q.table==='nearify_relationship_context'||q.table==='projects'));
   }
+});
+
+test('Connector earns on either service, and IE evidence skips all Nearify reads', async () => {
+  const f = fixture({ieConnection:1,permission:null}); await f.caseView.show();
+  assert.equal(status(f,'connector'),'earned');
+  assert.ok(!f.calls.some(q=>q.table.startsWith('nearify_') || q.table==='community_experience_authorizations'));
+  assert.deepEqual(f.calls.find(q=>q.table==='connections').steps,[
+    ['select','from_user_id',{count:'exact',head:true}], ['eq','status','accepted'], ['or',`from_user_id.eq.${MEMBER},to_user_id.eq.${MEMBER}`]
+  ]);
+  const fallback=fixture({response:q=>q.table==='connections'?{error:new Error('unavailable')}:undefined});
+  await fallback.caseView.show(); assert.equal(status(fallback,'connector'),'earned');
+  const fail=fixture({permission:null,response:q=>q.table==='connections'?{error:new Error('unavailable')}:undefined});
+  await fail.caseView.show(); assert.equal(status(fail,'connector'),'unavailable');
 });

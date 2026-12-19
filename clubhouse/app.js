@@ -3,25 +3,25 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220x';
-import { createReal, safeHttps } from './real.js?v=20261220x';
-import { createPresenceUI } from './presence-ui.js?v=20261220x';
-import { createPresenceStory } from './presence-story.js?v=20261220x';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220x';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261220x';
-import { createWorkshopUI } from './workshop-ui.js?v=20261220x';
-import { createYarnWall } from './yarnwall-view.js?v=20261220x';
-import { createGuestbook } from './guestbook-view.js?v=20261220x';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261220x';
-import { createAccount, PROVIDERS } from './account.js?v=20261220x';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220x';
-import { desk } from './desk-boot.js?v=20261220x';
-import { createTheremin } from './theremin.js?v=20261220x';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220x';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220x';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220x';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220x';
-import { createTrophyCase } from './trophies.js?v=20261220x';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261220y';
+import { createReal, safeHttps } from './real.js?v=20261220y';
+import { createPresenceUI } from './presence-ui.js?v=20261220y';
+import { createPresenceStory } from './presence-story.js?v=20261220y';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261220y';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261220y';
+import { createWorkshopUI } from './workshop-ui.js?v=20261220y';
+import { createYarnWall } from './yarnwall-view.js?v=20261220y';
+import { createGuestbook } from './guestbook-view.js?v=20261220y';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261220y';
+import { createAccount, PROVIDERS } from './account.js?v=20261220y';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220y';
+import { desk } from './desk-boot.js?v=20261220y';
+import { createTheremin } from './theremin.js?v=20261220y';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220y';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220y';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220y';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220y';
+import { createTrophyCase } from './trophies.js?v=20261220y';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -56,6 +56,14 @@ function para(cls) { const p = document.createElement('p'); if (cls) p.className
 function append(node) { out.appendChild(node); while (out.children.length > 400) out.firstChild.remove(); out.scrollTop = out.scrollHeight; }
 
 function linkNode(part) {
+  if (Array.isArray(part.skills)) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'k';
+    button.textContent = part.text;
+    const wanted = part.skills.filter(x => typeof x === 'string').map(x => x.replace(/[^\p{L}\p{N} +#.–-]/gu, '').trim()).filter(Boolean).slice(0, 3).join(', ');
+    if (!wanted) return document.createTextNode(part.text);
+    button.addEventListener('click', () => run('collaborate ' + wanted));
+    return button;
+  }
   const href = part.href && (part.href.startsWith('/') && !part.href.startsWith('//') ? part.href : safeHttps(part.href));
   if (!href) return document.createTextNode(part.text);
   const a = document.createElement('a');
@@ -169,8 +177,9 @@ function renderSide() {
   });
 
   renderTrophies();
-  const yarn = $('#yarn');
-  yarn.replaceChildren(...(s.yarn.length ? s.yarn.map((y) => { const d = document.createElement('div'); const n = document.createElement('span'); n.className = 'c-' + y.id; n.textContent = y.name + CHARACTER_MARK + ' '; const bar = document.createElement('span'); bar.className = 'bar'; bar.textContent = '═'.repeat(Math.min(y.w, 12)); d.append(n, bar); return d; }) : [Object.assign(document.createElement('span'), { className: 'dim', textContent: 'No yarn yet.' })]));
+  $('#yarn').textContent = real.identity().state === 'member'
+    ? 'Your private map of accepted connections and project teammates.'
+    : 'Sign in to reconnect with people and projects. Character memories are separate.';
   presenceUI.render();
   if (desk.isOpen()) desk.render();
   if (theremin.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) theremin.close();
@@ -378,7 +387,8 @@ function switchSlot(next) {
 
 let newsletterDesk;
 const real = createReal({ onChange: (what) => {
-  if (what === 'identity') { trophies.identityChanged(); followAccount(); }
+  if (what === 'identity-checking') { yarnWall.suspend(); }
+  if (what === 'identity') { trophies.identityChanged(); followAccount(); yarnWall.identityChanged(); }
   renderSide();
   if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
@@ -390,13 +400,13 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220x')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220x')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -423,10 +433,11 @@ function renderTrophies() {
     const detail = document.createElement('div'); detail.className = 'legend';
     detail.textContent = t.status === 'earned' ? t.description :
       t.status === 'next' ? t.description.replace(/\.$/, '') + ' — not yet recorded.' :
-      t.status === 'not-enabled' ? 'Link Nearify and allow relationship context if you want this trophy checked.' :
+      t.status === 'not-enabled' ? 'No accepted Innovation Engine connection recorded. Nearify relationship context is optional.' :
       'Could not verify this milestone.';
     row.append(title, detail);
-    if (t.status === 'next' || t.status === 'not-enabled') row.appendChild(linkNode({ text: t.status === 'not-enabled' ? 'Open Nearify' : t.action, href: t.href }));
+    if (t.status === 'next' || t.status === 'not-enabled') row.appendChild(linkNode({ text: t.action, href: t.href }));
+    if (t.nearifyHref && ['next', 'not-enabled'].includes(t.status)) { row.appendChild(document.createTextNode(' · ')); row.appendChild(linkNode({ text: 'Nearify connections', href: t.nearifyHref })); }
     box.appendChild(row);
   }
 }
@@ -477,7 +488,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220x')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -487,7 +498,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220x')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -496,7 +507,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220x')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -538,6 +549,7 @@ async function startSignIn(provider) {
 }
 async function signOut() {
   trophies.hide();
+  yarnWall.reset();
   const btn = $('#signoutBtn');
   btn.disabled = true; btn.textContent = 'Signing out…';
   const r = await account.signOut(() => presenceUI.beforeSignOut());
@@ -556,7 +568,7 @@ $('#signinTop').addEventListener('click', showSignIn);
 
 const game = createGame({
   io: { print, sound, effect, trophies: { open: openTrophies }, social: socialUI, workshop: workshopUI, coop, desk, theremin, mural,
-    yarnwall: { ...yarnWall, open: (via = 'command') => { count('yarn_wall_open', { via }); return yarnWall.open(); } },
+    yarnwall: { ...yarnWall, open: (via = 'command') => { const listOnly = via === 'text'; if (listOnly) via = 'command'; count('yarn_wall_open', { via }); return yarnWall.open({ listOnly }); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,

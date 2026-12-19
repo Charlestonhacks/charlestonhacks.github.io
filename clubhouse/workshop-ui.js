@@ -13,8 +13,8 @@
  *    against fresh Innovation Engine data before it is sent, and withdrawn if the idea card changes.
  *  - One write at a time; an unclear outcome is checked before anything is claimed.
  */
-import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, unclaimedSuggestions, foundTeammate, UNCLAIMED_TOKENS, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220x';
-import { safeHttps } from './real-core.js?v=20261220x';
+import { parse, skillList, skillDemand, findCollaborators, checkDraft, overlap, skillKey, unclaimedProjects, unclaimedSuggestions, foundTeammate, UNCLAIMED_TOKENS, createWorkshopData, Stale, IE_LINKS, LIMITS } from './workshop.js?v=20261220y';
+import { safeHttps } from './real-core.js?v=20261220y';
 
 const TUBE = [
   'The brass tube hisses and coughs up a canister.',
@@ -112,14 +112,14 @@ export function createWorkshopUI({
   }
 
   /** Loads the board, then runs fn(board, at) unless the account changed meanwhile. */
-  async function withBoard(fn, { force = false } = {}) {
+  async function withBoard(fn, { force = false, projectId = null } = {}) {
     if (signedOut()) return;
     if (busy) { quiet('(The tube is still busy with your last request.)'); return; }
     busy = true;
     const at = epoch;
     quiet(pick(TUBE));
     try {
-      const board = await data.loadBoard(force);
+      const board = await data.loadBoard(force, { projectId });
       if (at !== epoch) return;
       if (!board) { if (!signedOut()) say('Your member profile couldn\'t be found, so the tube stays shut.'); return; }
       await fn(board, at);
@@ -277,7 +277,7 @@ export function createWorkshopUI({
     line([p.skills.length ? { cmd: `collaborate ${p.id}`, label: 'COLLABORATORS' } : null,
       !p.yours && !p.member && !p.requested ? { cmd: `join ${p.id}`, label: 'ASK TO JOIN' } : { dim: p.yours ? 'You started this one.' : p.member ? 'You\'re on this team.' : 'Your request is with the creator.' },
       { href: IE_LINKS.projects, label: 'Open on Innovation Engine' }], '', at);
-  });
+  }, { projectId: ref.id || null });
 
   /* ---- opportunities */
   const opportunities = () => withBoard((b, at) => {

@@ -4,13 +4,13 @@
  * No awards are written, persisted locally, sent to analytics, or made public.
  * HEAD/count queries return only existence, not project/connection details.
  */
-import { IE_LINKS } from './workshop.js?v=20261220x';
+import { IE_LINKS } from './workshop.js?v=20261220y';
 
 const NEARIFY = 'https://nearify.org/people/connections/';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const TROPHIES = Object.freeze([
   { id: 'spark', title: 'The Spark', description: 'Created a project on Innovation Engine.', action: 'Start a project', href: IE_LINKS.projects },
-  { id: 'connector', title: 'The Connector', description: 'A mutually accepted connection recorded in Nearify.', action: 'Open connections', href: NEARIFY },
+  { id: 'connector', title: 'The Connector', description: 'A mutually accepted connection on Innovation Engine or permitted Nearify context.', action: 'Find people on Innovation Engine', href: IE_LINKS.people, nearifyHref: NEARIFY },
   { id: 'builder', title: 'The Builder', description: 'Joined another member’s project as a teammate.', action: 'Find a project', href: IE_LINKS.projects },
   { id: 'catalyst', title: 'The Catalyst', description: 'A project you started gained an accepted teammate.', action: 'Develop your project', href: IE_LINKS.projects },
   { id: 'maker', title: 'The Maker', description: 'A task assigned to you was marked done on a project.', action: 'Work on a project', href: IE_LINKS.projects },
@@ -51,6 +51,18 @@ async function nearify(client, member, current) {
   } catch (_) { return 'unavailable'; }
 }
 
+async function connectorStatus(client, member, current) {
+  const ie = await count(head(client, 'connections', 'from_user_id')
+    .eq('status', 'accepted').or(`from_user_id.eq.${member},to_user_id.eq.${member}`));
+  if (!current()) return 'unavailable';
+  if (ie === 'earned') return ie; // no need to read any Nearify context
+  const nf = await nearify(client, member, current);
+  if (!current()) return 'unavailable';
+  if (nf === 'earned') return nf;
+  if (ie === 'unavailable' || nf === 'unavailable') return 'unavailable';
+  return nf;
+}
+
 export function createTrophyCase({ identity, getClient, onChange = () => {} }) {
   let owner = null, enabled = false, generation = 0, view = HIDDEN;
   const publish = next => { view = next; onChange(); };
@@ -80,7 +92,7 @@ export function createTrophyCase({ identity, getClient, onChange = () => {} }) {
       // membership, not pending join requests or the auto-added creator.
       const [spark, connector, builder, catalyst, maker, finisher] = await Promise.all([
         count(head(client, 'projects').eq('creator_id', member).in('status', projectStates)),
-        nearify(client, member, current),
+        connectorStatus(client, member, current),
         count(head(client, 'project_members').eq('user_id', member).eq('role', 'member').is('left_at', null)),
         count(head(client, 'projects', 'id,project_members!inner(id)')
           .eq('creator_id', member).in('status', projectStates)

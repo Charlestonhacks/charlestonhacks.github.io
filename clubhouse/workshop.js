@@ -251,20 +251,23 @@ export function createWorkshopData({ getClient, now = () => Date.now() }) {
     return { ok: true, mine };
   }
 
-  async function loadBoard(force = false, { remember = true } = {}) {
+  async function loadBoard(force = false, { remember = true, projectId = null } = {}) {
+    if (projectId && !UUID.test(projectId)) throw new Error('Invalid project id');
+    if (projectId) remember = false; // an exact detail lookup never replaces the browse board
     const g = gen;
     const mine = await profile(g);
     if (!mine) return null;
     if (!force && remember && board && board.me.id === mine.id && now() - boardAt < CACHE_MS) return board;
     const c = await sb();
     const nowIso = new Date(now()).toISOString();
+    const projectQuery = c.from('projects').select('id, title, name, description, required_skills, skills_needed, status, creator_id, created_at').in('status', ['open', 'active']);
     const [pr, op] = await Promise.all([
-      c.from('projects').select('id, title, name, description, required_skills, skills_needed, status, creator_id, created_at').in('status', ['open', 'active']).order('created_at', { ascending: false }).limit(40),
+      projectId ? projectQuery.eq('id', projectId).limit(1) : projectQuery.order('created_at', { ascending: false }).limit(40),
       c.from('opportunities').select('id, title, opportunity_type, summary, description, skills, status, is_public, application_deadline, commitment, location, location_type').eq('status', 'open').eq('is_public', true).or(`application_deadline.is.null,application_deadline.gt.${nowIso}`).order('created_at', { ascending: false }).limit(20),
     ]);
     fence(g);
     if (pr.error) throw pr.error;
-    let projects = (pr.data || []).map(shapeProject).filter(Boolean);
+    let projects = (pr.data || []).map(shapeProject).filter(p => p && (!projectId || p.id === projectId));
     const ids = projects.map((p) => p.id);
     const creatorIds = [...new Set(projects.map((p) => p.creatorId).filter(Boolean))];
     const [mem, who, intr] = await Promise.all([
