@@ -870,7 +870,9 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (!S.flags['met_' + p.id]) {
       S.flags['met_' + p.id] = 1;
       out(`${N(p)}: "${p.hi}"`); out(`${N(p)}: "${p.proj}"`);
-      out(`Ask about ${[...Object.keys(p.ask), ...(io.workshop?.discover ? ['unclaimed'] : [])].map((k) => `[[${k}|ask ${p.id} about ${k}]]`).join(' or ')}. (${N(p)} is a Clubhouse character, not a community member.)`, 'amb');
+      const guides = { ama: 'community needs', maya: 'hardware projects', dev: 'AI and web projects', rosa: 'creative projects', theo: 'opportunities', june: 'learning projects', bit: 'skills in demand', leo: 'music projects' };
+      const topics = [...Object.keys(p.ask), guides[p.id], ...(io.workshop?.discover ? ['unclaimed'] : [])].filter(Boolean);
+      out(`Ask about ${topics.map((k) => `[[${k}|ask ${p.id} about ${k}]]`).join(' or ')}. (${N(p)} is a Clubhouse character, not a community member.)`, 'amb');
       yarn(p.id, 1, 'first met'); award('talk');
     } else { out(`${N(p)}: "${pick(p.lines)}"`); yarn(p.id, 1, 'caught up'); }
     discoverUnclaimed(p, true);
@@ -889,6 +891,23 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (/duck/.test(who)) return duck();
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
+    const guides = {
+      ama: { match: /community|needs?|problems?|pegboard/, needs: true },
+      maya: { match: /hardware|electronics|radio|climate|sensors?/, command: 'projects hardware' },
+      dev: { match: /ai|bots?|web|code|software|python/, command: 'projects AI, web' },
+      rosa: { match: /creative|art|design|music|ux|visual/, command: 'projects art, design, music' },
+      theo: { match: /opportunit|startup|business|funding|pitch/, command: 'opportunities' },
+      june: { match: /learn|beginner|web|games?|writing/, command: 'projects web, games, writing' },
+      bit: { match: /skills?|demand|needed|what.*needed/, command: 'skills' },
+      leo: { match: /audio|music|sound|synth|recording/, command: 'projects music, audio, hardware' },
+    };
+    const guide = guides[p.id];
+    if (guide && guide.match.test(topic)) {
+      if (guide.needs) readNeeds();
+      else if (io.workshop?.command) io.workshop.command(guide.command, guide.command);
+      else out('The Workshop is unavailable just now. Try the Pegboard or Workshop directly.');
+      return undefined;
+    }
     if (/^(?:unclaimed(?: (?:projects|ideas|tray))?|lost (?:(?:and|\+|&) )?found(?: box)?|box|tray)$/.test(topic) && discoverUnclaimed(p, false)) return false;
     const returnedIndex = LOST.findIndex(([, , owner], i) => owner === p.id && S.returned.includes('lost' + i));
     const returnedStory = returnedIndex >= 0 ? LOST_STORIES['lost' + returnedIndex] : null;
