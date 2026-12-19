@@ -599,10 +599,13 @@ test('every service also lives somewhere in the building, and works from anywher
 });
 
 
-test('LOOK consistently locates the Member Desk in the lobby and explains the anywhere command', () => {
+test('LOOK avoids repeated desk reminders while the lobby and anywhere command remain available', () => {
   const h = harness(); begin(h);
   h.run('look');
-  assert.match(h.text(), /Member Desk is in the lobby/);
+  assert.doesNotMatch(h.take(), /Member Desk is in the lobby/);
+  h.run('desk');
+  assert.match(h.take(), /member service/i);
+  assert.equal(h.game.state.room, 'porch');
   h.run('n'); h.run('look');
   assert.match(h.text(), /At the \{member desk\} sits/);
   h.run('desk');

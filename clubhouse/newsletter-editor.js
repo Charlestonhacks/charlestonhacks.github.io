@@ -1,4 +1,4 @@
-import { isSubstantiveCommunityBuild } from './real-core.js?v=20261221b';
+import { isSubstantiveCommunityBuild } from './real-core.js?v=20261221c';
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
