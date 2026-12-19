@@ -1,4 +1,4 @@
-import { isNewsletterInfrastructureUpdate } from './real-core.js?v=20261218t2';
+import { isNewsletterInfrastructureUpdate } from './real-core.js?v=20261220u';
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
