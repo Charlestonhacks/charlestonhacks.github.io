@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 const supabase=createClient("https://mqbsjlgnsirqsmfnreqd.supabase.co","sb_publishable_hKGoZiLtCe6BxgQjG23h2Q_hbGC-At3",{auth:{autoRefreshToken:true,persistSession:true}});
-const $=id=>document.getElementById(id);let days=30,requestId=0;
+const $=id=>document.getElementById(id);let days="baseline",requestId=0;
 function message(value,error=false){$("status").textContent=value;$("status").style.borderColor=error?"#a65b67":"#334260";}
 const number=value=>value==null?"—":Number(value).toLocaleString();
 const set=(id,value)=>{$(id).textContent=value;};
@@ -54,7 +54,7 @@ function render(data){
   if(data.participationTypes)for(const item of data.participationTypes){if(names[item.name])line(part,names[item.name],item.events);}
   else line(part,"Recorded participation events",data.participation);
   $("report").hidden=false;
-  message("Last "+data.days+" days · Updated "+new Date(data.updatedAt).toLocaleString()+" · Consent-based counts only."+(!data.reportVersion?" Expanded reporting requires the updated Edge Function.":" Includes today; the current period may be incomplete."));
+  message((data.periodLabel||("Last "+data.days+" days"))+" · Updated "+new Date(data.updatedAt).toLocaleString()+" · Consent-based counts only."+(!data.reportVersion?" Expanded reporting requires the updated Edge Function.":(days==="baseline"?" Earlier activity is not included.":" Includes today; the current period may be incomplete.")));
 }
 async function load(){
   const id=++requestId;
@@ -69,5 +69,5 @@ async function load(){
   }catch(error){if(id===requestId)message(error.message||"Could not load Insights.",true);}
 }
 async function start(){const {data:{session}}=await supabase.auth.getSession();if(!session){$("auth").textContent="Sign in with your CharlestonHacks account through the Admin Hub, then open Insights again.";const a=document.createElement("a");a.href="/admin/";a.textContent=" Open Admin Hub";$("auth").append(a);return;}$("auth").textContent="Your admin access is verified securely when the report is requested.";$("dashboard").hidden=false;await load();}
-document.querySelectorAll("[data-days]").forEach(button=>button.addEventListener("click",()=>{days=Number(button.dataset.days);document.querySelectorAll("[data-days]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load();}));
+document.querySelectorAll("[data-days]").forEach(button=>button.addEventListener("click",()=>{days=button.dataset.days==="baseline"?"baseline":Number(button.dataset.days);document.querySelectorAll("[data-days]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load();}));
 $("refresh").addEventListener("click",()=>void load());start().catch(error=>message(error.message||"Could not start Clubhouse Insights.",true));

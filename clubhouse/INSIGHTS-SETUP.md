@@ -35,3 +35,7 @@ The dashboard also reports daily visit counts, changes vs the immediately preced
 ## Internal testing exclusion
 
 Signed-in administrators (existing admin flag), unresolved or inactive profiles, non-production origins, and browsers with Testing mode enabled send no usage events. Developer occupation is not a staff role and is not excluded. For testing signed out or with a normal member account on production, enable Testing mode in the Clubhouse Usage counts panel before testing; it survives reloads in that browser. End testing mode when ordinary consented counting should resume. Existing historical reports cannot reliably remove internal anonymous visits. No new Google configuration, secrets or Edge Function deployment is required for this client-side change.
+
+## Clean reporting baseline
+
+Clubhouse Insights defaults to `Since Dec 19, 2026`. This is a reporting filter, not a deletion or reset: earlier Google Analytics events remain untouched and are simply outside the default report date range. The 7-, 30-, and 90-day views remain available. The existing Clubhouse collector excludes signed-in administrators, unresolved or inactive profiles, non-production origins, and browsers with Testing mode enabled from new usage events. Historical periods can still contain earlier internal testing; the clean baseline avoids carrying that earlier activity into the new default view. No Google Analytics property settings, dimensions, credentials, or historical data are changed by this baseline filter.
