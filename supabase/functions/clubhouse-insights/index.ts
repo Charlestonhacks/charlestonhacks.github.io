@@ -15,10 +15,49 @@ const admin=createClient(url,service,{auth:authOptions}),{data:profile,error:pro
 const isAdmin=String(profile?.user_role||"").toLowerCase()==="admin"||String(profile?.role||"").toLowerCase()==="admin";if(!profile||profile.is_disabled===true||!isAdmin)return json({error:"This page is available to CharlestonHacks administrators only."},403);
 if(!property||!email||!privateKey)return json({configured:false,setup:"Google Analytics is not connected yet. Add GA4_PROPERTY_ID, GA4_SERVICE_ACCOUNT_EMAIL and GA4_SERVICE_ACCOUNT_PRIVATE_KEY as Supabase function secrets, then share the Analytics property with the service-account email as Viewer."});
 let days=30;try{const body=await req.json();if([7,30,90].includes(Number(body?.days)))days=Number(body.days);}catch(_){}
-try{const token=await googleToken(email,privateKey),dateRanges=[{startDate:days+"daysAgo",endDate:"today"}],base=await runReport(token,property,{dateRanges,dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:{filter:{fieldName:"eventName",inListFilter:{values:["clubhouse_visit","clubhouse_room","guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"]}}},limit:100});
-const rows=base.rows||[],find=(name:string)=>rows.find((row:any)=>dim(row)===name),visits=find("clubhouse_visit"),roomEvent=find("clubhouse_room"),participation=["guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"].reduce((sum,name)=>sum+val(find(name)),0);
-let rooms:any[]=[];let roomsAvailable=false;try{const result=await runReport(token,property,{dateRanges,dimensions:[{name:"customEvent:room"}],metrics:[{name:"eventCount"}],dimensionFilter:{filter:{fieldName:"eventName",stringFilter:{matchType:"EXACT",value:"clubhouse_room"}}},orderBys:[{metric:{metricName:"eventCount"},desc:true}],limit:10});rooms=(result.rows||[]).map((row:any)=>({name:dim(row),views:val(row)})).filter((x:any)=>x.name);roomsAvailable=true;}catch(_){}
-let returningVisits:number|null=null,returnBreakdownAvailable=false;try{const result=await runReport(token,property,{dateRanges,dimensions:[{name:"customEvent:visit"}],metrics:[{name:"eventCount"}],dimensionFilter:{filter:{fieldName:"eventName",stringFilter:{matchType:"EXACT",value:"clubhouse_visit"}}},limit:10});returningVisits=(result.rows||[]).filter((row:any)=>dim(row)==="returning").reduce((sum:number,row:any)=>sum+val(row),0);returnBreakdownAvailable=true;}catch(_){}
-return json({configured:true,days,visits:val(visits),visitors:val(visits,1),sessions:val(visits,2),returningVisits,returnBreakdownAvailable,roomEvents:val(roomEvent),rooms,roomsAvailable,participation,updatedAt:new Date().toISOString()});
+try {
+  const token=await googleToken(email,privateKey);
+  // GA4 ranges are inclusive: today plus N-1 previous calendar days.
+  const dateRanges=[{startDate:(days-1)+"daysAgo",endDate:"today"}];
+  const previousRange=[{startDate:(2*days-1)+"daysAgo",endDate:days+"daysAgo"}];
+  const eventFilter=(names:string[])=>({filter:{fieldName:"eventName",inListFilter:{values:names}}});
+  const visitFilter=eventFilter(["clubhouse_visit"]);
+  const activityNames=["clubhouse_visit","clubhouse_room","guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"];
+  const report=(body:Record<string,unknown>)=>runReport(token,property,{dateRanges,...body});
+  const optional=async(body:Record<string,unknown>)=>{try{return await report(body);}catch(_){return null;}};
+  const base=await report({dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames),limit:100});
+  const rows=base.rows||[],find=(name:string)=>rows.find((row:any)=>dim(row)===name),visits=find("clubhouse_visit"),roomEvent=find("clubhouse_room");
+  const participationTypes=activityNames.slice(2).map(name=>({name,events:val(find(name))}));
+  const participation=participationTypes.reduce((sum,item)=>sum+item.events,0);
+  const split=(parameter:string)=>optional({dimensions:[{name:"customEvent:"+parameter}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,limit:100});
+  const [prior,daily,roomReport,visitReport,memberReport,engagement]=await Promise.all([
+    optional({dateRanges:previousRange,metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:visitFilter}),
+    optional({dimensions:[{name:"date"}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,orderBys:[{dimension:{dimensionName:"date"}}],limit:100}),
+    optional({dimensions:[{name:"customEvent:room"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(["clubhouse_room"]),limit:100}),
+    split("visit"),
+    split("member"),
+    optional({metrics:[{name:"userEngagementDuration"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames)})
+  ]);
+  const breakdown=(result:any,keys:string[])=>{
+    if(!result)return null;
+    const counts=Object.fromEntries(keys.map(key=>[key,0])) as Record<string,number>;
+    let unknown=0;
+    for(const row of result.rows||[]){const name=dim(row);if(keys.includes(name))counts[name]+=val(row);else unknown+=val(row);}
+    return {counts,unknown};
+  };
+  const types=breakdown(visitReport,["first","returning"]);
+  const memberTypes=breakdown(memberReport,["yes","no"]);
+  const roomTypes=breakdown(roomReport,["porch","lobby","lounge","workshop","sandbox","roof","cellar"]);
+  const rooms=roomTypes?Object.entries(roomTypes.counts).filter(([,views])=>views>0).map(([name,views])=>({name,views})).sort((a,b)=>b.views-a.views):[];
+  const knownVisits=types?types.counts.first+types.counts.returning:0;
+  const engagementRow=engagement?.rows?.[0];
+  const engagementSeconds=engagementRow&&val(engagementRow,1)>0?val(engagementRow)/val(engagementRow,1):null;
+  return json({configured:true,days,visits:val(visits),visitors:val(visits,1),sessions:val(visits,2),
+    returningVisits:knownVisits?types!.counts.returning:null,returnBreakdownAvailable:!!visitReport,visitTypes:types,
+    roomEvents:val(roomEvent),rooms,roomsAvailable:!!roomReport,unknownRooms:roomTypes?.unknown??null,
+    participation,participationTypes,memberTypes,engagementSeconds,
+    previous:prior?{visits:val(prior.rows?.[0]),visitors:val(prior.rows?.[0],1),sessions:val(prior.rows?.[0],2)}:null,
+    daily:daily?(daily.rows||[]).filter((row:any)=>/^\d{8}$/.test(dim(row))).map((row:any)=>({date:dim(row),visits:val(row)})):null,
+    reportVersion:2,updatedAt:new Date().toISOString()});
 }catch(error){console.error("[clubhouse-insights] report failed:",error);return json({error:error instanceof Error?error.message:"Unable to retrieve Google Analytics data."},502);}
 });
