@@ -3,9 +3,9 @@
  * Recordings contain pitch/volume control changes and optional rhythm settings, never microphone audio.
  * No network or analytics; one bounded take per local adventure slot.
  */
-import { BEAT_STYLES, DEFAULT_BEAT, GROOVES, grooveStepTime, stepSeconds, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261221d';
+import { BEAT_STYLES, DEFAULT_BEAT, GROOVES, grooveStepTime, stepSeconds, validBeat, createBeatPlayer } from './theremin-beats.js?v=20261221e';
 
-import { VOICES, MODES, EFFECTS, CLASSIC, midiHz, pitchMidi, validSynth, resolveSynth, createVoice, createSoundtrack } from './sound-lab.js?v=20261221d';
+import { VOICES, MODES, EFFECTS, CLASSIC, midiHz, pitchMidi, validSynth, resolveSynth, createVoice, createSoundtrack } from './sound-lab.js?v=20261221e';
 
 export const FRAME_MS = 50;
 export const MAX_FRAMES = 600;
