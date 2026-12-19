@@ -143,12 +143,12 @@ test('every character name shown to the player carries the fictional marker', ()
   }
 });
 
-test('the full adventure: five treasures in the case', () => {
+test('the full adventure: five fictional souvenirs on the shelf', () => {
   const now = Date.parse('2026-12-14T15:00:00Z');
   const h = harness({ now });
   begin(h);
   const script = [
-    'look under mat', 'take lanyard', 'n', 'put lanyard in case',
+    'look under mat', 'take lanyard', 'n', 'put lanyard on shelf',
     'e', 'take work light', 'take screwdriver',
     'w', 'w', 'order sweet tea', 'move rug', 'open trap door', 'turn on light', 'd', 'take modem', 'give tea to grue', 'u',
     'e', 'put modem in case', 'n', 'u', 'unscrew pineapple', 'd', 's', 'put pineapple in case',
@@ -161,7 +161,7 @@ test('the full adventure: five treasures in the case', () => {
   for (let i = 0; i < 60 && h.game.state.npc.rosa.room !== 'sandbox'; i++) h.run('wait');
   ['paint mural teal', 'paint mural pink', 'paint mural blue', 's', 'put coil in case'].forEach((c) => h.run(c));
   const s = h.text();
-  assert.match(s, /The trophy case is full/);
+  assert.match(s, /The souvenir shelf is full/);
   TREASURES.forEach((t) => assert.equal(h.game.state.loc[t], 'case', t));
   assert.ok(h.game.snapshot().score > 0 && h.game.snapshot().score <= MAX_POINTS);
 });
@@ -219,6 +219,8 @@ test('the pegboard shows published needs as external content with their own link
   const empty = harness({ needs: { status: 'ok', items: [] } });
   begin(empty); empty.run('n'); empty.run('e'); empty.take(); empty.run('needs');
   assert.match(empty.text(), /No needs are published right now/);
+  assert.match(empty.text(), /YOUR NEXT STEPS/);
+  assert.match(empty.text(), /private \[\[Trophy Case\|trophies\]\]/);
 });
 
 test('doors only point at the fixed destinations', () => {
@@ -260,7 +262,7 @@ test('who and real never claim real people are present', () => {
   assert.match(s, /Characters around the building \(all fictional\)/);
   assert.match(s, /doesn't show who else is visiting/);
   assert.match(s, /signed in as Ada/);
-  assert.match(s, /Nearify introductions and relationship context/);
+  assert.match(s, /Nearify introductions, contact details and relationship management/);
 });
 
 test('adventure state persists between visits and restart clears it', () => {
@@ -312,6 +314,7 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
       for (const ga of ['gtag', 'googletagmanager', 'google-analytics', 'G-6NDKG07DY6']) assert.ok(!body.includes(ga), `${f} contains ${ga}`);
     }
     for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
+      if (f === 'trophies.js' && banned === 'nearify_identity_map') continue; // owner-scoped HEAD only, tested separately
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
@@ -940,7 +943,7 @@ test('the pocket radio tunes directly to verified Nearify card, QR, and reconnec
     assert.match(message, /INTRODUCE YOURSELF/);
     assert.match(message, /MAKE A CONNECTION/);
     assert.match(message, /RECONNECT/);
-    assert.match(message, /never reads or records your relationships/);
+    assert.match(message, /never retrieves contacts or relationship details/);
     assert.equal(h.game.state.room, 'roof');
   }
   assert.equal(h.game.state.pts.doors, 1, 'repeat tuning cannot farm the existing door award');
@@ -1365,4 +1368,22 @@ test('weekly newsletter automatically includes verified regional reporting witho
  assert.match(editor,/news:\[\.\.\./);
  assert.match(editor,/regionalStatus==='loading'/);
  assert.match(editor,/charleston\|lowcountry/i);
+});
+
+test('real Trophy Case opens privately without awarding game points; souvenirs stay separate',()=>{
+  let opened=0;
+  const h=harness({saved:{v:1,name:'Sam',room:'lobby',loc:{lanyard:'case'}},io:{trophies:{open(){opened++;}}}});
+  const before=h.game.snapshot().score;
+  h.run('examine trophy case');
+  assert.equal(opened,1);
+  assert.match(h.text(),/real milestones/);
+  assert.doesNotMatch(h.text(),/lanyard/);
+  assert.equal(h.game.snapshot().score,before);
+  h.take(); h.run('examine souvenir shelf');
+  assert.match(h.text(),/lanyard/);
+  assert.equal(opened,1);
+  h.run('go to workshop'); h.take(); h.run('read pegboard');
+  assert.match(h.text(),/YOUR NEXT STEPS/);
+  assert.match(h.text(),/not a public trophy leaderboard/);
+  h.run('trophies'); assert.equal(opened,2);
 });

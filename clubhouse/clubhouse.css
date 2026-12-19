@@ -90,7 +90,14 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
 .occ .me { color: #fff; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 #case { font-size: 18px; color: var(--dim); }
-#case .got { color: var(--hi); }
+#case .got { color: var(--real); }
+.trophy-row { border-top: 1px solid #7dff8a30; padding: 7px 0; }
+.trophy-name { color: var(--hi); }
+.trophy-row.got .trophy-name { color: var(--real); }
+.trophy-row .legend { margin: 2px 0; }
+#trophyControls { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#trophyControls button { min-height: 36px; }
+#trophyTitle:focus-visible { outline: 2px solid var(--real); outline-offset: 3px; }
 #yarn { font-size: 18px; }
 #yarn .bar { color: #ff6b6b; }
 .presence { margin-top: 6px; }

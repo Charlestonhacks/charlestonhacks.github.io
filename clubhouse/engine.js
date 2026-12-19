@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261220w';
-import { createSolo } from './lantern.js?v=20261220w';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220w';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220w';
+import { lookLines, others, nameList } from './presence-story.js?v=20261220x';
+import { createSolo } from './lantern.js?v=20261220x';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261220x';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261220x';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -209,7 +209,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     porch: { name: 'Front Porch', exits: { n: 'lobby', in: 'lobby' },
       d: () => 'You are on the front porch of an old brick warehouse on a side street in Charleston. The porch {ceiling} is painted haint blue, the way porch ceilings here always are. A {swing} creaks in a breeze off the harbor. A worn {doormat} says HI, HACKER. The {door} to the north is propped open with a brick. Today\'s {newspaper} sticks out of a green {mailbox} by the steps.' },
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
-      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} waits against the wall. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
+      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} celebrates real member milestones. A small {souvenir shelf} holds fictional artifacts. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
       d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}. [[THE LANTERN HOUR →|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
@@ -242,7 +242,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       : 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.') },
     board: { n: ['bulletin board', 'board', 'calendar', 'flyers', 'events'], at: 'lobby', fixed: 1, x: () => { readEvents(); return null; } },
     box: { n: ['box', 'lost and found', 'lost + found'], at: 'lobby', fixed: 1, x: () => { const waiting = LOST.filter((_, i) => where('lost' + i) === 'hidden').length; const outThere = LOST.filter((_, i) => where('lost' + i) !== 'hidden' && where('lost' + i) !== 'gone').length; return `A cardboard box labelled LOST + FOUND. ${waiting ? `${waiting} ${waiting === 1 ? 'item is' : 'items are'} still waiting here. ` : ''}${outThere ? `${outThere} ${outThere === 1 ? 'item is' : 'items are'} out in the Clubhouse, waiting to find its owner. ` : ''}${!waiting && !outThere ? 'The old objects have all found their owners. ' : ''}Under them is a shallow wooden tray with four compartments: a folded note, a brass key, an unfinished piece and a glass marble. [[SEARCH BOX|search box]] or [[LOOK FOR SOMETHING UNCLAIMED|unclaimed]].`; } },
-    case: { n: ['trophy case', 'case', 'trophies'], at: 'lobby', fixed: 1, x: () => { const t = TREASURES.filter((id) => where(id) === 'case'); return `A polished glass case: FOR THINGS WORTH SHOWING OFF. ${t.length ? 'Inside: ' + t.map((id) => O[id].n[0]).join(', ') + '.' : 'Empty, waiting.'} ${TREASURES.length - t.length} spaces left. Use PUT (thing) IN CASE.`; } },
+    case: { n: ['trophy case', 'case', 'trophies'], at: 'lobby', fixed: 1, x: () => { showTrophies(); return null; } },
+    souvenirs: { n: ['souvenir shelf', 'shelf', 'souvenirs', 'prop shelf'], at: 'lobby', fixed: 1, x: () => { const t = TREASURES.filter((id) => where(id) === 'case'); return `A shelf of fictional souvenirs. ${t.length ? 'On it: ' + t.map((id) => O[id].n[0]).join(', ') + '.' : 'Empty, waiting.'} Use PUT (thing) ON SHELF. These are game objects, not real trophies.`; } },
     couches: { n: ['couch', 'couches', 'sofa'], at: 'lounge', fixed: 1, x: 'Two teal couches, deeply comfortable. [[SIT ON COUCH|sit on couch]].' },
     rug: { n: ['rug', 'carpet'], at: 'lounge', fixed: 1, x: () => (S.flags.rug ? 'The rug is rolled back against a couch.' : 'A big oval rug, red with a gold border. One edge curls up, as if it has been lifted many times.') },
     trapdoor: { n: ['trap door', 'trapdoor', 'hatch'], at: 'lounge', fixed: 1, hide: () => !S.flags.rug, x: () => (S.flags.trap ? 'Open. A ladder leads down into the dark.' : 'A wooden trap door with an iron ring. Closed.') },
@@ -411,7 +412,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`INTRODUCE YOURSELF — ${door('nearifyCard')}. Prepare your own card before meeting someone.`);
     out(`MAKE A CONNECTION — ${door('nearifyScan')} or ${door('nearifyShowQR')}. When you meet someone in person, exchange a QR code and choose whether to connect.`);
     out(`RECONNECT — ${door('nearifyMet')} · ${door('nearifyConnections')}. Remember where you met and follow up in Nearify.`);
-    out('All three frequencies open the real Nearify web app. Nearify handles any sign-in, QR permissions and consent. The Clubhouse never reads or records your relationships.', 'amb');
+    out('All three frequencies open the real Nearify web app. Nearify handles any sign-in, QR permissions and consent. If you choose to show your private trophies, the Clubhouse checks only whether an accepted connection exists in your authorized Nearify context. It never retrieves contacts or relationship details.', 'amb');
     award('doors');
   }
   function signIn() {
@@ -472,12 +473,24 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     award('doors');
   }
 
+  function showTrophies() {
+    out('THE TROPHY CASE · real milestones', 'room');
+    out('A glass display for real things you have done: a project created, a teammate accepted, a contribution completed, a mutual connection. Your own milestones are private; fictional souvenirs go on the shelf.', 'amb');
+    if (io.trophies?.open) io.trophies.open();
+    else out('Sign in and open your private Trophy Case in the side panel.');
+    return false;
+  }
+  function pegboardPaths() {
+    out('YOUR NEXT STEPS · real contributions', 'room');
+    out('The Spark — [[start a project|new project]]\nThe Builder — [[find an unclaimed project|unclaimed]]\nThe Connector — ' + door('nearifyConnections', 'connect on Nearify') + '\nThe Catalyst, Maker and Finisher — ' + door('ieWorkspace', 'develop your existing project') + '\nFind an event — [[Member Desk|desk]]');
+    out('Your own accomplishments belong in your private [[Trophy Case|trophies]]. The pegboard is for opportunities, not a public trophy leaderboard.', 'amb');
+  }
   function readNeeds() {
     const nd = real.needs();
     out('THE PEGBOARD · community needs published on Innovation Engine', 'room');
-    if (nd.status === 'loading') { out('The cards are still arriving through the pneumatic tube. Try again in a moment.'); return; }
-    if (nd.status === 'unavailable') { out('The tube is quiet, so nothing is pinned. Innovation Engine may be unreachable right now.'); out(door('ie', 'Open Innovation Engine') + ' to look directly.'); return; }
-    if (!nd.items.length) { out('No needs are published right now. Organizations publish them on Innovation Engine when they want help.'); return; }
+    if (nd.status === 'loading') { out('The cards are still arriving through the pneumatic tube. Try again in a moment.'); pegboardPaths(); return; }
+    if (nd.status === 'unavailable') { out('The tube is quiet, so nothing is pinned. Innovation Engine may be unreachable right now.'); out(door('ie', 'Open Innovation Engine') + ' to look directly.'); pegboardPaths(); return; }
+    if (!nd.items.length) { out('No needs are published right now. Organizations publish them on Innovation Engine when they want help.'); pegboardPaths(); return; }
     nd.items.slice(0, 5).forEach((n) => {
       const parts = [`${n.title}${n.organization ? ' · ' + n.organization : ''}\n  ${n.summary}\n  ${n.capabilities.length ? 'Could use: ' + n.capabilities.join(', ') + '\n  ' : ''}`];
       parts.push({ text: n.actionLabel + ' ↗', href: n.actionUrl });
@@ -485,6 +498,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     });
     out('These are real, explicitly published requests. Responding happens on the publisher\'s page.', 'amb');
     award('needs');
+    pegboardPaths();
   }
 
   /* ---- describing */
@@ -609,6 +623,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'climb down') return go('d');
     if (['l', 'look', 'look around'].includes(t)) { look(true); return false; }
     if (['i', 'inv', 'inventory'].includes(t)) return inventory();
+    if (['trophies', 'trophy case', 'open trophy case', 'milestones', 'open trophies'].includes(t)) return showTrophies();
     if (t === 'score') { out(`Your score is ${score()} of ${MAX_POINTS}, in ${S.moves} moves. Rank: ${rank()}.`); return false; }
     if (['help', '?', 'commands'].includes(t)) return help();
     if (t === 'hint' || t === 'hints') return hint();
@@ -667,7 +682,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     }
     const lostId = lostNamed(t) || lostNamed(t.replace(/^(?:open|use|read|play|examine|x|inspect|look at|check|look in) /, ''));
     if (lostId) return inspectLost(lostId);
-    if ((m = t.match(/^(put|place|drop) (.+) (in|into|inside) (.+)$/))) return putIn(m[2], m[4]);
+    if ((m = t.match(/^(put|place|drop) (.+) (in|into|inside|on|onto) (.+)$/))) return putIn(m[2], m[4]);
     if ((m = t.match(/^(take|get|grab|pick up|pick) (.+?)( up)?$/))) return take(m[2]);
     if ((m = t.match(/^drop (.+)$/))) return drop(m[1]);
     if ((m = t.match(/^(x|examine|look at|inspect|read|check|look in) (.+)$/))) { if (m[1] === 'read' && /guest/.test(m[2])) return readGuest(); return examine(m[2]); }
@@ -754,13 +769,13 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function drop(w) { const id = findObj(w, Object.keys(O).filter((i) => where(i) === 'me')); if (!id) { out('You don\'t have that.'); return false; } put(id, S.room); out('Dropped.'); return undefined; }
   function putIn(w, c) {
-    if (!/case|trophy/.test(c)) { out('Only the trophy case takes things.'); return false; }
-    if (S.room !== 'lobby') { out('The trophy case is in the lobby.'); return false; }
+    if (!/case|trophy|shelf|souvenir/.test(c)) { out('The souvenir shelf is where fictional keepsakes go.'); return false; }
+    if (S.room !== 'lobby') { out('The souvenir shelf is in the lobby.'); return false; }
     const id = findObj(w, Object.keys(O).filter((i) => where(i) === 'me'));
     if (!id) { out('You don\'t have that.'); return false; }
-    if (!O[id].treasure) { out('That\'s not trophy material.'); return false; }
-    put(id, 'case'); out(`You place the ${O[id].n[0]} in the trophy case. It catches the light.`); award(id + '_c');
-    if (TREASURES.every((x) => where(x) === 'case')) out('The trophy case is full. HOST\'s pixel face does a little dance.', 'big');
+    if (!O[id].treasure) { out('That\'s not a souvenir for the shelf.'); return false; }
+    put(id, 'case'); out(`You place the ${O[id].n[0]} on the souvenir shelf. It catches the light.`); award(id + '_c');
+    if (TREASURES.every((x) => where(x) === 'case')) out('The souvenir shelf is full. HOST\'s pixel face does a little dance.', 'big');
     return undefined;
   }
   function lookUnder(w) {
@@ -888,7 +903,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       out(`${N(p)}: "Not mine. Pretty sure that's ${N(byId(O[id].owner))}'s."`); lostActions(id); return undefined;
     }
     if (id === 'cutters' && p.id === 'maya') { put(id, 'gone'); out('Maya◇ clutches the flush cutters to her chest. "The GOOD ones."'); yarn('maya', 3, 'returned the good cutters'); award('cutters'); return undefined; }
-    if (O[id].treasure) { out(`${N(p)}: "That belongs in the trophy case."`); return undefined; }
+    if (O[id].treasure) { out(`${N(p)}: "That belongs on the souvenir shelf."`); return undefined; }
     out(`${N(p)}: "Thanks? I think you should keep that."`); return undefined;
   }
   // Opt-in presence of real members (presence-ui.js). Absent in tests and when unavailable.
@@ -906,7 +921,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function grue(topic) {
     if (/coffee|drink/.test(topic)) { out('Gary◇ sighs. "Nobody brings coffee down here. Everyone\'s too scared. I\'m reformed!"'); return undefined; }
-    if (/modem/.test(topic)) { out('"Take it upstairs. It deserves a trophy case."'); return undefined; }
+    if (/modem/.test(topic)) { out('"Take it upstairs. It deserves a place on the souvenir shelf."'); return undefined; }
     out(pick(['"Oh! A visitor with a light. How civilized."', '"I used to eat adventurers. Now I fix their power supplies. More fulfilling."']));
     out('ASK GRUE ABOUT [[the modem|ask grue about modem]] or [[coffee|ask grue about coffee]].', 'amb'); return undefined;
   }
@@ -1201,7 +1216,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   Moving:  NORTH (N), SOUTH, EAST, WEST, UP, DOWN, GO TO LOUNGE, FOLLOW MAYA
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
   Talking: TALK TO name, ASK name ABOUT topic, WAVE, GIVE thing TO name · RETURN lost item
-  Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing IN CASE, INVENTORY (I)
+  Things:  TAKE, DROP, OPEN, MOVE, PUSH, PULL, TURN ON, PUT thing ON SHELF, INVENTORY (I)
   Members: DESK opens every member service at once: Innovation Engine, chat, Discord, events, news and more. HOST helps you choose where to begin.
   Real:    EVENTS (lobby), NEEDS (workshop), ${io.guestbook ? 'GUESTBOOK' : 'BBS (lounge)'}, ENGINE, PROPOSE idea, NEARIFY / TUNE RADIO, SIGN IN, REAL
   Guestbook: GUESTBOOK (read, anywhere), SIGN GUESTBOOK words (kept; members) · OLD PAGES, DOODLE words (fictional)
@@ -1210,7 +1225,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
            (signed-in members who chose to be visible, in the same room) · TALK RULES
   Sandbox: MURAL STUDIO (paint a pixel canvas), PLAY SOUND LAB · GAMES at the cabinet · Together: LANTERN HOUR (cooperative, no score; behind the lounge bookshelf) · Early access: FEEDBACK
   Meta:    SCORE, HINT, SOUND ON/OFF, AGAIN (G), BRIEF/VERBOSE, RESTART
-Five treasures belong in the lobby trophy case. One is guarded by a reformed grue.`);
+Five fictional souvenirs belong on the lobby shelf. Real accomplishments appear in your private TROPHIES.`);
     return false;
   }
   function hint() {
@@ -1224,7 +1239,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     if (where('pineapple') === 'vane') h.push('The pineapple on the roof is held by one screw. The pegboard has a screwdriver.');
     if (!S.flags.coil) h.push('Rosa likes people who paint the mural while she\'s around.');
     if (where('bridge') === 'printer') h.push(printPct() < 1 ? 'The 3D printer is still going.' : 'The 3D printer finished something.');
-    if (TREASURES.some((t) => where(t) === 'me')) h.push('Treasures you carry belong in the lobby trophy case.');
+    if (TREASURES.some((t) => where(t) === 'me')) h.push('Souvenirs you carry belong on the lobby shelf.');
     out('HOST whispers: "' + (h.length ? pick(h) : 'You\'ve found nearly everything. Now just hang out.') + '"');
     return false;
   }
@@ -1251,6 +1266,7 @@ Five treasures belong in the lobby trophy case. One is guarded by a reformed gru
     out(`Real and live:
   · Your sign-in: ${({ member: 'signed in as ' + id.name, checking: 'checking…', 'no-profile': 'signed in, no active member profile', disabled: 'signed in, member features unavailable', unknown: 'couldn\'t be checked right now' })[id.state] || 'visiting, not signed in'} (read-only)
   · Events on the lobby board: ${s(ev.status)} (the same calendar as the homepage)
+  · Trophy Case: your private, opt-in, read-only milestones from real projects and permitted Nearify connection records. No details about other people are retrieved or stored.
   · Community needs on the pegboard: ${s(nd.status)} (published on Innovation Engine)${io.workshop ? `
   · The Workshop's project board, opportunities, skills and collaborators: real Innovation Engine data for signed-in members. Asking to join, sharing interest and creating a project happen only after you CONFIRM.` : ''}
   · ${io.guestbook ? 'The Guestbook: the community\'s kept conversation, read and signed here by members.\n  · Doors: ' : 'Doors: the BBS (in the lounge), '}Innovation Engine, Nearify, the member portal and Meetup. They open the real apps, with their own sign-in and rules.${presence().available ? `
@@ -1262,7 +1278,7 @@ Fictional:
   · Your score, guestbook lines, answers, mural paint and idea cards. These save only in this browser.
 Not here yet:
   · ${talkOn() ? `Talking to visitors who aren't signed in, and conversation history (${io.guestbook ? 'the Guestbook keeps conversation' : 'the BBS keeps a public history'})` : presence().available ? `Talking to other real visitors inside the Clubhouse (${io.guestbook ? 'kept conversation is in the Guestbook' : 'that happens on the BBS'})` : 'Seeing or talking to other real visitors inside the Clubhouse'}
-  · Nearify introductions and relationship context. These stay in Nearify.`);
+  · Nearify introductions, contact details and relationship management. These stay in Nearify.`);
     return false;
   }
   function mapText() {
@@ -1362,7 +1378,7 @@ Not here yet:
 
   /** Panel and status-bar commands. These work in any mode, so a button is never taken as a name or a game move. */
   function meta(c) {
-    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); } };
+    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); }, trophies: showTrophies };
     if (mode === 'normal') { run(c); return; }
     if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
     out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'lantern' ? 'You\'re in the Back Room. Type QUIT to step out (it waits for you).' : mode === 'lantern-shared' ? 'You\'re holding a lantern in the shared Back Room. Type QUIT to step out (the others carry on).' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');
@@ -1380,7 +1396,7 @@ Not here yet:
       return { room: S.room, roomName: ROOMS[S.room].name, name: S.name, score: score(), max: MAX_POINTS, moves: S.moves, rank: rank(),
         exits: exitList(), cat: S.cat, rooms: ROOM_ORDER.map((r) => ({ id: r, name: ROOMS[r].name.replace('The ', ''), known: r !== 'cellar' || !!S.flags.trap, chars: CHARACTERS.filter((p) => rOf(p) === r).map((p) => ({ id: p.id, name: p.name })) })),
         away: CHARACTERS.filter((p) => rOf(p) === 'away').map((p) => p.name),
-        trophies: TREASURES.map((t) => ({ name: O[t].n[0], state: where(t) === 'case' ? 'case' : where(t) === 'me' ? 'carrying' : 'unknown' })),
+        souvenirs: TREASURES.map((t) => ({ name: O[t].n[0], state: where(t) === 'case' ? 'case' : where(t) === 'me' ? 'carrying' : 'unknown' })),
         yarn: Object.entries(S.yarn).sort((a, b) => b[1].w - a[1].w).slice(0, 6).map(([id, t]) => ({ id, name: byId(id).name, w: t.w })) };
     },
   };
