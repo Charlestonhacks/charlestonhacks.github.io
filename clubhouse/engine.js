@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221c';
-import { createSolo } from './lantern.js?v=20261221c';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221c';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221c';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221d';
+import { createSolo } from './lantern.js?v=20261221d';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221d';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221d';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -211,7 +211,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
       d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} celebrates real member milestones. A small {souvenir shelf} holds fictional artifacts. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
-      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : ', and a cool draft comes from behind it'}. [[THE LANTERN HOUR →|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing a ' + (S.flags.trap ? 'open {trap door} with a ladder leading down into darkness.' : 'closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
+      d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : '. Behind it, a narrow doorway leads into the Back Room, where a lantern hangs beside the entrance'}. [[ENTER BACK ROOM|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing ' + (S.flags.trap ? 'an open {trap door} with a ladder leading down into darkness.' : 'a closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things under a {hackathon banner}. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
@@ -521,7 +521,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (S.room === 'porch') {
       out('A harbor breeze stirs the {swing} beneath a haint-blue ceiling. The {door} is propped open.');
     } else {
-      out('Steam sighs from the espresso machine. Two teal {couches} face each other. A cool draft comes from the {bookshelf}.');
+      out('Steam sighs from the espresso machine. Two teal {couches} face each other. Behind the {bookshelf}, a narrow doorway leads into the Back Room.');
       if (S.flags.rug) out(S.flags.trap ? 'The rolled-back rug reveals an open {trap door}.' : 'The rolled-back rug reveals a closed {trap door}.');
     }
     realHere();
