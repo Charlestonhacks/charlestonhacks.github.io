@@ -7,6 +7,7 @@ import {
   FEED_RETRY_COOLDOWN_MS,
   FEED_SOURCES,
   activeEvents,
+  balanceCommunityEvents,
   countEventsInYear,
   createFeedLoader,
   createFeedRetrier,
@@ -65,7 +66,29 @@ test('others are chronological, labeled, and never repeat the featured event', (
   const { featured, others } = selectHomepageEvents(events, NOW);
   assert.equal(featured.key, 'meetup:1');
   assert.deepEqual(others.map((e) => [e.key, e.label]), [
-    ['meetup:2', 'Community'], ['meetup:4', 'CharlestonHacks'], ['meetup:3', 'Community'],
+    ['meetup:2', 'Community'], ['meetup:3', 'Community'],
+  ]);
+});
+
+
+test('Community Events excludes CharlestonHacks events even when they are not featured', () => {
+  const events = [ch(1, NOW + DAY), ch(2, NOW + 2 * DAY), community(3, NOW + 3 * DAY)];
+  const { featured, others } = selectHomepageEvents(events, NOW);
+  assert.equal(featured.key, 'meetup:1');
+  assert.deepEqual(others.map((event) => event.key), ['meetup:3']);
+});
+
+test('community previews interleave organizers while preserving each organizer timeline', () => {
+  const events = [
+    community(1, NOW + DAY, { sourceLabel: 'Organizer A' }),
+    community(2, NOW + 2 * DAY, { sourceLabel: 'Organizer A' }),
+    community(3, NOW + 3 * DAY, { sourceLabel: 'Organizer A' }),
+    community(4, NOW + 4 * DAY, { sourceLabel: 'Organizer B' }),
+    community(5, NOW + 5 * DAY, { sourceLabel: 'Organizer B' }),
+  ];
+  const balanced = balanceCommunityEvents(events.map(normalizeEvent));
+  assert.deepEqual(balanced.map((event) => event.key), [
+    'meetup:1', 'meetup:4', 'meetup:2', 'meetup:5', 'meetup:3',
   ]);
 });
 

@@ -247,12 +247,42 @@ export function isOngoing(event, now) {
  * Features the next CharlestonHacks event, however far out. Community
  * events are never featured; they only appear in the list.
  */
+/**
+ * Interleave community events by organizer so the first page of the list
+ * represents more than one calendar when several are available.
+ */
+export function balanceCommunityEvents(events) {
+  const groups = new Map();
+  events.forEach(function (event) {
+    const host = event.hostName || (function () {
+      try { return new URL(event.link).hostname.replace(/^www\./, ''); }
+      catch (_) { return 'Other organizers'; }
+    })();
+    if (!groups.has(host)) groups.set(host, []);
+    groups.get(host).push(event);
+  });
+
+  const balanced = [];
+  const queues = Array.from(groups.values());
+  while (queues.some(function (queue) { return queue.length; })) {
+    queues.forEach(function (queue) {
+      if (queue.length) balanced.push(queue.shift());
+    });
+  }
+  return balanced;
+}
+
+/**
+ * Features the next CharlestonHacks event. The Community Events list contains
+ * only other organizers and is interleaved by host to avoid source dominance.
+ */
 export function selectHomepageEvents(rawEvents, now) {
   const timeline = activeEvents(rawEvents, now);
   const featured = timeline.find(function (ev) { return ev.isCharlestonHacks; }) || null;
+  const community = timeline.filter(function (ev) { return !ev.isCharlestonHacks; });
   return {
     featured,
-    others: timeline.filter(function (ev) { return ev !== featured; }),
+    others: balanceCommunityEvents(community),
   };
 }
 
