@@ -1079,6 +1079,10 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /Treat events as practical service information/);
   assert.match(prompt, /A headline and publication date alone are not enough/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
+  assert.match(prompt, /one clear centerpiece/);
+  assert.match(prompt, /Do not repeat the lead headline/);
+  assert.match(prompt, /Two outlets repeating one press release are not two independent developments/);
+  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
@@ -1235,6 +1239,22 @@ test('newsletter curation defaults to current, public, editorially useful materi
  assert.match(sources.find(x=>x.type==='News').detail,/A local article summary explains/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
+});
+
+test('newsletter source curation deduplicates a repeated story across feeds', () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const summary='A detailed local report describes a company opening a Charleston office and explains which teams will use the space, while noting that no local hiring total has been announced.';
+ const sources=curateNewsletterSources({
+  news:[
+   {title:'AI company opens Charleston office',summary,dateTime:'2026-12-17',publisher:'Charleston Business Report',region:'Charleston',url:'https://example.org/serval'},
+   {title:'AI company opens Charleston office',summary,dateTime:'2026-12-16',publisher:'Charleston Digital',region:'Charleston',url:'https://example.org/serval#top'}
+  ],
+  github:[]
+ },now);
+ assert.equal(sources.length,1);
+ assert.match(sources[0].detail,/Charleston Business Report/);
+ assert.equal(sources[0].url,'https://example.org/serval');
+
 });
 
 
