@@ -44,8 +44,13 @@
     </main>
 
     <aside id="side" tabindex="-1" aria-label="Clubhouse panel">
+      <section class="box">
+        <h2>The building</h2>
+        <div id="map"></div>
+        <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)<span id="realLegend" hidden> · <span class="real-n" aria-hidden="true">+2</span> real members</span></p>
+      </section>
       <section class="box real">
-        <h2>Real right now</h2>
+        <h2>Members &amp; community</h2>
         <p id="who" class="line">Checking sign-in…</p>
         <div id="account" class="account">
           <div id="signinBox" hidden>
@@ -72,25 +77,23 @@
         </nav>
         <p><button type="button" class="link" data-c="real">What's real here?</button></p>
       </section>
-      <section class="box">
-        <h2>The building</h2>
-        <div id="map"></div>
-        <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)<span id="realLegend" hidden> · <span class="real-n" aria-hidden="true">+2</span> real members</span></p>
-      </section>
       <section class="box real" id="trophyBox" aria-labelledby="trophyTitle">
         <h2 id="trophyTitle" tabindex="-1">Trophy case</h2>
         <p id="trophyNote" class="legend">Real milestones from building, connecting and contributing. Only you can see them.</p>
         <div id="case"></div>
         <p id="trophyControls"><button id="trophyShow" type="button" class="link" hidden>Show my trophies</button> <button id="trophyRefresh" type="button" class="link" hidden>Refresh</button> <button id="trophyHide" type="button" class="link" hidden>Hide</button> <button id="trophySignin" type="button" class="link" data-c="sign in" hidden>Sign in to see your trophies</button></p>
       </section>
-      <section class="box" id="usageBox"><h2>Usage counts</h2><p id="usageText" class="legend"></p><p><button id="usageYes" type="button" class="link">Allow anonymous counts</button> <button id="usageNo" type="button" class="link">No thanks</button> <button id="usageTest" type="button" class="link" aria-pressed="false">Testing mode</button></p></section>
-      <section class="box"><h2>Yarn Wall</h2><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></section>
-      <section class="box">
+      <details class="box"><summary>Yarn Wall</summary><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></details>
+      <details class="box" id="panelSettings">
+        <summary>Settings &amp; privacy</summary>
+        <section>
         <div class="row"><h2>Sound</h2><button id="snd" type="button" aria-pressed="false">off</button></div>
         <p id="soundtrackName" class="legend">Harbor Drift · 84 BPM</p>
         <p id="saveNote" class="legend">Early access. Your adventure saves in this browser.</p>
         <p class="auth-row"><button type="button" class="link" data-c="feedback">Send feedback</button><button type="button" id="newGame" class="link">New game…</button></p>
-      </section>
+        </section>
+        <section class="box" id="usageBox"><h2>Usage counts</h2><p id="usageText" class="legend"></p><p><button id="usageYes" type="button" class="link">Allow anonymous counts</button> <button id="usageNo" type="button" class="link">No thanks</button> <button id="usageTest" type="button" class="link" aria-pressed="false">Testing mode</button></p></section>
+      </details>
     </aside>
   </div>
   <dialog id="desk" class="desk" aria-labelledby="deskTitle">

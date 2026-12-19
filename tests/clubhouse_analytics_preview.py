@@ -91,6 +91,8 @@ def main():
         page.evaluate("localStorage.setItem('ch:clubhouse:analytics:v1', 'granted')")
         page.reload(); page.wait_for_timeout(900)
         check('Admin activity is excluded' in page.inner_text('#usageBox') and not google, 'admin consent never generates counts')
+        if not page.locator('#panelSettings').evaluate('(el) => el.open'):
+            page.click('#panelSettings > summary')
         page.click('#usageTest')
         check('Testing mode: this browser' in page.inner_text('#usageBox'), 'explicit testing mode enabled')
         page.reload(); page.wait_for_timeout(900)
@@ -106,11 +108,15 @@ def main():
         check('Help us see which parts' in t and page.locator('#usageYes').is_visible(), 'asks first, in plain words')
         check(not google and 'ch:clubhouse:analytics-client:v1' not in page.evaluate('Object.keys(localStorage)'), 'nothing sent or stored before a yes')
         # Yes
+        if not page.locator('#panelSettings').evaluate('(el) => el.open'):
+            page.click('#panelSettings > summary')
         page.click('#usageYes'); page.wait_for_timeout(400)
         names = [h['en'] for h in hits(google)]
         check(names[:2] == ['clubhouse_visit', 'clubhouse_room'], f'after yes: visit and the current room counted: {names}')
         page.click('#guestbookOpen'); gp.gb_open(page)
         page.fill('#gbText', 'A private-ish thought, ada@example.com, 843-555-0100'); page.click('.gb-send'); page.wait_for_timeout(500); page.keyboard.press('Escape')
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(800); page.keyboard.press('Escape')
         cp.type_cmds(page, ['e', 'e', 'projects']); page.wait_for_timeout(500)
         # Things Enhanced measurement would count if Google's script were here: scrolling, a form-like
@@ -138,6 +144,8 @@ def main():
         stored = page.evaluate("localStorage.getItem('ch:clubhouse:analytics-client:v1')") or ''
         check(gp.USER not in stored and '000000000009' not in stored, f'no account id stored for counting: {stored}')
         # Turn off: nothing further, the id is deleted.
+        if not page.locator('#panelSettings').evaluate('(el) => el.open'):
+            page.click('#panelSettings > summary')
         page.click('#usageNo'); n = len(google)
         cp.type_cmds(page, ['w', 'guestbook']); page.wait_for_timeout(300); page.keyboard.press('Escape')
         page.mouse.wheel(0, 2000); page.wait_for_timeout(300)
