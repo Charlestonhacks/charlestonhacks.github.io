@@ -1071,10 +1071,11 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /fictional non-human correspondent/);
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
-  assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+  assert.match(prompt, /Use a described public Devpost project, detailed public Build update, or substantive release notes/);
+  assert.match(prompt, /database housekeeping, empty-table removal, schema cleanup/);
   assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
   assert.match(prompt, /Treat events as practical service information/);
-  assert.match(prompt, /News items contain headline and publication metadata only/);
+  assert.match(prompt, /A headline and publication date alone are not enough/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
