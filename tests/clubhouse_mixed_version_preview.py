@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -119,7 +120,7 @@ def deploy(root, purge='all'):
 def main():
     work = Path(tempfile.mkdtemp(prefix='chmix-'))
     V = re.search(r'app\.js\?v=([0-9a-z]+)', (ROOT / 'clubhouse/index.html').read_text()).group(1)
-    V2 = V[:8] + chr(ord(V[8]) + 1)
+    V2 = (datetime.strptime(V[:8], '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d') + 'a' if V[8] == 'z' else V[:8] + chr(ord(V[8]) + 1)
     PROD = tree(work / 'prod', ref=os.environ.get('PROD_REF', 'origin/main'))
     NEW = tree(work / 'new')
     NEW2 = tree(work / 'new2'); next_release(NEW2, V2)

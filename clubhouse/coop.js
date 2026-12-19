@@ -1,7 +1,7 @@
 /**
  * clubhouse/coop.js
  * The Lantern Hour with other members (multiplayer). DOM-free; app.js wires it to the page and
- * presence-ui.js carries its sync. OFF by default (COOP_ENABLED), and the server has its own
+ * presence-ui.js carries its sync. Enabled by default (COOP_ENABLED), and the server has its own
  * switch, which also starts off.
  *
  * The server (innovation-engine 20261217_clubhouse_coop.sql) keeps who is in a round and one
@@ -20,12 +20,12 @@
  * Nothing here is saved. Members' names are plain text with the ● mark, cleared with the other
  * real-member lines when you hide, sign out or switch accounts. Postcards carry no names.
  */
-import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220y';
-import { cleanName } from './presence.js?v=20261220y';
-import { REAL_MARK } from './presence-story.js?v=20261220y';
+import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, freshRoom, mulberry32 } from './lantern.js?v=20261220z';
+import { cleanName } from './presence.js?v=20261220z';
+import { REAL_MARK } from './presence-story.js?v=20261220z';
 
-/** Multiplayer is off until separately approved. */
-export const COOP_ENABLED = false;
+/** Multiplayer is enabled in the client; server eligibility and shutdown controls still apply. */
+export const COOP_ENABLED = true;
 export const COOP_SYNC = 'clubhouse_coop_sync';
 export const COOP_CALLS = Object.freeze(['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave', 'clubhouse_coop_away']);
 /** How long a seat is held while its tab is in the background (the server decides; this is only for the words). */

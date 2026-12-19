@@ -23,7 +23,7 @@ const notice = (text) => { $('notice').textContent = text; $('notice').hidden = 
 let sb = null;
 async function rpc(fn, args = {}) {
   if (!CALLS.has(fn)) throw new Error('not a moderation call');
-  if (!sb) sb = (await import('/assets/js/supabaseClient.js?v=20261220y')).supabase;
+  if (!sb) sb = (await import('/assets/js/supabaseClient.js?v=20261220z')).supabase;
   try { return await sb.rpc(fn, args); } catch (e) { return { data: null, error: e }; }
 }
 
