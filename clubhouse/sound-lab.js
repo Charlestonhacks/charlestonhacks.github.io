@@ -1,5 +1,5 @@
 /** Original synth voices and a shared, A-minor-pentatonic soundtrack. No audio files. */
-import { DEFAULT_BEAT, validBeat, stepSeconds, grooveStepTime, createBeatPlayer } from './theremin-beats.js?v=20261220t';
+import { DEFAULT_BEAT, validBeat, stepSeconds, grooveStepTime, createBeatPlayer } from './theremin-beats.js?v=20261220u';
 
 export const VOICES = Object.freeze({
   harbor: { name: 'Harbor Drift', wave: 'triangle', cutoff: 1600, detune: 8, vibrato: 5, effect: 'echo' },
