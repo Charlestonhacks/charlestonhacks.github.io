@@ -14,12 +14,13 @@ const userClient=createClient(url,anon,{auth:authOptions}),{data:userData,error:
 const admin=createClient(url,service,{auth:authOptions}),{data:profile,error:profileError}=await admin.from("community").select("user_role,role,is_disabled").eq("user_id",user.id).maybeSingle();if(profileError)return json({error:"Admin access could not be verified."},503);
 const isAdmin=String(profile?.user_role||"").toLowerCase()==="admin"||String(profile?.role||"").toLowerCase()==="admin";if(!profile||profile.is_disabled===true||!isAdmin)return json({error:"This page is available to CharlestonHacks administrators only."},403);
 if(!property||!email||!privateKey)return json({configured:false,setup:"Google Analytics is not connected yet. Add GA4_PROPERTY_ID, GA4_SERVICE_ACCOUNT_EMAIL and GA4_SERVICE_ACCOUNT_PRIVATE_KEY as Supabase function secrets, then share the Analytics property with the service-account email as Viewer."});
-let days=30;try{const body=await req.json();if([7,30,90].includes(Number(body?.days)))days=Number(body.days);}catch(_){}
+let days:number|"baseline"="baseline";try{const body=await req.json();if(body?.days==="baseline")days="baseline";else if([7,30,90].includes(Number(body?.days)))days=Number(body.days);}catch(_){}
 try {
   const token=await googleToken(email,privateKey);
   // GA4 ranges are inclusive: today plus N-1 previous calendar days.
-  const dateRanges=[{startDate:(days-1)+"daysAgo",endDate:"today"}];
-  const previousRange=[{startDate:(2*days-1)+"daysAgo",endDate:days+"daysAgo"}];
+  const baselineDate="2026-12-19";
+  const dateRanges=[{startDate:days==="baseline"?baselineDate:(days-1)+"daysAgo",endDate:"today"}];
+  const previousRange=days==="baseline"?null:[{startDate:(2*days-1)+"daysAgo",endDate:days+"daysAgo"}];
   const eventFilter=(names:string[])=>({filter:{fieldName:"eventName",inListFilter:{values:names}}});
   const visitFilter=eventFilter(["clubhouse_visit"]);
   const activityNames=["clubhouse_visit","clubhouse_room","guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"];
@@ -31,7 +32,7 @@ try {
   const participation=participationTypes.reduce((sum,item)=>sum+item.events,0);
   const split=(parameter:string)=>optional({dimensions:[{name:"customEvent:"+parameter}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,limit:100});
   const [prior,daily,roomReport,visitReport,memberReport,engagement]=await Promise.all([
-    optional({dateRanges:previousRange,metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:visitFilter}),
+    previousRange?optional({dateRanges:previousRange,metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:visitFilter}):Promise.resolve(null),
     optional({dimensions:[{name:"date"}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,orderBys:[{dimension:{dimensionName:"date"}}],limit:100}),
     optional({dimensions:[{name:"customEvent:room"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(["clubhouse_room"]),limit:100}),
     split("visit"),
@@ -52,7 +53,7 @@ try {
   const knownVisits=types?types.counts.first+types.counts.returning:0;
   const engagementRow=engagement?.rows?.[0];
   const engagementSeconds=engagementRow&&val(engagementRow,1)>0?val(engagementRow)/val(engagementRow,1):null;
-  return json({configured:true,days,visits:val(visits),visitors:val(visits,1),sessions:val(visits,2),
+  return json({configured:true,days,periodLabel:days==="baseline"?"Since Dec 19, 2026":"Last "+days+" days",visits:val(visits),visitors:val(visits,1),sessions:val(visits,2),
     returningVisits:knownVisits?types!.counts.returning:null,returnBreakdownAvailable:!!visitReport,visitTypes:types,
     roomEvents:val(roomEvent),rooms,roomsAvailable:!!roomReport,unknownRooms:roomTypes?.unknown??null,
     participation,participationTypes,memberTypes,engagementSeconds,
