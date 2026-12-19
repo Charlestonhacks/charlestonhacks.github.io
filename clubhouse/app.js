@@ -20,7 +20,7 @@ import { createTheremin } from './theremin.js?v=20261220u';
 import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261220u';
 import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261220u';
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261220u';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261220u';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261220v';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
