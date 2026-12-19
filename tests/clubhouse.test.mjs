@@ -98,10 +98,9 @@ test('each Clubhouse character has a distinct real-world discovery route', () =>
     },
     discover: () => {},
   } };
-  const npc = Object.fromEntries(['ama', 'maya', 'dev', 'rosa', 'theo', 'june', 'bit', 'leo'].map((id) => [id, { room: 'lobby' }]));
-  const saved = { v: 1, name: 'Sam', room: 'lobby', npc };
-  const h = harness({ io, needs: { status: 'ready', items: [] }, saved });
-  h.game.load(saved);
+  const rooms = Object.fromEntries(CHARACTERS.map((p) => [p.id, p.home]));
+  const npc = Object.fromEntries(CHARACTERS.map((p) => [p.id, { room: p.home }]));
+  const h = harness({ io, needs: { status: 'ready', items: [] }, saved: { v: 1, name: 'Sam', room: 'lobby', npc } });
 
   h.run('ask ama about community needs');
   assert.match(h.text(), /THE PEGBOARD/);
@@ -116,9 +115,9 @@ test('each Clubhouse character has a distinct real-world discovery route', () =>
     ['bit', 'skills in demand', 'skills'],
     ['leo', 'music projects', 'projects music, audio, hardware'],
   ]) {
-    // Each command advances the simulated world; restore the fixture so the
-    // character under test is still in the lobby when the question is asked.
-    h.game.load(saved);
+    // Characters live in different rooms. Put the player with the guide under
+    // test rather than relocating every character to an artificial lobby.
+    h.game.load({ v: 1, name: 'Sam', room: rooms[character], npc });
     h.take();
     h.run(`ask ${character} about ${topic}`);
     assert.deepEqual(commands.at(-1), [expected, expected], character + ' should hand off to the right existing Workshop view');
