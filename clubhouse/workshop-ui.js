@@ -49,6 +49,7 @@ export function createWorkshopUI({
   needsCount = () => 0, // () => published community needs on the pegboard
   onChange = () => {},
   onEvent = () => {}, // (name, params) => void: usage counts (analytics.js), never content
+  onSignInIntent = () => {}, // public capability labels only; never account or profile data
   data = createWorkshopData({ getClient }),
   now = () => Date.now(), // session-only pacing for unsolicited character tips
 }) {
@@ -100,10 +101,11 @@ export function createWorkshopUI({
   const head = (text, at = epoch) => line([text], 'room', at);
   const quiet = (text, at = epoch) => line([text], 'amb', at);
 
-  function signedOut() {
+  function signedOut(resume = null) {
     const st = identity().state;
     if (st === 'member') return false;
     if (st === 'checking') { quiet('Still checking your sign-in. Try again in a moment.'); return true; }
+    if (resume && ['visitor', 'unknown', 'no-profile'].includes(st)) onSignInIntent(resume);
     say(st === 'visitor' || st === 'unknown'
       ? 'The tube only opens for signed-in members: Innovation Engine shows its projects, people and opportunities to members.'
       : 'The tube needs an active member profile. You can finish yours on Innovation Engine.');
@@ -112,8 +114,8 @@ export function createWorkshopUI({
   }
 
   /** Loads the board, then runs fn(board, at) unless the account changed meanwhile. */
-  async function withBoard(fn, { force = false, projectId = null } = {}) {
-    if (signedOut()) return;
+  async function withBoard(fn, { force = false, projectId = null, resume = null } = {}) {
+    if (signedOut(resume)) return;
     if (busy) { quiet('(The tube is still busy with your last request.)'); return; }
     busy = true;
     const at = epoch;
@@ -338,12 +340,18 @@ export function createWorkshopUI({
     head(`COLLABORATORS · ${label}`, at);
     if (!people) { say('The member directory couldn\'t be reached just now, so no names are shown.', '', at); return; }
     const found = findCollaborators(people, wanted, { exclude });
-    if (!found.length) say(`Nobody visible lists ${wanted.join(', ')} yet. Opening the project on Innovation Engine is how new people find it.`, '', at);
-    found.forEach((f) => line(['• ', { strong: f.name }, ` · ${f.matches.join(', ')}`], '', at));
-    if (found.length) quiet('Members who chose to be visible on Innovation Engine, matched by the skills on their profiles. Reach out there: connecting and messaging keep their own consent rules.', at);
+    if (!found.length) say(`No visible profile currently lists ${wanted.join(', ')} or a related capability. You can still open the project on Innovation Engine so others can find it.`, '', at);
+    found.forEach((f) => {
+      const detail = [
+        f.matches.length ? `Exact: ${f.matches.join(', ')}` : '',
+        f.relatedMatches.length ? `Related experience: ${f.relatedMatches.map((m) => `${m.listed} (related to ${m.needed})`).join(', ')}` : '',
+      ].filter(Boolean).join(' · ');
+      line(['• ', { strong: f.name }, detail ? ` · ${detail}` : ''], '', at);
+    });
+    if (found.length) quiet('These are skills people chose to list on visible Innovation Engine profiles. “Related experience” is a possible connection, not a claim of exact expertise. Contact and collaboration remain under Innovation Engine’s own consent rules.', at);
     line([{ href: IE_LINKS.people, label: 'People on Innovation Engine' }], '', at);
     here(at);
-  });
+  }, { force: true, resume: ref.skill ? { kind: 'collaborate', skills: skillList(ref.skill.split(/,| and /)) } : null });
   function here(at) {
     const s = presence() && presence().snapshot();
     const names = s && s.available && s.status === 'visible' ? (s.people || []).filter((p) => !p.you).map((p) => p.name) : [];

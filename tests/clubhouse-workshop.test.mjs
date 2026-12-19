@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorkshopUI } from '../clubhouse/workshop-ui.js';
 import { parse, skillList, skillKey, overlap, rankProjects, skillDemand, findCollaborators, checkDraft, shapeProject, shapeOpportunity, unclaimedSuggestions, foundTeammate, createWorkshopData, definite, Stale } from '../clubhouse/workshop.js';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand, CONTINUATION_KEY } from '../clubhouse/continuation.js';
 
 const ME = { id: '11111111-1111-4111-8111-111111111111', user: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
 const P1 = '22222222-2222-4222-8222-222222222222';
@@ -41,6 +42,32 @@ function fakeClient({ session = true, tables = {}, insert = {}, delay = {} } = {
 }
 const profileRow = { data: { id: ME.id, name: 'Ada', skills: 'React, Design, node js', is_disabled: false }, error: null };
 const OWNER = { communityId: ME.id, userId: ME.user };
+
+test('continuation is tab-local, short-lived and contains only public capability labels', () => {
+  const values = new Map();
+  const win = { sessionStorage: {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  } };
+  assert.equal(saveContinuation({ kind: 'collaborate', skills: ['community engagement', 'Mapping'] }, win, 1000), true);
+  assert.deepEqual(readContinuation(win, 2000), { kind: 'collaborate', skills: ['community engagement', 'Mapping'] });
+  assert.equal(continuationCommand(readContinuation(win, 2000)), 'collaborate community engagement, Mapping');
+  assert.ok(values.get(CONTINUATION_KEY).includes('community engagement'));
+  assert.ok(!values.get(CONTINUATION_KEY).includes('userId'));
+  assert.equal(readContinuation(win, 1000 + 15 * 60 * 1000 + 1), null);
+  assert.equal(values.has(CONTINUATION_KEY), false);
+  assert.equal(saveContinuation({ kind: 'join', projectId: 'secret' }, win, 1000), false);
+  assert.equal(saveContinuation({ kind: 'collaborate', skills: ['<script>'] }, win, 1000), false);
+  assert.equal(readContinuation(win, 1000), null);
+  clearContinuation(win);
+});
+
+test('continuation fails safely when browser session storage is unavailable', () => {
+  assert.equal(saveContinuation({ kind: 'collaborate', skills: ['Design'] }, {}), false);
+  assert.equal(readContinuation({}), null);
+  clearContinuation({});
+});
 
 test('parse: everyday Workshop commands', () => {
   assert.deepEqual(parse('projects'), { cmd: 'projects' });
@@ -100,6 +127,22 @@ test('collaborators: matching skills, never the existing team', () => {
   assert.deepEqual(findCollaborators(people, ['React', 'Design']).map((p) => p.name), ['Cy', 'Bo']);
   assert.deepEqual(findCollaborators(people, ['React'], { exclude: new Set(['y']) }).map((p) => p.name), ['Bo']);
   assert.deepEqual(findCollaborators(people, []), []);
+});
+
+test('collaborators: curated related skills are shown separately from exact matches', () => {
+  const people = [
+    { id: 'a', name: 'Ari', skills: ['community engagement'] },
+    { id: 'b', name: 'Bo', skills: ['community organization'] },
+    { id: 'c', name: 'Cy', skills: ['graphic design'] },
+    { id: 'd', name: 'Dee', skills: ['unrelated'] },
+  ];
+  const found = findCollaborators(people, ['community organization']);
+  assert.deepEqual(found.map((p) => p.name), ['Bo', 'Ari']);
+  assert.deepEqual(found[0].matches, ['community organization']);
+  assert.deepEqual(found[0].relatedMatches, []);
+  assert.deepEqual(found[1].matches, []);
+  assert.deepEqual(found[1].relatedMatches, [{ needed: 'community organization', listed: 'community engagement' }]);
+  assert.deepEqual(findCollaborators(people, ['community organization'], { exclude: new Set(['a']) }).map((p) => p.name), ['Bo']);
 });
 
 test('drafts: a title and a real description are required', () => {
