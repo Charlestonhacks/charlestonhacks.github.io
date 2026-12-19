@@ -97,7 +97,7 @@ test('each Clubhouse character has a distinct real-world discovery route', () =>
 
   for (const [character, topic, expected] of [
     ['maya', 'hardware projects', 'projects hardware'],
-    ['dev', 'AI and web projects', 'projects AI, web'],
+    ['dev', 'AI and web projects', 'projects ai, web'],
     ['rosa', 'creative projects', 'projects art, design, music'],
     ['theo', 'opportunities', 'opportunities'],
     ['june', 'learning projects', 'projects web, games, writing'],
