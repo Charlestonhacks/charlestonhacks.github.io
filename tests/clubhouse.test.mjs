@@ -1237,6 +1237,22 @@ test('newsletter curation defaults to current, public, editorially useful materi
  assert.ok(sources.length<=10);
 });
 
+test('newsletter source curation deduplicates a repeated story across feeds', () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const summary='A detailed local report describes a company opening a Charleston office and explains which teams will use the space, while noting that no local hiring total has been announced.';
+ const sources=curateNewsletterSources({
+  news:[
+   {title:'AI company opens Charleston office',summary,dateTime:'2026-12-17',publisher:'Charleston Business Report',region:'Charleston',url:'https://example.org/serval'},
+   {title:'AI company opens Charleston office',summary,dateTime:'2026-12-16',publisher:'Charleston Digital',region:'Charleston',url:'https://example.org/serval#top'}
+  ],
+  github:[]
+ },now);
+ assert.equal(sources.length,1);
+ assert.equal(sources[0].publisher,undefined);
+ assert.equal(sources[0].url,'https://example.org/serval');
+
+});
+
 
 test('newsletter editorial source filter prefers concrete community capabilities over internal housekeeping', () => {
  const now=Date.parse('2026-12-18T12:00:00Z');
