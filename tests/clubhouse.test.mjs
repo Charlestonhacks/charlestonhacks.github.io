@@ -1017,7 +1017,8 @@ test('Ama newsletter prompt uses only selected public sources and guards against
  assert.match(prompt, /A public event/);
  assert.match(prompt, /Do not invent events, dates, people, quotes/);
  assert.match(prompt, /published community notice, not a reported story/);
- assert.match(prompt, /Never turn one notice into a claim that a wider group is calling for/);
+ assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
+ assert.match(prompt, /never turn one notice into a claim about a wider group/);
  assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
@@ -1071,6 +1072,7 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
   assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+  assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
   assert.match(prompt, /Treat events as practical service information/);
   assert.match(prompt, /News items contain headline and publication metadata only/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
@@ -1179,10 +1181,13 @@ test('newsletter editor keeps the primary flow clear and moves secondary control
  assert.match(html, /Newsletter and editorial-tooling changes are excluded/);
 });
 
-test('newsletter source filter excludes newsletter production work but keeps substantive product changes', () => {
+test('newsletter source filter excludes the exact merged newsletter-pipeline PRs and keeps product changes', () => {
  assert.equal(isNewsletterInfrastructureUpdate('Give Ama real build stories and stricter evidence boundaries', 'This changes the newsletter source curation and editorial prompt.'), true);
  assert.equal(isNewsletterInfrastructureUpdate('Make Ama newsletter story-first and evidence-led', 'Improve source selection for the newsletter.'), true);
- assert.equal(isNewsletterInfrastructureUpdate('Add a project discovery workflow', 'Members can browse public projects and offer skills to join a build.'), false);
+ assert.equal(isNewsletterInfrastructureUpdate('A deceptively generic build update', 'A long description with no editorial keywords.', { number: 636 }), true);
+ assert.equal(isNewsletterInfrastructureUpdate('Another deceptively generic build update', 'A long description with no editorial keywords.', { number: 637 }), true);
+ assert.equal(isNewsletterInfrastructureUpdate('Keep newsletter production work out of Ama\'s story sources', '', { number: 638 }), true);
+ assert.equal(isNewsletterInfrastructureUpdate('Add a project discovery workflow', 'Members can browse public projects and offer skills to join a build.', { number: 629 }), false);
 });
 
 test('newsletter curation defaults to current, public, editorially useful material', () => {
@@ -1199,11 +1204,13 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {title:'Undated story',url:'https://charlestonhacks.com/news/unknown'},
   ],
   needs:[
-   {title:'A useful community need',summary:'A current public request',organization:'Local group',capabilities:['design'],actionUrl:'https://charlestonhacks.com/need/1'},
+   {title:'A useful community need',summary:'A current public request',organization:'Local group',capabilities:['design'],actionLabel:'Volunteer for this project',actionUrl:'https://charlestonhacks.com/need/1'},
+   {title:'More community involvement',summary:'An interest in uniting different Charleston-based groups to increase ecosystem impact.',organization:'',capabilities:[],actionLabel:'Learn more',actionUrl:'https://charlestonhacks.com/'},
   ],
   github:[
    {type:'Build update',title:'A detailed product improvement',detail:'Innovation Engine · merged 2026-12-18 · Added a new project discovery workflow with clear descriptions, skills needed, and a direct way for members to express interest in joining.',url:'https://github.com/Charlestonhacks/repo/pull/1'},
-   {type:'Build update',title:'Give Ama real build stories and stricter evidence boundaries',detail:'CharlestonHacks site · merged 2026-12-18 · Changes the newsletter source curation, Ama editorial prompt and email drafting workflow.',url:'https://github.com/Charlestonhacks/repo/pull/newsletter'},
+   {type:'Build update',number:637,title:'Give Ama real build stories and stricter evidence boundaries',detail:'CharlestonHacks site · merged 2026-12-18 · Changes the newsletter source curation, Ama editorial prompt and email drafting workflow.',url:'https://github.com/Charlestonhacks/repo/pull/637'},
+   {type:'Build update',number:636,title:'Make Ama newsletter story-first and evidence-led',detail:'CharlestonHacks site · merged 2026-12-18 · Updates the newsletter prompt and source selection.',url:'https://github.com/Charlestonhacks/repo/pull/636'},
    {type:'Build update',title:'An old product improvement',detail:'Innovation Engine · merged 2026-09-01 · This older improvement had a long description but is outside the editorial window.',url:'https://github.com/Charlestonhacks/repo/pull/old'},
    {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
    {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
@@ -1211,6 +1218,8 @@ test('newsletter curation defaults to current, public, editorially useful materi
   devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
  },now);
  assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
+ assert.ok(!sources.some(x=>/Ama real build stories|newsletter story-first|More community involvement/.test(x.title)));
+ assert.match(sources.find(x=>x.type==='From the Unclaimed').detail,/Next step: Volunteer for this project/);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
  assert.ok(!sources.some(x=>x.title.includes('Ama real build stories')));
  assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);

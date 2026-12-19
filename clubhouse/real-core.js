@@ -18,7 +18,11 @@ export function safeHttps(value) {
 }
 
 /** Keep newsletter-production work out of the community build-story feed. */
-export function isNewsletterInfrastructureUpdate(title, description = '') {
+export function isNewsletterInfrastructureUpdate(title, description = '', metadata = {}) {
+  // These three merged changes are known publishing-pipeline work. Keep this
+  // explicit regression guard even if their public descriptions are edited.
+  const number = Number(metadata && metadata.number);
+  if ([636, 637, 638].includes(number)) return true;
   const titleText = String(title || '');
   const text = titleText + '\n' + String(description || '');
   if (/\bnewsletter\b|\bmailchimp\b|\bemail campaign\b/i.test(text)) return true;
