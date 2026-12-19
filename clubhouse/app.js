@@ -177,6 +177,19 @@ function renderSide() {
     b.appendChild(line); map.appendChild(b);
   });
 
+  // The Back Room is an activity mode, not a presence room or a new engine exit.
+  if (game.state.backroom || game.mode === 'lantern' || game.mode === 'lantern-shared') {
+    const inside = game.mode === 'lantern' || game.mode === 'lantern-shared';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rm' + (inside ? ' here' : '');
+    b.dataset.c = 'lantern hour';
+    b.disabled = game.mode !== 'normal';
+    b.setAttribute('aria-label', 'Back Room, Lantern Hour, behind the Lounge bookshelf' + (inside ? ', you are here' : ''));
+    b.textContent = 'Back Room · Lantern Hour' + (inside ? ' @' : '');
+    map.appendChild(b);
+  }
+
   renderTrophies();
   $('#yarn').textContent = real.identity().state === 'member'
     ? 'Your private map of accepted connections and project teammates.'
