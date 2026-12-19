@@ -54,12 +54,17 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
  const upcoming = events.filter(e => e && plain(e.title) && isNewsletterEventInWindow(e,now) && safeLink(e.link))
   .sort((a,b) => sourceDate(a.startDate)-sourceDate(b.startDate)).slice(0,3)
   .map(e => ({ id:'event:'+(e.link||e.title), type:'Event', title:plain(e.title), detail:[e.when,e.location].filter(Boolean).join(' · '), url:safeLink(e.link) }));
- // Project descriptions and detailed public build records lead. Published needs remain short notices;
- // headlines/releases are supporting context and events stay last.
- // A story may arrive through more than one public feed. Keep its strongest first
- // appearance and prevent the same link or near-identical headline appearing twice.
+ // Build a mixed editorial packet rather than allowing one plentiful feed to
+ // crowd out the others. These are candidate ceilings, not quotas: empty or thin
+ // categories simply contribute nothing, and the editor can still deselect items.
+ const groups=[
+  [...projects,...recentBuilds,...recentReleases].slice(0,4),
+  activeNeeds.slice(0,2),
+  recentNews.slice(0,4),
+  upcoming.slice(0,2),
+ ];
  const seenUrls=new Set(),seenTitles=new Set(),unique=[];
- for(const item of [...projects,...recentBuilds,...activeNeeds,...recentNews,...recentReleases,...upcoming]){
+ for(const group of groups)for(const item of group){
   const url=safeLink(item.url),key=url?url.split('#')[0].replace(/\/$/,'').toLowerCase():'';
   const title=plain(item.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   if((key&&seenUrls.has(key))||(title&&seenTitles.has(title)))continue;
@@ -102,6 +107,9 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'You are writing as Ama, a fictional non-human Clubhouse correspondent for CharlestonHacks.',
   'Write a genuinely engaging newsletter, not a list of links or a generic nonprofit update.',
   'Use a warm, curious, observant voice. Ama is interested in why people make things, what they discover, and what might happen when ideas meet other people.',
+  'Treat the newsletter as a correspondent for the Charleston-area innovation community, not an external tech-news digest. Evaluate three kinds of public material together: (1) regional developments in Charleston, the Lowcountry, and South Carolina; (2) things people are making, including described Devpost projects, substantive public build updates, and meaningful releases; and (3) specific published community needs or ideas that give readers a useful way to participate. Events are service information, not a substitute for these stories.',
+  'When the source packet supports it, create a varied issue that includes both what is happening around the region and what people in or connected to the community are making or need. Treat the approximate editorial balance as a guide, never a quota: roughly 40% regional developments, 35% projects and experiments, and 25% needs and ways to participate. Do not force a category when its material is weak, stale, repetitive, or absent. A short issue is better than filler.',
+  'Do not let a larger number of external headlines automatically dominate. Compare all available categories for substance, freshness, distinctiveness, and relevance before choosing the centerpiece. External stories provide context; community work and needs give CharlestonHacks its own reporting identity.',
   'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
   'Use a Devpost project description, detailed public Build update, or substantive release notes as the basis for a reported story. A project title or release tag without a meaningful description is not story material. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
   'Do not use newsletter production, Ama prompt changes, editorial tooling, source curation, or email workflow changes as community stories. Those are internal publishing operations, not stories about what the community is making.',
@@ -143,19 +151,19 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
    events:ev.status==='ok'?(ev.all||[]):[],
    news:[...(news.status==='ok'?(news.items||[]):[]),...regionalNews],
    needs:needs.status==='ok'?(needs.items||[]):[],
-   github:gh.status==='ok'?(gh.items||[]):[],
+   github:['ok','partial'].includes(gh.status)?(gh.items||[]):[],
    devpost:devpostItems,
   });
   items=curated;
   selected.clear();
   curated.forEach(item=>selected.add(item.id));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';
-  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='Build update').length;
+  const storyCount=curated.filter(x=>x.type==='Devpost project'||x.type==='Build update'||x.type==='Release').length;\n  const newsCount=curated.filter(x=>x.type==='News').length;
   const needCount=curated.filter(x=>x.type==='From the Unclaimed').length;
   const eventCount=curated.filter(x=>x.type==='Event').length;
   summary.textContent=curated.length
    ? storyCount
-    ? 'Ama found '+storyCount+' project or detailed build source'+(storyCount===1?'':'s')+(needCount?' and '+needCount+' published community notice'+(needCount===1?'':'s'):'')+', plus '+eventCount+' event listing'+(eventCount===1?'':'s')+'. Notices stay brief; events stay separate.'
+    ? 'Ama found '+storyCount+' project or build source'+(storyCount===1?'':'s')+(newsCount?' and '+newsCount+' regional news story'+(newsCount===1?'':'ies'):'')+(needCount?' and '+needCount+' published community notice'+(needCount===1?'':'s'):'')+', plus '+eventCount+' event listing'+(eventCount===1?'':'s')+'. Ama will look across all three story types; notices stay brief and events stay separate.'
     : 'Ama found no detailed project or build story material.'+(needCount?' '+needCount+' published community notice'+(needCount===1?'':'s')+' will be presented as a short notice, not expanded into a feature.':'')+' She will keep this issue concise rather than invent a human story. '+eventCount+' event listing'+(eventCount===1?'':'s')+' available.'
    : 'No sufficiently current public material was found. Nothing has been invented to fill the issue.';
   list.appendChild(summary);
