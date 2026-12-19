@@ -1252,7 +1252,7 @@ test('newsletter source curation deduplicates a repeated story across feeds', ()
   github:[]
  },now);
  assert.equal(sources.length,1);
- assert.equal(sources[0].publisher,undefined);
+ assert.match(sources[0].detail,/Charleston Business Report/);
  assert.equal(sources[0].url,'https://example.org/serval');
 
 });
