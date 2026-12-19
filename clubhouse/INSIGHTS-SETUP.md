@@ -1,0 +1,27 @@
+# Clubhouse Insights setup
+
+The dashboard is read-only. It uses existing consent-first Clubhouse events and adds no tracking or visitor identification.
+
+## One-time Google setup
+
+1. In Google Cloud, enable the Google Analytics Data API for a project.
+2. Create a service account and JSON key. Keep its private key secret.
+3. In Google Analytics Admin → Property access management, add the service-account email as Viewer.
+4. Find the numeric GA4 Property ID (not the Measurement ID G-6NDKG07DY6).
+5. Register two event-scoped custom dimensions in GA4:
+   - Display name: Clubhouse room; event parameter: room
+   - Display name: Clubhouse visit type; event parameter: visit
+6. Add these Supabase Edge Function secrets for project mqbsjlgnsirqsmfnreqd:
+   - GA4_PROPERTY_ID — numeric property ID
+   - GA4_SERVICE_ACCOUNT_EMAIL — service-account email
+   - GA4_SERVICE_ACCOUNT_PRIVATE_KEY — PEM private key from the JSON key
+
+The function uses built-in Supabase URL, anon key, and service-role key. It verifies the Supabase session and checks the community table for an enabled Admin account before requesting reports. Google credentials stay server-side.
+
+## What it reports
+
+Visits, anonymous visitors and sessions from clubhouse_visit; returning visits and room breakdowns when custom dimensions are registered; aggregate Guestbook, Yarn Wall, Workshop and cooperative activity counts.
+
+Only visitors who consented to anonymous analytics are counted. The current implementation does not send names, account IDs, messages, relationships or typed content.
+
+The dashboard does not claim to report story-level or project-level views: those are not separate events in the current analytics implementation.
