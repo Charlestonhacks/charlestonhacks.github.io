@@ -35,6 +35,14 @@ function harness({ identity = { state: 'visitor', name: '' }, events, needs, ref
 
 function begin(h, name = 'sam') { h.game.boot(); h.run(name); h.run('1 2'); h.take(); }
 
+test('the collaborator-search continuation is tab-local and restored only after an active profile is verified', () => {
+  const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
+  assert.match(app, /onSignInIntent: \(intent\) => saveContinuation\(intent\)/);
+  assert.match(app, /if \(state === 'member'\) \{[\s\S]*?clearContinuation\(\)/);
+  assert.match(app, /if \(what === 'identity'\).*resumeContinuationIfReady\(\)/);
+  assert.doesNotMatch(app, /localStorage\.setItem\([^)]*continuation/i);
+});
+
 test('The Unclaimed tray only surfaces active projects with no teammates beyond their creator', () => {
   const projects = [
     { id: 'a', title: 'Waiting idea', creatorId: 'owner-a', teamIds: ['owner-a'], status: 'active' },
