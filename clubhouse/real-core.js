@@ -17,6 +17,14 @@ export function safeHttps(value) {
   } catch (_) { return null; }
 }
 
+/** Keep newsletter-production work out of the community build-story feed. */
+export function isNewsletterInfrastructureUpdate(title, description = '') {
+  const titleText = String(title || '');
+  const text = titleText + '\n' + String(description || '');
+  if (/\bnewsletter\b|\bmailchimp\b|\bemail campaign\b/i.test(text)) return true;
+  return /\bama\b/i.test(titleText) && /\b(prompt|editorial|writing brief|generate|curat(?:e|ion))\b/i.test(text);
+}
+
 /** Validates one published community need. Mirrors Innovation Engine's login preview. */
 export function validNeed(row) {
   const url = safeHttps(row && row.action_url);

@@ -21,7 +21,7 @@ import {
   isOngoing,
   formatCountdown,
 } from '/assets/js/events-core.js?v=20261220t';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom } from './real-core.js?v=20261220t';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isNewsletterInfrastructureUpdate } from './real-core.js?v=20261220t';
 
 export { safeHttps };
 
@@ -139,7 +139,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
           const url = safeHttps(r.html_url);
           if (url && r.name) items.push({ type: 'Release', title: String(r.name).slice(0, 180), detail: [repo.label, r.tag_name, r.published_at?.slice(0, 10)].filter(Boolean).join(' · '), url });
         });
-        (Array.isArray(pulls) ? pulls : []).filter((p) => p.merged_at).slice(0, 7).forEach((p) => {
+        (Array.isArray(pulls) ? pulls : []).filter((p) => p.merged_at && !isNewsletterInfrastructureUpdate(p.title, p.body)).slice(0, 7).forEach((p) => {
           const url = safeHttps(p.html_url);
           if (!url || !p.title) return;
           // Public PR descriptions explain what changed; omit author identity and cap the source text.
