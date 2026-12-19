@@ -463,7 +463,7 @@ test('with the Guestbook: the terminal opens it here, and members get no BBS lin
   assert.match(h.text(), /green \{terminal\} glows with the community Guestbook/);
   h.run('x terminal'); h.run('bbs');
   assert.equal(opened.length, 2, 'the terminal and BBS open the Guestbook');
-  ['doors', 'help', 'real'].forEach((c) => h.run(c));
+  ['doors', 'help', 'all commands', 'real'].forEach((c) => h.run(c));
   assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door in the lounge, doors, help or REAL');
   assert.match(h.text(), /GUESTBOOK, ENGINE/);
 });
@@ -747,6 +747,19 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   click(actions[0]); assert.deepEqual(calls, ['unclaimed', 'go to workshop', 'examine pegboard']);
   assert.deepEqual(nav, []);
   assert.deepEqual(writes, [], 'intentions are never persisted or handed off');
+});
+
+test('HELP is brief and ALL COMMANDS preserves the complete reference', () => {
+  const h = harness(); begin(h);
+  h.run('help');
+  const brief = h.take();
+  assert.match(brief, /FIND YOUR WAY/);
+  assert.match(brief, /ALL COMMANDS/);
+  assert.doesNotMatch(brief, /MUTE name/);
+  h.run('all commands');
+  assert.match(h.take(), /MUTE name/);
+  h.run('commands');
+  assert.match(h.take(), /MUTE name/);
 });
 
 test('the boot text and HELP point at the desk', () => {

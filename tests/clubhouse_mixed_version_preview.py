@@ -222,10 +222,10 @@ def main():
         if not page.locator('#yarnOpen').is_visible():
             page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(1200); page.keyboard.press('Escape'); page.wait_for_timeout(200)
-        for cmd in ['lantern hour', 'panel', 'quit', 'help']:
+        for cmd in ['lantern hour', 'panel', 'quit', 'help', 'all commands']:
             page.fill('#cmd', cmd); page.press('#cmd', 'Enter'); page.wait_for_timeout(250)
         t = page.inner_text('#out')
-        check('THE FUSE PANEL' in t and 'Moving:' in t and not errors, f'an open page keeps working through a deploy, including the Yarn Wall and the Lantern Hour ({errors[:1]})')
+        check('THE FUSE PANEL' in t and 'FIND YOUR WAY' in t and 'Moving:' in t and not errors, f'an open page keeps working through a deploy, including the Yarn Wall and the Lantern Hour ({errors[:1]})')
         ctx.close()
 
         # 5. A stale page at the edge (not yet purged): the whole load is the old release, never a mix.

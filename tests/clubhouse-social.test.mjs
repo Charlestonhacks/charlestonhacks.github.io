@@ -174,9 +174,9 @@ test('WAVE TO a character here still waves to the character', () => {
   if (here.length) { h.g.run(`wave to ${here[0].name.toLowerCase()}`); assert.match(h.text(), new RegExp(`wave at ${here[0].name}`)); }
 });
 
-test('HELP lists the member commands', () => {
+test('ALL COMMANDS lists the member commands', () => {
   const h = game(null);
-  h.g.run('help');
+  h.g.run('all commands');
   assert.match(h.text(), /Members: WAVE, WAVE TO name, SAY words/);
 });
 
