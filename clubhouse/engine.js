@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221a';
-import { createSolo } from './lantern.js?v=20261221a';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221a';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221a';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221b';
+import { createSolo } from './lantern.js?v=20261221b';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221b';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221b';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -637,7 +637,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (['i', 'inv', 'inventory'].includes(t)) return inventory();
     if (['trophies', 'trophy case', 'open trophy case', 'milestones', 'open trophies'].includes(t)) return showTrophies();
     if (t === 'score') { out(`Your score is ${score()} of ${MAX_POINTS}, in ${S.moves} moves. Rank: ${rank()}.`); return false; }
-    if (['help', '?', 'commands'].includes(t)) return help();
+    if (['help', '?'].includes(t)) return help();
+    if (['commands', 'all commands'].includes(t)) return allCommands();
     if (t === 'hint' || t === 'hints') return hint();
     if (t === 'map') return mapText();
     if (['who', 'who is here', 'whos here'].includes(t)) return who();
@@ -1224,6 +1225,18 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
 
   /* ---- meta */
   function help() {
+    out(`FIND YOUR WAY
+Tap underlined words or type plain English. Characters marked ${CHARACTER_MARK} are fictional.
+  [[LOOK|look]] — Explore your surroundings.
+  [[MAP|map]] — Find your way around; tap a room or type NORTH, SOUTH, EAST or WEST.
+  TALK TO a character — Get to know the building.
+  [[HOST|host]] — Find a place to start.
+  [[DESK|desk]] — DESK opens every member service, without puzzles.
+  [[HINT|hint]] — A clue if you're stuck.
+  [[ALL COMMANDS|all commands]] — The complete reference.`);
+    return false;
+  }
+  function allCommands() {
     out(`Type plain English or tap the underlined words. Names ending in ${CHARACTER_MARK} are fictional characters.
   Moving:  NORTH (N), SOUTH, EAST, WEST, UP, DOWN, GO TO LOUNGE, FOLLOW MAYA
   Looking: LOOK, EXAMINE (X) thing, LOOK UNDER, SEARCH, MAP, WHO
@@ -1391,7 +1404,7 @@ Not here yet:
 
   /** Panel and status-bar commands. These work in any mode, so a button is never taken as a name or a game move. */
   function meta(c) {
-    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); }, trophies: showTrophies };
+    const allowed = { real: realStatus, feedback, 'sign in': signIn, help, commands: allCommands, 'all commands': allCommands, 'new game': askRestart, 'talk rules': () => { if (io.social) io.social.rules(); }, trophies: showTrophies };
     if (mode === 'normal') { run(c); return; }
     if (allowed[c]) { out('> ' + c, 'cmd'); allowed[c](); if (c !== 'new game') save(); return; }
     out(mode === 'cabinet' ? 'Step back from the cabinet first: type QUIT.' : mode === 'lantern' ? 'You\'re in the Back Room. Type QUIT to step out (it waits for you).' : mode === 'lantern-shared' ? 'You\'re holding a lantern in the shared Back Room. Type QUIT to step out (the others carry on).' : mode === 'tags' ? 'Pick a few numbers first, or type SKIP.' : 'Type a name first. Any name works.', 'amb');

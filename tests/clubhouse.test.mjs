@@ -749,6 +749,19 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   assert.deepEqual(writes, [], 'intentions are never persisted or handed off');
 });
 
+test('HELP is brief and ALL COMMANDS preserves the complete reference', () => {
+  const h = harness(); begin(h);
+  h.run('help');
+  const brief = h.take();
+  assert.match(brief, /FIND YOUR WAY/);
+  assert.match(brief, /ALL COMMANDS/);
+  assert.doesNotMatch(brief, /MUTE name/);
+  h.run('all commands');
+  assert.match(h.take(), /MUTE name/);
+  h.run('commands');
+  assert.match(h.take(), /MUTE name/);
+});
+
 test('the boot text and HELP point at the desk', () => {
   const h = harness();
   h.game.boot();
