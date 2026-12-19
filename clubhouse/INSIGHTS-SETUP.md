@@ -25,3 +25,9 @@ Visits, anonymous visitors and sessions from clubhouse_visit; returning visits a
 Only visitors who consented to anonymous analytics are counted. The current implementation does not send names, account IDs, messages, relationships or typed content.
 
 The dashboard does not claim to report story-level or project-level views: those are not separate events in the current analytics implementation.
+
+## Expanded reporting
+
+Register another event-scoped custom dimension, display name `ClubhouseMember`, event parameter `member` (already emitted as yes/no on consented visits). No tracking code or permission changes are needed. Custom dimensions may take 24–48 hours to appear and do not backfill earlier events. Unclassified events are displayed separately. Member counts are visits, not unique registered people.
+
+The dashboard also reports daily visit counts, changes vs the immediately preceding equal-length calendar period, recorded engagement seconds per session (only time between recorded events), and separate participation counts. Dates include today, so the current period may be incomplete. Referrers and campaign query strings are intentionally absent from the consent-first collector; no source attribution is claimed. Deploy the updated `clubhouse-insights` Edge Function after merging, with JWT verification enabled and existing secrets unchanged.
