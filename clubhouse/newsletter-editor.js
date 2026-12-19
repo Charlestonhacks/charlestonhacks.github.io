@@ -175,7 +175,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
    status.textContent='This week’s draft is ready. Review the facts and edit as needed. Changes save automatically on this device; nothing is published or sent.';
   }catch(error){status.textContent=error?.message||'Newsletter generation is unavailable. Your current draft is unchanged.';}
   finally{setGenerationBusy(false);}
- });$(doc,'newsletterBody').addEventListener('input',scheduleSave);
+ });$(doc,'newsletterBody').addEventListener('input',scheduleSave);$(doc,'newsletterSubject').addEventListener('input',scheduleSave);
  $(doc,'newsletterCopyEmail').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('Subject: '+subject.value+'\n\n'+body.value);status.textContent='Email draft copied. Paste it into your email editor or Mailchimp.';}catch(_){status.textContent='Clipboard blocked. Select and copy the subject and draft manually.';}});
  $(doc,'newsletterCopyWeb').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(body.value);status.textContent='Web edition text copied.';}catch(_){status.textContent='Clipboard blocked. Select and copy the draft manually.';}});
  return {open,close:()=>dialog.close(),render:renderSources};
