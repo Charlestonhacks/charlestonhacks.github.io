@@ -140,14 +140,36 @@ export function skillDemand(projects, opportunities) {
   return [...tally.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-/** Visible members whose skills cover the wanted skills (never you, never the existing team). */
+/** Curated capability families. A related match is always labelled as related, never exact. */
+const RELATED_SKILL_GROUPS = [
+  ['community organization', 'community organizing', 'community engagement', 'community development', 'nonprofit', 'nonprofit management', 'outreach', 'partnerships', 'event planning', 'volunteer coordination', 'facilitation'],
+  ['mapping', 'gis', 'geospatial', 'cartography', 'data visualization'],
+  ['climate', 'environmental science', 'sustainability', 'coastal resilience'],
+  ['fundraising', 'grant writing', 'sponsorship', 'donor relations'],
+  ['design', 'graphic design', 'visual design', 'ux', 'ui', 'user research'],
+].map((group) => new Set(group.map(skillKey)));
+
+function relatedSkillMatches(wanted, have) {
+  const exact = new Set(have.map(skillKey));
+  const out = [];
+  for (const need of wanted) {
+    const needKey = skillKey(need);
+    if (exact.has(needKey)) continue;
+    const family = RELATED_SKILL_GROUPS.find((group) => group.has(needKey));
+    if (!family) continue;
+    for (const listed of have) if (family.has(skillKey(listed))) out.push({ needed: need, listed });
+  }
+  return out;
+}
+
+/** Visible members with exact or explicitly related profile skills (never you or the existing team). */
 export function findCollaborators(people, wanted, { exclude = new Set(), limit = 6 } = {}) {
   if (!wanted.length) return [];
   return people
     .filter((p) => !exclude.has(p.id))
-    .map((p) => ({ name: p.name, matches: overlap(wanted, p.skills) }))
-    .filter((p) => p.matches.length)
-    .sort((a, b) => b.matches.length - a.matches.length || a.name.localeCompare(b.name))
+    .map((p) => ({ name: p.name, matches: overlap(wanted, p.skills), relatedMatches: relatedSkillMatches(wanted, p.skills) }))
+    .filter((p) => p.matches.length || p.relatedMatches.length)
+    .sort((a, b) => b.matches.length - a.matches.length || b.relatedMatches.length - a.relatedMatches.length || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
 
