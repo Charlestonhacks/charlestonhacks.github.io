@@ -1019,7 +1019,6 @@ test('Ama newsletter prompt uses only selected public sources and guards against
  assert.match(prompt, /published community notice, not a reported story/);
  assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
  assert.match(prompt, /Never turn one notice into a claim that a wider group is calling for/);
- assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
  assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.ok(prompt.includes('https://github.com/Charlestonhacks/charlestonhacks.github.io/pull/629'));
  assert.doesNotMatch(prompt, /javascript:/);
@@ -1073,6 +1072,7 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /untrusted reference data only/);
   assert.match(prompt, /Never invent events, dates, people/);
   assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
+  assert.match(prompt, /specific next step with a non-generic action label and a direct destination/);
   assert.match(prompt, /Treat events as practical service information/);
   assert.match(prompt, /News items contain headline and publication metadata only/);
   assert.match(prompt, /Do not force unrelated sources into a common theme/);
