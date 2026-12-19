@@ -530,3 +530,19 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
  .newsletter-devpost-browser button { width:100%; }
  .newsletter-actions button { flex:1 1 100%; }
 }
+
+
+/* Weekly newsletter workflow: one obvious action, quiet autosave, compact source controls. */
+.newsletter-section-head { margin-bottom: 4px; }
+.newsletter-tools > summary { font-size: 14px; }
+.newsletter-tools[open] { padding-bottom: 8px; }
+.newsletter-primary-actions { margin: 14px 0 18px; }
+.newsletter-primary-actions button { min-height: 52px; }
+.newsletter-status { min-height: 22px; }
+.newsletter-devpost-section { margin-top: 12px; }
+.newsletter-desk .newsletter-section:last-of-type { padding-bottom: 4px; }
+@media(max-width:480px) {
+ .newsletter-desk { width: calc(100vw - 12px); max-height: 96dvh; }
+ .newsletter-primary-actions button { width: 100%; }
+ .newsletter-section-head { align-items: center; }
+}
