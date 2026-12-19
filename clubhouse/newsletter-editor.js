@@ -25,13 +25,14 @@ export const NEWSLETTER_RELEASE_WINDOW_DAYS = 180;
 export const NEWSLETTER_BUILD_WINDOW_DAYS = 60;
 const DAY = 86400000;
 function sourceDate(value) { const time = Date.parse(String(value || '')); return Number.isFinite(time) ? time : NaN; }
+function newsRegionScore(item) { const text = [item?.region,item?.title,item?.summary,item?.description].join(' '); return /charleston|lowcountry|north charleston|summerville|mount pleasant/i.test(text) ? 2 : /south carolina/i.test(text) ? 1 : 0; }
 /** Curate a story-first packet. Events are useful service information, not a substitute for reporting. */
 export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 10) {
  const recentNews = news.filter(n => {
   const date = sourceDate(n?.dateTime || n?.date);
   const summary = plain(n?.summary || n?.description);
   return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
- }).sort((a,b) => ((/charleston|lowcountry/i.test(b.region||'')?2:/south carolina/i.test(b.region||'')?1:0)-(/charleston|lowcountry/i.test(a.region||'')?2:/south carolina/i.test(a.region||'')?1:0)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,3)
+ }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,5)
   .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
