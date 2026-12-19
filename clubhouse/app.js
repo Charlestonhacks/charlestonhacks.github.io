@@ -14,7 +14,7 @@ import { createYarnWall } from './yarnwall-view.js?v=20261220y';
 import { createGuestbook } from './guestbook-view.js?v=20261220y';
 import { createAnalytics, identityExcluded } from './analytics.js?v=20261220y';
 import { createAccount, PROVIDERS } from './account.js?v=20261220y';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261220y';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220y';
 import { desk } from './desk-boot.js?v=20261220y';
 import { createTheremin } from './theremin.js?v=20261220y';
