@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220y';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261220z';
 
 export function createDeskUI({
   doc = document,
