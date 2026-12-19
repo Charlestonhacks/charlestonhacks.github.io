@@ -20,8 +20,8 @@ import {
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261220t';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isNewsletterInfrastructureUpdate } from './real-core.js?v=20261218t2';
+} from '/assets/js/events-core.js?v=20261220u';
+import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isNewsletterInfrastructureUpdate } from './real-core.js?v=20261220u';
 
 export { safeHttps };
 
@@ -44,7 +44,7 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220t'), fetchPage = (...args) => fetch(...args) } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261220u'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
