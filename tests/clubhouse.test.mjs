@@ -1341,15 +1341,17 @@ test('regional discovery includes SCRA and SC Commerce, parses their dated artic
  const now=Date.parse('2026-12-18T12:00:00Z');
  const description='A South Carolina technology development describes startup funding, product capabilities, research commercialization, and practical work across the state, with details that help founders and builders understand what is changing.';
  const listings={
-  'https://scra.org/stay-connected/news/':'<nav><a href="/about/">About South Carolina Research Authority</a></nav><a href="/six-more-tech-catalyst-fund-awards/">South Carolina Research Authority announces more technology startup awards</a>',
+  'https://scra.org/stay-connected/news/':'<nav><a href="/our-strategic-initiatives/">Our Strategic Initiatives</a></nav><a href="/six-more-tech-catalyst-fund-awards/">South Carolina Research Authority announces more technology startup awards</a>',
   'https://www.sccommerce.com/newsroom/all':'<nav><a href="/newsroom/all">All news and press releases</a></nav><a href="/newsroom/aithelite-selects-charleston-county-us-headquarters">AithELITE selects Charleston County for US headquarters</a>',
  };
  const pages={
   'https://scra.org/six-more-tech-catalyst-fund-awards/':'<meta property="og:description" content="'+description+'"><time datetime="2026-12-17T12:00:00Z"></time>',
   'https://www.sccommerce.com/newsroom/aithelite-selects-charleston-county-us-headquarters':'<meta property="og:description" content="'+description+'"><script type="application/ld+json">{"datePublished":"2026-12-18"}</script>',
  };
- const fetchPage=async(url)=>new Response(pages[url]||listings[url]||'',{status:200});
+ const fetched=[];
+ const fetchPage=async(url)=>{fetched.push(url);return new Response(pages[url]||listings[url]||'',{status:200});};
  const items=await collectRegionalNews(fetchPage,now);
+ assert.ok(!fetched.includes('https://scra.org/our-strategic-initiatives/'),'navigation links are not treated as article candidates');
  assert.ok(items.some(x=>x.publisher==='South Carolina Research Authority'&&x.dateTime==='2026-12-17'));
  assert.ok(items.some(x=>x.publisher==='South Carolina Department of Commerce'&&x.dateTime==='2026-12-18'));
  const many=Array.from({length:5},(_,i)=>({title:'Charleston technology story '+i,summary:description,dateTime:'2026-12-'+String(18-i).padStart(2,'0'),region:'Charleston',url:'https://example.org/story-'+i}));
