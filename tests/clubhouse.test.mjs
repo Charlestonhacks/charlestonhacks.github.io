@@ -14,14 +14,15 @@ import { createRegionalNewsHandler } from '../supabase/functions/newsletter-regi
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function harness({ identity = { state: 'visitor', name: '' }, events, needs, news, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {}, random = seeded() } = {}) {
+function harness({ identity = { state: 'visitor', name: '' }, events, needs, refreshNeeds, news, presence, saved = null, now = Date.parse('2026-12-14T15:00:00Z'), io = {}, random = seeded() } = {}) {
   const printed = [];
   let stored = saved;
   const store = { load: () => (stored ? JSON.parse(JSON.stringify(stored)) : null), save: (s) => { stored = JSON.parse(JSON.stringify(s)); }, clear: () => { stored = null; } };
   const snap = {
     identity: () => identity,
     events: () => events || { status: 'unavailable', featured: null, others: [] },
-    needs: () => needs || { status: 'unavailable', items: [] },
+    needs: () => (typeof needs === 'function' ? needs() : needs) || { status: 'unavailable', items: [] },
+    ...(refreshNeeds ? { refreshNeeds } : {}),
     news: () => news || { status: 'unavailable', items: [] },
     ...(presence ? { presence: () => presence } : {}),
   };
@@ -191,7 +192,7 @@ test('the Porch newspaper shows stories from the public news archive without lea
   assert.equal(rich.length, 1);
   assert.match(h.text(), /A CharlestonHacks story/);
   assert.match(h.text(), /Charleston City Paper/);
-  assert.equal(rich[0].parts.at(-1).href, story.url);
+  assert.equal(rich[0].parts.find(p=>p.href).href, story.url);
   assert.match(h.text(), /full archive/);
 
   const loading = harness({ news: { status: 'loading', items: [] } });
@@ -215,12 +216,14 @@ test('the pegboard shows published needs as external content with their own link
   begin(h); h.run('n'); h.run('e'); h.take(); h.run('needs');
   const rich = h.printed.filter((i) => i.kind === 'rich');
   assert.equal(rich.length, 1);
-  assert.equal(rich[0].parts.at(-1).href, 'https://example.org/a');
+  assert.equal(rich[0].parts.find(p=>p.href).href, 'https://example.org/a');
   const empty = harness({ needs: { status: 'ok', items: [] } });
   begin(empty); empty.run('n'); empty.run('e'); empty.take(); empty.run('needs');
   assert.match(empty.text(), /No needs are published right now/);
-  assert.match(empty.text(), /YOUR NEXT STEPS/);
-  assert.match(empty.text(), /private \[\[Trophy Case\|trophies\]\]/);
+  assert.match(empty.text(), /HAVE A PROBLEM TO SOLVE/);
+  assert.match(empty.text(), /Publish a community need/);
+  assert.match(empty.text(), /Yarn Wall/);
+  assert.doesNotMatch(empty.text(), /The Spark|The Connector|Trophy Case/);
 });
 
 test('doors only point at the fixed destinations', () => {
@@ -1383,7 +1386,26 @@ test('real Trophy Case opens privately without awarding game points; souvenirs s
   assert.match(h.text(),/lanyard/);
   assert.equal(opened,1);
   h.run('go to workshop'); h.take(); h.run('read pegboard');
-  assert.match(h.text(),/YOUR NEXT STEPS/);
-  assert.match(h.text(),/not a public trophy leaderboard/);
+  assert.match(h.text(),/HAVE A PROBLEM TO SOLVE/);
+  assert.doesNotMatch(h.text(),/The Spark|The Connector|Trophy Case/);
   h.run('trophies'); assert.equal(opened,2);
+});
+
+test('Pegboard asks for fresh published needs each opening and ignores a late reply after leaving', async()=>{
+  let snapshot={status:'ok',items:[]}, resolve, n=0;
+  const h=harness({saved:{v:1,name:'Sam',room:'workshop'},needs:()=>snapshot,refreshNeeds:()=>{n++;return new Promise(r=>resolve=r);}});
+  h.run('read pegboard'); await Promise.resolve(); assert.equal(n,1);
+  snapshot={status:'ok',items:[{title:'New request',summary:'Help',capabilities:['design'],actionLabel:'Respond',actionUrl:'https://example.org/need'}]};
+  resolve(); await new Promise(r=>setImmediate(r));
+  assert.match(h.text(),/New request/); assert.match(h.text(),/Find collaborators for these skills/);
+  h.take(); h.run('read pegboard'); await Promise.resolve(); assert.equal(n,2);
+  h.run('go to lobby'); h.take(); resolve(); await new Promise(r=>setImmediate(r));
+  assert.doesNotMatch(h.text(),/New request/);
+});
+test('YARN TEXT opens the text-first real collaborator view instead of printing fictional scores',()=>{
+  const calls=[];
+  const h=harness({saved:{v:1,name:'Sam',room:'lounge'},io:{yarnwall:{open:via=>calls.push(via)}}});
+  h.run('yarn text');
+  assert.deepEqual(calls,['text']);
+  assert.doesNotMatch(h.text(),/█/);
 });

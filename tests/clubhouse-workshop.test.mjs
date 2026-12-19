@@ -480,3 +480,16 @@ test('a passing read cannot replace the cached board or block an explicit questi
   assert.match(h.text(), /Explicit result/);
   assert.doesNotMatch(h.text(), /Late result/);
 });
+
+test('shared-project buttons resolve an exact project id outside the limited browse board without changing the board cache', async () => {
+  const c = fakeClient({ tables: {
+    community: call => call.ops.some(o => o[0] === 'maybeSingle') ? profileRow : { data: [], error: null },
+    projects: call => ({ data: call.ops.some(o => o[0] === 'eq' && o[1] === 'id' && o[2] === P2)
+      ? [{ id: P2, title: 'Older shared project', status: 'active', creator_id: OTHER }]
+      : [{ id: P1, title: 'Latest project', status: 'active', creator_id: OTHER }], error: null }),
+  } });
+  const data = createWorkshopData({ getClient: async () => c });
+  assert.equal((await data.loadBoard()).projects[0].id, P1);
+  assert.equal((await data.loadBoard(false, { projectId: P2 })).projects[0].id, P2);
+  assert.equal((await data.loadBoard()).projects[0].id, P1);
+});
