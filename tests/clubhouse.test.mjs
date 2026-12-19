@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
@@ -1232,4 +1232,26 @@ test('newsletter curation defaults to current, public, editorially useful materi
  assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
+});
+
+
+test('newsletter editorial source filter prefers concrete community capabilities over internal housekeeping', () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const detailed='Innovation Engine · merged 2026-12-18 · Added a project discovery workflow with clear descriptions, skills needed, and a direct way for members to express interest in joining.';
+ assert.equal(isSubstantiveCommunityBuild('Add a project discovery workflow', detailed), true);
+ assert.equal(isSubstantiveCommunityBuild('Retire the empty messages_backup table', 'After confirming zero rows, document schema dependencies and remove the unused table.'), false);
+ assert.equal(isSubstantiveCommunityBuild('Refactor internal source loading', 'Improve the internal loading path and add tests for the newsletter editor.'), false);
+ const sources=curateNewsletterSources({
+  devpost:[
+   {type:'Devpost project',title:'Title only project',detail:'',url:'https://devpost.com/software/title-only'},
+   {type:'Devpost project',title:'Described project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find a project where their skills are useful.',url:'https://devpost.com/software/described-project'}
+  ],
+  github:[
+   {type:'Build update',title:'Retire the empty messages_backup table',detail:'Innovation Engine · merged 2026-12-18 · After confirming zero rows, document schema dependencies and remove the unused table.',url:'https://github.com/example/repo/pull/1'},
+   {type:'Build update',title:'Add a project discovery workflow',detail:detailed,url:'https://github.com/example/repo/pull/2'},
+  ],
+  news:[{title:'Headline without reporting',summary:'',dateTime:'2026-12-10',url:'https://example.org/headline'}]
+ },now);
+ assert.deepEqual(sources.map(x=>x.title),['Described project','Add a project discovery workflow']);
+ assert.ok(!sources.some(x=>x.title==='Headline without reporting'));
 });
