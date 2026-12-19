@@ -1171,14 +1171,19 @@ test('newsletter event candidates stay within a 90-day editorial window', () => 
  assert.equal(isNewsletterEventInWindow(event('2026-12-01T12:00:00Z'), now), false);
  assert.equal(isNewsletterEventInWindow({ title: 'No date' }, now), false);
 });
-test('newsletter editor keeps the primary flow clear and moves secondary controls behind details', () => {
+test('newsletter editor supports a repeatable weekly one-button workflow with optional overrides', () => {
  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
- assert.match(html, /Gather &amp; write with Ama · Gemini Free/);
- assert.match(html, /Add a project from Devpost/);
- assert.match(html, /Other ways to start/);
+ const editor = readFileSync(new URL('../clubhouse/newsletter-editor.js', import.meta.url), 'utf8');
+ assert.match(html, /Create this week.s issue with Ama/);
+ assert.match(html, /Review sources \(optional\)/);
+ assert.match(html, /Add a project manually \(optional\)/);
  assert.match(html, /Editorial and privacy notes/);
  assert.match(html, /Ama gathers public project descriptions and substantive product build updates/);
  assert.match(html, /Newsletter and editorial-tooling changes are excluded/);
+ assert.doesNotMatch(html, /Other ways to start|newsletterAssemble|newsletterAiBrief|newsletterSave/);
+ assert.match(editor, /function scheduleSave/);
+ assert.match(editor, /weekOf:weekLabel\(\)/);
+ assert.match(editor, /newsletterSubject.*addEventListener\('input',scheduleSave\)/);
 });
 
 test('newsletter source filter excludes the exact merged newsletter-pipeline PRs and keeps product changes', () => {
