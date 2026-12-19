@@ -1051,7 +1051,7 @@ test('Ama prompt asks for an editorial thread, community relevance and nearby so
  assert.match(prompt, /Use a Devpost project description or a detailed public Build update/);
   assert.match(prompt, /Do not use newsletter production, Ama prompt changes, editorial tooling/);
  assert.match(prompt, /Treat events as practical service information/);
- assert.match(prompt, /News items contain headline and publication metadata only/);
+ assert.match(prompt, /A headline and publication date alone are not enough/);
  assert.match(prompt, /Do not force unrelated sources into a common theme/);
  assert.match(prompt, /https:\/\/charlestonhacks\.com\/news\/story\.html/);
 });
@@ -1206,7 +1206,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {title:'No link event',startDate:'2027-01-01T12:00:00Z',link:''},
   ],
   news:[
-   {title:'A current local story',date:'Dec 10, 2026',dateTime:'2026-12-10',publisher:'Local',url:'https://charlestonhacks.com/news/current'},
+   {title:'A current local story',summary:'A local article summary explains how a Charleston group is testing a public tool and what readers can learn from the reported work.',date:'Dec 10, 2026',dateTime:'2026-12-10',publisher:'Local',url:'https://charlestonhacks.com/news/current'},
    {title:'Old archive story',date:'May 2, 2024',dateTime:'2024-05-02',url:'https://charlestonhacks.com/news/old'},
    {title:'Undated story',url:'https://charlestonhacks.com/news/unknown'},
   ],
@@ -1219,17 +1219,17 @@ test('newsletter curation defaults to current, public, editorially useful materi
    {type:'Build update',number:637,title:'Give Ama real build stories and stricter evidence boundaries',detail:'CharlestonHacks site · merged 2026-12-18 · Changes the newsletter source curation, Ama editorial prompt and email drafting workflow.',url:'https://github.com/Charlestonhacks/repo/pull/637'},
    {type:'Build update',number:636,title:'Make Ama newsletter story-first and evidence-led',detail:'CharlestonHacks site · merged 2026-12-18 · Updates the newsletter prompt and source selection.',url:'https://github.com/Charlestonhacks/repo/pull/636'},
    {type:'Build update',title:'An old product improvement',detail:'Innovation Engine · merged 2026-09-01 · This older improvement had a long description but is outside the editorial window.',url:'https://github.com/Charlestonhacks/repo/pull/old'},
-   {type:'Release',title:'Public release',detail:'CharlestonHacks site · v1 · 2026-12-01',url:'https://github.com/Charlestonhacks/repo/releases/1'},
+   {type:'Release',title:'Launch public project finder',detail:'CharlestonHacks site · v1 · 2026-12-01 · Members can now browse public projects and contact teams directly.',url:'https://github.com/Charlestonhacks/repo/releases/1'},
    {type:'Release',title:'Old release',detail:'CharlestonHacks site · v0 · 2025-01-01',url:'https://github.com/Charlestonhacks/repo/releases/0'},
   ],
-  devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A useful thing',url:'https://devpost.com/software/a-project'}]
+  devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find projects where their skills are useful.',url:'https://devpost.com/software/a-project'}]
  },now);
  assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Public release','HarborHack']);
  assert.ok(!sources.some(x=>/Ama real build stories|newsletter story-first|More community involvement/.test(x.title)));
  assert.match(sources.find(x=>x.type==='From the Unclaimed').detail,/Next step: Volunteer for this project/);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
  assert.ok(!sources.some(x=>x.title.includes('Ama real build stories')));
- assert.match(sources.find(x=>x.type==='News').detail,/Headline only/);
+ assert.match(sources.find(x=>x.type==='News').detail,/A local article summary explains/);
  assert.ok(sources.every(x=>x.url.startsWith('https://')));
  assert.ok(sources.length<=10);
 });
