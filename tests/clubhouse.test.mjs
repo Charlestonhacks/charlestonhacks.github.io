@@ -823,7 +823,9 @@ test('review: the Guestbook is the one primary discussion place on the desk; the
 test('review: Hackathon and Hacker Theater are described as they are, under past events, not promoted', () => {
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
-  const past = d.slice(d.indexOf('<details class="desk-sec desk-past">'), d.indexOf('</details>'));
+  const pastStart = d.indexOf('<details class="desk-sec desk-past">');
+  assert.ok(pastStart >= 0, 'past events section exists');
+  const past = d.slice(pastStart, d.indexOf('</details>', pastStart));
   for (const id of ['ie-hackathon', 'hacker-theater']) {
     assert.ok(past.includes(`<li data-service="${id}">`), id + ' is under past events');
     assert.equal(deskService(id).group, 'past');
