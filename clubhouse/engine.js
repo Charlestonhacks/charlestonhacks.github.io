@@ -894,7 +894,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     const guides = {
       ama: { match: /community|needs?|problems?|pegboard/, needs: true },
       maya: { match: /hardware|electronics|radio|climate|sensors?/, command: 'projects hardware' },
-      dev: { match: /ai|bots?|web|code|software|python/, command: 'projects AI, web' },
+      dev: { match: /ai|bots?|web|code|software|python/, command: 'projects ai, web' },
       rosa: { match: /creative|art|design|music|ux|visual/, command: 'projects art, design, music' },
       theo: { match: /opportunit|startup|business|funding|pitch/, command: 'opportunities' },
       june: { match: /learn|beginner|web|games?|writing/, command: 'projects web, games, writing' },
