@@ -7,7 +7,7 @@ const SOURCES = [
   { publisher: 'South Carolina Department of Commerce', region: 'South Carolina', url: 'https://www.sccommerce.com/newsroom/all', host: 'www.sccommerce.com', priority: 1, articlePath: /^\/newsroom\/[a-z0-9-]+\/?$/i },
 ];
 const TOPICS = /\b(ai|artificial intelligence|software|startup|technology|tech company|cybersecurity|cyber|robotics|medtech|health tech|biomedical|research|innovation|engineering|data center|cloud|automation|digital|venture|funding|investment|semiconductor|manufacturing|energy technology|workforce|technology jobs)\b/i;
-const LOCAL = /\b(charleston|lowcountry|north charleston|mount pleasant|summerville|berkeley county|dorchester county|musc|college of charleston|citadel|scra|south carolina|sc launch|columbia|greenville|spartanburg|myrtle beach)\b/i;
+const LOCAL = /\b(charleston|lowcountry|north charleston|mount pleasant|summerville|berkeley county|dorchester county|musc|college of charleston|citadel)\b/i;
 const DAY = 86400000;
 const clean = (value) => String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;|&#34;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n,16))).replace(/\s+/g, ' ').trim();
 function meta(html, key) {
