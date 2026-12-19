@@ -1,0 +1,9 @@
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createRegionalNewsHandler } from "./handler.js";
+const auth={persistSession:false,autoRefreshToken:false};
+Deno.serve(createRegionalNewsHandler({
+ env:(name)=>Deno.env.get(name),
+ async authenticate(url,anon,token){const {data,error}=await createClient(url,anon,{auth}).auth.getUser(token);return error?null:data.user?.id??null;},
+ async isEditor(url,service,actor){const {data,error}=await createClient(url,service,{auth}).from("community").select("user_id,is_disabled,role,user_role").eq("user_id",actor).maybeSingle();if(error)return null;return !!data&&data.is_disabled!==true&&(String(data.role||"").toLowerCase()==="admin"||String(data.user_role||"").toLowerCase()==="admin");},
+ fetch,
+}));
