@@ -8,7 +8,8 @@ function normalize(value) {
   const skills = [];
   for (const raw of value.skills) {
     if (typeof raw !== 'string') continue;
-    const skill = raw.replace(/[\u0000-\u001f\[\]{}()<>|,]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const skill = raw.replace(/\s+/g, ' ').trim();
+    if (!/^[\p{L}\p{N} +#./&-]{1,40}$/u.test(skill)) continue;
     const key = skill.toLocaleLowerCase();
     if (!skill || seen.has(key)) continue;
     seen.add(key); skills.push(skill);
