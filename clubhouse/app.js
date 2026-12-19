@@ -14,6 +14,7 @@ import { createYarnWall } from './yarnwall-view.js?v=20261220y';
 import { createGuestbook } from './guestbook-view.js?v=20261220y';
 import { createAnalytics, identityExcluded } from './analytics.js?v=20261220y';
 import { createAccount, PROVIDERS } from './account.js?v=20261220y';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261220y';
 import { desk } from './desk-boot.js?v=20261220y';
 import { createTheremin } from './theremin.js?v=20261220y';
@@ -388,7 +389,7 @@ function switchSlot(next) {
 let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity-checking') { yarnWall.suspend(); }
-  if (what === 'identity') { trophies.identityChanged(); followAccount(); yarnWall.identityChanged(); }
+  if (what === 'identity') { trophies.identityChanged(); followAccount(); yarnWall.identityChanged(); resumeContinuationIfReady(); }
   renderSide();
   if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
@@ -495,6 +496,7 @@ const workshopUI = createWorkshopUI({
   needsCount: () => real.needs().items.length,
   onChange: () => renderSide(),
   onEvent: count,
+  onSignInIntent: (intent) => saveContinuation(intent),
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
@@ -586,6 +588,22 @@ desk.connect({
 returningVisit = !!game.state.name;
 
 
+let continuationPrompted = false;
+function resumeContinuationIfReady() {
+  const intent = readContinuation();
+  if (!intent) return;
+  const state = real.identity().state;
+  if (state === 'member') {
+    clearContinuation();
+    continuationPrompted = false;
+    note('HOST kept your collaborator search while you signed in. Here are the visible members who list exact or related skills.');
+    const command = continuationCommand(intent);
+    if (command) run(command);
+  } else if (state === 'no-profile' && !continuationPrompted) {
+    continuationPrompted = true;
+    note('Your collaborator search is saved for this tab. Finish your active member profile in Innovation Engine, then return here and HOST will continue.');
+  }
+}
 function run(text) {
   sound('key');
   // A tab left open (asleep, or it missed an update) catches up first, so the move
@@ -659,7 +677,8 @@ renderSide();
   if (result === 'signed-in') { authNote('Signed in. Welcome back.'); note('You\'re signed in. Welcome back to the Clubhouse.'); }
   if (result === 'failed') authNote('Sign-in could not be completed. Please try again.');
   if (result === 'cancelled') authNote('Sign-in was cancelled.');
-  real.start();
+  await real.start();
   presenceUI.start();
+  resumeContinuationIfReady();
 })();
 if (finePointer) cmd.focus();
