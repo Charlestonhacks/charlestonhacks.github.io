@@ -1287,16 +1287,20 @@ test('regional newsletter discovery keeps only dated, described tech stories and
   'https://www.charlestondigital.com/news':'<a href="/news/charleston-ai-lab">Charleston AI lab expands its applied research program</a>',
   'https://chsbusinessreport.com/section/technology':'<a href="/story/lowcountry-health-tech">Lowcountry health technology company launches new device platform</a>',
   'https://scbiz.com/category/technology-innovation/':'<a href="/story/statewide-cybersecurity">South Carolina cybersecurity research initiative adds university partners</a>',
+  'https://scra.org/stay-connected/news/':'<a href="/six-more-tech-catalyst-fund-awards/">South Carolina Research Authority announces more technology startup awards</a>',
+  'https://www.sccommerce.com/newsroom/all':'<a href="/newsroom/aithelite-selects-charleston-county-us-headquarters">AithELITE selects Charleston County for US headquarters</a>',
  };
  const articleHtml=(description,date)=>'<html><head><meta property="og:description" content="'+description+'"><meta property="article:published_time" content="'+date+'"></head></html>';
  const pages={
   'https://www.charlestondigital.com/news/charleston-ai-lab':articleHtml(summary('Charleston'), '2026-12-10T12:00:00Z'),
   'https://chsbusinessreport.com/story/lowcountry-health-tech':articleHtml(summary('Lowcountry'), '2026-12-17T12:00:00Z'),
   'https://scbiz.com/story/statewide-cybersecurity':articleHtml(summary('South Carolina'), '2026-12-18T08:00:00Z'),
+  'https://scra.org/six-more-tech-catalyst-fund-awards/':'<meta property="og:description" content="'+summary('South Carolina research')+'"><time datetime="2026-12-17T12:00:00Z"></time>',
+  'https://www.sccommerce.com/newsroom/aithelite-selects-charleston-county-us-headquarters':'<meta property="og:description" content="'+summary('Charleston')+'"><script type="application/ld+json">{"datePublished":"2026-12-18"}</script>',
  };
  const fetchPage=async(url)=>new Response(pages[url]||listings[url]||'',{status:200,headers:{'Content-Type':'text/html'}});
  const items=await collectRegionalNews(fetchPage,now);
- assert.equal(items.length,3);
+ assert.equal(items.length,5);
  assert.deepEqual(items.slice(0,2).map(x=>x.publisher),['Charleston Business Report','Charleston Digital']);
  assert.equal(items[2].region,'South Carolina');
  assert.ok(items.every(x=>x.type==='News'&&x.summary.length>=120&&x.dateTime&&x.url.startsWith('https://')));
@@ -1328,7 +1332,31 @@ test('regional source endpoint requires an authenticated CharlestonHacks adminis
  const response=await handler(request());
  assert.equal(response.status,200);
  assert.deepEqual((await response.json()).items,[]);
- assert.equal(sourceCalls,3,'only the three fixed source sections are fetched');
+ assert.equal(sourceCalls,5,'only the five fixed source sections are fetched');
+});
+
+
+
+test('regional discovery includes SCRA and SC Commerce, parses their dated articles, and expands the news shortlist', async () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const description='A South Carolina technology development describes startup funding, product capabilities, research commercialization, and practical work across the state, with details that help founders and builders understand what is changing.';
+ const listings={
+  'https://scra.org/stay-connected/news/':'<nav><a href="/our-strategic-initiatives/">Our Strategic Initiatives</a></nav><a href="/six-more-tech-catalyst-fund-awards/">South Carolina Research Authority announces more technology startup awards</a>',
+  'https://www.sccommerce.com/newsroom/all':'<nav><a href="/newsroom/all">All news and press releases</a></nav><a href="/newsroom/aithelite-selects-charleston-county-us-headquarters">AithELITE selects Charleston County for US headquarters</a>',
+ };
+ const pages={
+  'https://scra.org/six-more-tech-catalyst-fund-awards/':'<meta property="og:description" content="'+description+'"><time datetime="2026-12-17T12:00:00Z"></time>',
+  'https://www.sccommerce.com/newsroom/aithelite-selects-charleston-county-us-headquarters':'<meta property="og:description" content="'+description+'"><script type="application/ld+json">{"datePublished":"2026-12-18"}</script>',
+ };
+ const fetched=[];
+ const fetchPage=async(url)=>{fetched.push(url);return new Response(pages[url]||listings[url]||'',{status:200});};
+ const items=await collectRegionalNews(fetchPage,now);
+ assert.ok(!fetched.includes('https://scra.org/our-strategic-initiatives/'),'navigation links are not treated as article candidates');
+ assert.ok(items.some(x=>x.publisher==='South Carolina Research Authority'&&x.dateTime==='2026-12-17'));
+ assert.ok(items.some(x=>x.publisher==='South Carolina Department of Commerce'&&x.dateTime==='2026-12-18'));
+ const many=Array.from({length:5},(_,i)=>({title:'Charleston technology story '+i,summary:description,dateTime:'2026-12-'+String(18-i).padStart(2,'0'),region:'Charleston',url:'https://example.org/story-'+i}));
+ const curated=curateNewsletterSources({news:many},now);
+ assert.equal(curated.filter(x=>x.type==='News').length,5,'the editor can surface up to five distinct news stories');
 });
 
 test('weekly newsletter automatically includes verified regional reporting without adding editor controls', () => {
