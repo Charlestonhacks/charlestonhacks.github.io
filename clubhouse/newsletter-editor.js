@@ -1,4 +1,4 @@
-import { isNewsletterInfrastructureUpdate } from './real-core.js?v=20261220t';
+import { isNewsletterInfrastructureUpdate } from './real-core.js?v=20261218t2';
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
@@ -32,10 +32,16 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   return plain(n?.title) && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
  }).sort((a,b) => sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,2)
   .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.publisher,n.date,'Headline only; open the article before making claims about its contents.'].filter(Boolean).join(' · '), url:safeLink(n.url) }));
- const activeNeeds = needs.filter(n => plain(n?.title) && plain(n?.summary) && safeLink(n?.actionUrl))
-  .slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', ')].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
+ const activeNeeds = needs.filter(n => {
+  const action = plain(n?.actionLabel);
+  const url = safeLink(n?.actionUrl);
+  const path = url ? new URL(url).pathname : '';
+  return plain(n?.title) && plain(n?.summary) && action
+    && !/^(learn more|read more|view|details)$/i.test(action)
+    && url && path !== '/' && path !== '/index.html';
+ }).slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', '),'Next step: '+plain(n.actionLabel)].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
  const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && safeLink(x.url)).slice(0,2);
- const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && !isNewsletterInfrastructureUpdate(x.title, x.detail) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
+ const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && !isNewsletterInfrastructureUpdate(x.title, x.detail, { number: x.number }) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_BUILD_WINDOW_DAYS * DAY;
  })()).slice(0,2).map(x => ({ id:'build:'+x.url, type:'Build update', title:plain(x.title), detail:plain(x.detail).slice(0,1000), url:safeLink(x.url) }));
@@ -88,7 +94,7 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'Let this issue find its own organizing idea and vary its structure naturally. Do not force every possible section into every issue.',
   'Use a Devpost project description or a detailed public Build update as the basis for a reported story. A Build update may describe what changed in the product; it does not prove adoption, member response, impact, or outcomes.',
   'Do not use newsletter production, Ama prompt changes, editorial tooling, source curation, or email workflow changes as community stories. Those are internal publishing operations, not stories about what the community is making.',
-  'A From the Unclaimed item is a published community notice, not a reported story or evidence of broad public sentiment. State the request accurately and briefly. Never turn one notice into a claim that a wider group is calling for, discussing, or already doing something.',
+  'A From the Unclaimed item is an optional published community notice, not a reported story or evidence of broad public sentiment. Include it only when the source provides a specific next step with a non-generic action label and a direct destination. If the action is merely “Learn more” or points to a general homepage, omit it. State any eligible request accurately and briefly; never turn one notice into a claim about a wider group.',
   'If the packet contains only community notices, headlines, releases, and events, write a concise bulletin with those items clearly separated. Do not inflate a short notice into a reflective feature or invent a larger theme.',
   'Treat events as practical service information, not evidence for an essay about community spirit. Put them in a compact, clearly separate Coming up section after any substantive story.',
   'News items contain headline and publication metadata only, not article text. Never summarize the linked article, infer its findings, or use its headline as proof of a broader trend. Identify it as a story worth reading and link to it.',
