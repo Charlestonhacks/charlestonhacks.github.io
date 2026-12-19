@@ -6,13 +6,13 @@
   <meta name="robots" content="index, follow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self'; font-src 'self'; img-src 'self' data: https://mqbsjlgnsirqsmfnreqd.supabase.co/storage/v1/object/public/; connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev https://www.google-analytics.com https://api.github.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Member Portal · The Clubhouse · CharlestonHacks</title>
-  <meta name="description" content="The CharlestonHacks Member Portal: Innovation Engine, community chat, Discord, events and posters, news and more, inside the Clubhouse, a playable text-adventure home for Charleston's builders, hackers and makers.">
+  <title>The Clubhouse · Explore Charleston's Tech &amp; Creative Community</title>
+  <meta name="description" content="Explore Charleston's technology and creative community through a free-to-explore text adventure. Discover events, projects, community needs and ways to get involved.">
   <link rel="canonical" href="https://charlestonhacks.com/clubhouse/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://charlestonhacks.com/clubhouse/">
-  <meta property="og:title" content="CharlestonHacks Member Portal · The Clubhouse">
-  <meta property="og:description" content="Every CharlestonHacks member service in one place, inside a living text-adventure clubhouse.">
+  <meta property="og:title" content="The Clubhouse · CharlestonHacks">
+  <meta property="og:description" content="A public gathering place for Charleston's curious minds, builders and creatives. Discover real events, projects and ways to participate.">
   <meta property="og:image" content="https://charlestonhacks.com/images/websitepanel.webp">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#140c05">
@@ -25,7 +25,7 @@
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
   <div id="app">
     <main id="crt" aria-label="The Clubhouse text adventure">
-      <h1 class="sr">CharlestonHacks Member Portal: the Clubhouse</h1>
+      <h1 class="sr">The Clubhouse: explore Charleston's technology and creative community</h1>
       <div id="status">
         <span id="stRoom">The Clubhouse</span>
         <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk" aria-label="HOST — Member Desk" title="HOST — Member Desk">HOST</button>
@@ -34,7 +34,7 @@
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
       </div>
       <div id="out" role="log" aria-live="polite" aria-relevant="additions">
-        <noscript><p>The Clubhouse is the CharlestonHacks Member Portal. Its adventure needs JavaScript. Meanwhile: <a href="https://deckerd451.github.io/innovation-engine/">Innovation Engine</a>, <a href="/bbs.html">the BBS</a>, <a href="/news.html">News</a>, <a href="/Poster.html">event posters</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
+        <noscript><p>The Clubhouse welcomes everyone interested in Charleston's technology and creative community. Its adventure needs JavaScript. Meanwhile: <a href="https://deckerd451.github.io/innovation-engine/">Innovation Engine</a>, <a href="/bbs.html">the BBS</a>, <a href="/news.html">News</a>, <a href="/Poster.html">event posters</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
       </div>
       <div id="inrow">
         <label for="cmd"><span aria-hidden="true">&gt;</span><span class="sr">Command</span></label>
@@ -105,6 +105,8 @@
         <span class="host-screen" aria-hidden="true"><span class="host-eyes"><i></i><i></i></span><span class="host-mouth"></span></span>
         <h3 id="deskGuideTitle">What brings you to the Clubhouse today?</h3>
       </div>
+      <p class="legend">New here? You do not need to be a CharlestonHacks member to explore. Choose what interests you, or browse real community events. Some ways to participate require sign-in.</p>
+      <p><button type="button" class="link" data-host-events>Discover community events</button></p>
       <div class="host-intents" role="group" aria-label="Choose an intention">
         <button type="button" data-host-intent="curiosity" aria-pressed="false" aria-controls="hostCuriosity">I'm curious about something.</button>
         <button type="button" data-host-intent="connection" aria-pressed="false" aria-controls="hostConnection">I'd like to meet someone.</button>
@@ -141,7 +143,7 @@
       <p id="hostWalkNote" class="legend" hidden>Room activities are available once your adventure is ready. The member services and direct links still work.</p>
     </section>
     <div id="deskServices">
-    <p class="legend">Every CharlestonHacks member service, one tap each. No puzzles needed.</p>
+    <p class="legend">Explore real community events, projects and CharlestonHacks services. No puzzles needed. Some activities require sign-in.</p>
     <section class="desk-sec" aria-labelledby="deskAcctH"><h3 id="deskAcctH">Your account</h3>
       <p id="deskWho" class="line">Checking sign-in…</p>
       <p id="deskSignin" class="auth-row" hidden><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
