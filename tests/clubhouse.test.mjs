@@ -116,6 +116,10 @@ test('each Clubhouse character has a distinct real-world discovery route', () =>
     ['bit', 'skills in demand', 'skills'],
     ['leo', 'music projects', 'projects music, audio, hardware'],
   ]) {
+    // Each command advances the simulated world; restore the fixture so the
+    // character under test is still in the lobby when the question is asked.
+    h.game.load(saved);
+    h.take();
     h.run(`ask ${character} about ${topic}`);
     assert.deepEqual(commands.at(-1), [expected, expected], character + ' should hand off to the right existing Workshop view');
   }
