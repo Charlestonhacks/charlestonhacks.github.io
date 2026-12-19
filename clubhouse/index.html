@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220u">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261220v">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -277,26 +277,20 @@
     <p class="newsletter-intro">Ama gathers the current public stories, finds a thread, and writes the issue. You review and approve.</p>
 
     <section class="newsletter-section">
-      <div class="newsletter-section-head"><h3>Today's dispatch</h3><button type="button" id="newsletterRefresh">Refresh sources</button></div>
+      <div class="newsletter-section-head"><h3>This week's issue</h3></div>
       <p class="newsletter-hint">Ama gathers public project descriptions and substantive product build updates, plus current notices, reading links and upcoming events. Newsletter and editorial-tooling changes are excluded. You do not need to select sources.</p>
       <div class="newsletter-actions newsletter-primary-actions">
-        <button type="button" id="newsletterGenerate">Gather &amp; write with Ama · Gemini Free</button>
+        <button type="button" id="newsletterGenerate">Create this week's issue with Ama · Gemini Free</button>
       </div>
       <details class="newsletter-tools">
-        <summary>Review or adjust the sources Ama selected</summary>
+        <summary>Review sources (optional)</summary>
+        <div class="newsletter-actions"><button type="button" id="newsletterRefresh">Refresh sources</button></div>
         <div id="newsletterSources" class="newsletter-sources"><p>Open the desk to gather current public material.</p></div>
-      </details>
-      <details class="newsletter-tools">
-        <summary>Other ways to start</summary>
-        <div class="newsletter-actions">
-          <button type="button" id="newsletterAssemble">Assemble a simple draft</button>
-          <button type="button" id="newsletterAiBrief">Copy AI writing brief</button>
-        </div>
       </details>
     </section>
 
     <details class="newsletter-section newsletter-devpost-section">
-      <summary class="newsletter-detail-title">Add a project from Devpost</summary>
+      <summary class="newsletter-detail-title">Add a project manually (optional)</summary>
       <p class="newsletter-hint">Open a public gallery, then add a project by its title and public project URL. No scraping or participant-profile collection.</p>
       <div class="newsletter-devpost-browser">
         <label class="newsletter-field">Gallery<select id="newsletterDevpostGallery">
@@ -319,22 +313,20 @@
     </details>
 
     <section class="newsletter-section">
-      <h3>2. Review the issue</h3>
+      <h3>Review and finish</h3>
       <label class="newsletter-field">Subject<input id="newsletterSubject" maxlength="180" type="text"></label>
       <label class="newsletter-field">Newsletter<textarea id="newsletterBody" rows="14" maxlength="30000" placeholder="Ama’s draft will appear here. Edit it before use."></textarea></label>
       <details class="newsletter-preview"><summary>Fact-check notes · editor only</summary><pre id="newsletterFactCheck">No fact-check notes yet.</pre></details>
       <div class="newsletter-actions">
-        <button type="button" id="newsletterSave">Save draft</button>
         <button type="button" id="newsletterCopyEmail">Copy for Mailchimp</button>
-        <button type="button" id="newsletterCopyWeb">Copy web text</button>
+        <button type="button" id="newsletterCopyWeb">Copy web version</button>
       </div>
       <p id="newsletterStatus" class="newsletter-status" role="status">Drafts stay in this browser. Nothing is published or sent.</p>
     </section>
-    <details class="newsletter-preview"><summary>Preview issue</summary><pre id="newsletterPreview"></pre></details>
     <details class="newsletter-footnote-details"><summary>Editorial and privacy notes</summary><p class="newsletter-footnote">Only selected public source items are sent to Gemini. Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Member stories and project spotlights require opt-in. Drafts stay in this browser. There is no Mailchimp connection, automatic publication or sending.</p></details>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261220u"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261220u"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261220v"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261220v"></script>
 </body>
 </html>
