@@ -55,8 +55,17 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   .map(e => ({ id:'event:'+(e.link||e.title), type:'Event', title:plain(e.title), detail:[e.when,e.location].filter(Boolean).join(' · '), url:safeLink(e.link) }));
  // Project descriptions and detailed public build records lead. Published needs remain short notices;
  // headlines/releases are supporting context and events stay last.
- return [...projects,...recentBuilds,...activeNeeds,...recentNews,...recentReleases,...upcoming]
-  .slice(0,Math.max(1,Math.min(12,limit)));
+ // A story may arrive through more than one public feed. Keep its strongest first
+ // appearance and prevent the same link or near-identical headline appearing twice.
+ const seenUrls=new Set(),seenTitles=new Set(),unique=[];
+ for(const item of [...projects,...recentBuilds,...activeNeeds,...recentNews,...recentReleases,...upcoming]){
+  const url=safeLink(item.url),key=url?url.replace(/\/$/,'').toLowerCase():'';
+  const title=plain(item.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if((key&&seenUrls.has(key))||(title&&seenTitles.has(title)))continue;
+  if(key)seenUrls.add(key);if(title)seenTitles.add(title);
+  unique.push(item);
+ }
+ return unique.slice(0,Math.max(1,Math.min(12,limit)));
 }
 
 /** Keep the editorial event list timely; allow a short look-back for ongoing events. */
@@ -102,6 +111,10 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'Release notes may explain a concrete capability, but a tag, version number, or release announcement alone is not a story. Never infer adoption, impact, or outcomes from release notes.',
   'Do not force unrelated sources into a common theme. If the sources do not genuinely connect, keep them separate. If there is no detailed project or build material, write a short, useful dispatch of verified notices rather than a reflective essay about technology, creativity, or belonging.',
   'Lead with a concrete detail, not a general meditation. Avoid generic nonprofit language, invented community sentiment, and generic calls to action.',
+  'Give the issue one clear centerpiece: choose the strongest reported story and develop it once. Do not repeat the lead headline, facts, link, or paraphrase under Worth reading, In case you missed it, or any other section.',
+  'Use Worth reading only for genuinely separate stories from different source URLs. If there is only one substantive story, let it stand alone; do not manufacture a second reading item. Prefer one or two distinct developments over a crowded list, and do not repeat the same company, event, or announcement in multiple sections.',
+  'When several news items are available, look for meaningful variety in subject and publisher rather than selecting multiple versions of the same announcement. Keep the local angle clear, but do not treat two outlets repeating one press release as two independent developments.',
+  'When a source gives a number for a proposed office, investment, or plan, do not imply local hiring, job creation, adoption, or impact unless the source explicitly quantifies it. Keep editorial questions visibly framed as questions, not conclusions.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
   'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
   'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
