@@ -1231,7 +1231,7 @@ test('newsletter curation defaults to current, public, editorially useful materi
   ],
   devpost:[{id:'devpost:1',type:'Devpost project',title:'A project',detail:'A team built a public tool that helps local groups coordinate volunteers and lets members find projects where their skills are useful.',url:'https://devpost.com/software/a-project'}]
  },now);
- assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','A useful community need','A current local story','Launch public project finder','HarborHack']);
+ assert.deepEqual(sources.map(x=>x.title),['A project','A detailed product improvement','Launch public project finder','A useful community need','A current local story','HarborHack']);
  assert.ok(!sources.some(x=>/Ama real build stories|newsletter story-first|More community involvement/.test(x.title)));
  assert.match(sources.find(x=>x.type==='From the Unclaimed').detail,/Next step: Volunteer for this project/);
  assert.match(sources.find(x=>x.type==='Build update').detail,/direct way for members to express interest/);
@@ -1356,7 +1356,7 @@ test('regional discovery includes SCRA and SC Commerce, parses their dated artic
  assert.ok(items.some(x=>x.publisher==='South Carolina Department of Commerce'&&x.dateTime==='2026-12-18'));
  const many=Array.from({length:5},(_,i)=>({title:'Charleston technology story '+i,summary:description,dateTime:'2026-12-'+String(18-i).padStart(2,'0'),region:'Charleston',url:'https://example.org/story-'+i}));
  const curated=curateNewsletterSources({news:many},now);
- assert.equal(curated.filter(x=>x.type==='News').length,5,'the editor can surface up to five distinct news stories');
+ assert.equal(curated.filter(x=>x.type==='News').length,4,'the editor reserves space for projects and community needs instead of letting news dominate');
 });
 
 test('weekly newsletter automatically includes verified regional reporting without adding editor controls', () => {
