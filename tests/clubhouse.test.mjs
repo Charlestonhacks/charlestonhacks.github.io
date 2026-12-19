@@ -9,6 +9,8 @@ import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
+import { collectRegionalNews } from '../supabase/functions/newsletter-regional-sources/core.js';
+import { createRegionalNewsHandler } from '../supabase/functions/newsletter-regional-sources/handler.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1255,4 +1257,64 @@ test('newsletter editorial source filter prefers concrete community capabilities
  },now);
  assert.deepEqual(sources.map(x=>x.title),['Described project','Add a project discovery workflow']);
  assert.ok(!sources.some(x=>x.title==='Headline without reporting'));
+});
+
+
+test('regional newsletter discovery keeps only dated, described tech stories and ranks Charleston before statewide coverage', async () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const summary=(place)=>`${place} technology company is expanding its software and engineering work. The development includes new capabilities, local jobs, and research partnerships that could matter to people building products across the region.`;
+ const listings={
+  'https://www.charlestondigital.com/news':'<a href="/news/charleston-ai-lab">Charleston AI lab expands its applied research program</a>',
+  'https://chsbusinessreport.com/section/technology':'<a href="/story/lowcountry-health-tech">Lowcountry health technology company launches new device platform</a>',
+  'https://scbiz.com/category/technology-innovation/':'<a href="/story/statewide-cybersecurity">South Carolina cybersecurity research initiative adds university partners</a>',
+ };
+ const articleHtml=(description,date)=>'<html><head><meta property="og:description" content="'+description+'"><meta property="article:published_time" content="'+date+'"></head></html>';
+ const pages={
+  'https://www.charlestondigital.com/news/charleston-ai-lab':articleHtml(summary('Charleston'), '2026-12-10T12:00:00Z'),
+  'https://chsbusinessreport.com/story/lowcountry-health-tech':articleHtml(summary('Lowcountry'), '2026-12-17T12:00:00Z'),
+  'https://scbiz.com/story/statewide-cybersecurity':articleHtml(summary('South Carolina'), '2026-12-18T08:00:00Z'),
+ };
+ const fetchPage=async(url)=>new Response(pages[url]||listings[url]||'',{status:200,headers:{'Content-Type':'text/html'}});
+ const items=await collectRegionalNews(fetchPage,now);
+ assert.equal(items.length,3);
+ assert.deepEqual(items.slice(0,2).map(x=>x.publisher),['Charleston Business Report','Charleston Digital']);
+ assert.equal(items[2].region,'South Carolina');
+ assert.ok(items.every(x=>x.type==='News'&&x.summary.length>=120&&x.dateTime&&x.url.startsWith('https://')));
+ assert.ok(items[0].detail===undefined);
+});
+
+test('regional newsletter discovery rejects stale, undated, thin, and non-tech pages', async () => {
+ const now=Date.parse('2026-12-18T12:00:00Z');
+ const listing='<a href="/story/stale-tech">Charleston technology project update</a><a href="/story/no-date">Charleston software company update</a><a href="/story/thin">AI startup update</a>';
+ const html={
+  'https://www.charlestondigital.com/news':listing,
+  'https://www.charlestondigital.com/story/stale-tech':'<meta property="og:description" content="A sufficiently long description about a Charleston software company and its new platform, engineering team, and product development work across the region."><meta property="article:published_time" content="2025-01-01">',
+  'https://www.charlestondigital.com/story/no-date':'<meta property="og:description" content="A sufficiently long description about a Charleston software company and its new platform, engineering team, and product development work across the region.">',
+  'https://www.charlestondigital.com/story/thin':'<meta property="og:description" content="AI startup."><meta property="article:published_time" content="2026-12-17">',
+ };
+ const fetchPage=async(url)=>new Response(html[url]||'',{status:200});
+ assert.deepEqual(await collectRegionalNews(fetchPage,now),[]);
+});
+
+test('regional source endpoint requires an authenticated CharlestonHacks administrator and makes no AI calls', async () => {
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service'};
+ const request=()=>new Request('https://project.supabase.co/functions/v1/newsletter-regional-sources',{method:'POST',headers:{Origin:'https://charlestonhacks.com',Authorization:'Bearer token','Content-Type':'application/json'},body:'{}'});
+ let sourceCalls=0;
+ const deps={env:(name)=>env[name],authenticate:async()=> 'member-id',isEditor:async()=>true,fetch:async()=>{sourceCalls++;return new Response('',{status:200});}};
+ const denied=createRegionalNewsHandler({...deps,isEditor:async()=>false});
+ assert.equal((await denied(request())).status,403);
+ assert.equal(sourceCalls,0);
+ const handler=createRegionalNewsHandler(deps);
+ const response=await handler(request());
+ assert.equal(response.status,200);
+ assert.deepEqual((await response.json()).items,[]);
+ assert.equal(sourceCalls,3,'only the three fixed source sections are fetched');
+});
+
+test('weekly newsletter automatically includes verified regional reporting without adding editor controls', () => {
+ const editor=readFileSync(new URL('../clubhouse/newsletter-editor.js',import.meta.url),'utf8');
+ assert.match(editor,/functions\.invoke\('newsletter-regional-sources'/);
+ assert.match(editor,/news:\[\.\.\./);
+ assert.match(editor,/regionalStatus==='loading'/);
+ assert.match(editor,/charleston\|lowcountry/i);
 });

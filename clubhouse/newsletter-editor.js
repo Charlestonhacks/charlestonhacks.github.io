@@ -31,8 +31,8 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   const date = sourceDate(n?.dateTime || n?.date);
   const summary = plain(n?.summary || n?.description);
   return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
- }).sort((a,b) => sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,2)
-  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
+ }).sort((a,b) => ((/charleston|lowcountry/i.test(b.region||'')?2:/south carolina/i.test(b.region||'')?1:0)-(/charleston|lowcountry/i.test(a.region||'')?2:/south carolina/i.test(a.region||'')?1:0)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,3)
+  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
   const url = safeLink(n?.actionUrl);
@@ -116,7 +116,7 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
 export function createNewsletterDesk({doc=document,snapshot,identity,getClient}) {
  const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
  const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),factCheck=$ (doc,'newsletterFactCheck');
- const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],loaded=false,generationBusy=false,saveTimer=null;
+ const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],regionalNews=[],regionalStatus='idle',regionalPromise=null,loaded=false,generationBusy=false,saveTimer=null;
  const weekOf=(date=new Date())=>{const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;};
  const weekLabel=(date=new Date())=>dateLabel(weekOf(date));
   function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
@@ -127,7 +127,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{};
   const curated=curateNewsletterSources({
    events:ev.status==='ok'?(ev.all||[]):[],
-   news:news.status==='ok'?(news.items||[]):[],
+   news:[...(news.status==='ok'?(news.items||[]):[]),...regionalNews],
    needs:needs.status==='ok'?(needs.items||[]):[],
    github:gh.status==='ok'?(gh.items||[]):[],
    devpost:devpostItems,
@@ -148,8 +148,26 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   if(!items.length){const p=doc.createElement('p');p.textContent='Try again later or add a public Devpost project. The desk will not pad the newsletter with stale material.';list.appendChild(p);}
   items.forEach(item=>{const label=doc.createElement('label');label.className='newsletter-source';const check=doc.createElement('input');check.type='checkbox';check.checked=true;check.addEventListener('change',()=>{if(!check.checked){selected.delete(item.id);return;}if(selected.size>=12){check.checked=false;status.textContent='Choose up to 12 source items for one issue.';return;}selected.add(item.id);});const content=doc.createElement('span');const h=doc.createElement('strong');h.textContent=item.type+': '+item.title;const d=doc.createElement('small');d.textContent=item.detail||'No additional details supplied by source.';content.append(h,d);if(item.url){const a=doc.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';content.appendChild(a);}label.append(check,content);check.disabled=generationBusy;list.appendChild(label);});
  }
- function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}if(!who.isAdmin){status.textContent='The Editor’s Desk is limited to CharlestonHacks administrators.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);}renderSources();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';const savedWeek=saved.weekOf||dateLabel(saved.savedAt);status.textContent='Your saved draft'+(savedWeek?' for the week of '+savedWeek:'')+' is loaded. Changes save automatically on this device. Generate again to replace it with this week’s issue.';}else if(!loaded)status.textContent='Ready for this week. Ama will gather current public sources automatically.';loaded=true;}
- $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',renderSources);
+ async function refreshRegionalNews(){
+  if(regionalPromise)return regionalPromise;
+  const who=identity();
+  if(!who||who.state!=='member'||!who.isAdmin)return;
+  regionalStatus='loading';
+  status.textContent='Checking Charleston and South Carolina tech news…';
+  regionalPromise=(async()=>{
+   try{
+    const sb=await getClient();
+    const {data,error}=await sb.functions.invoke('newsletter-regional-sources',{body:{}});
+    if(error||!Array.isArray(data?.items))throw error||new Error('Regional sources unavailable');
+    regionalNews=data.items.filter(x=>x&&typeof x.title==='string'&&typeof x.summary==='string'&&x.summary.length>=120&&typeof x.url==='string'&&/^https:\/\//i.test(x.url));
+    regionalStatus='ok';
+   }catch(_){regionalNews=[];regionalStatus='unavailable';}
+   finally{regionalPromise=null;renderSources();}
+  })();
+  return regionalPromise;
+ }
+ function open(){const who=identity();dialog.showModal();if(!who||who.state!=='member'){status.textContent='Sign in with an active CharlestonHacks member account to use the editorial desk.';return;}if(!who.isAdmin){status.textContent='The Editor’s Desk is limited to CharlestonHacks administrators.';return;}const saved=read();if(saved&&!loaded){devpostItems=(Array.isArray(saved.devpostProjects)?saved.devpostProjects:[]).map(x=>validDevpostProject({title:x.title,url:x.url,description:x.detail})).filter(Boolean);}renderSources();refreshRegionalNews();if(saved&&!loaded){subject.value=saved.subject||'';body.value=saved.body||'';if(factCheck)factCheck.textContent=saved.factCheck||'';const savedWeek=saved.weekOf||dateLabel(saved.savedAt);status.textContent='Your saved draft'+(savedWeek?' for the week of '+savedWeek:'')+' is loaded. Changes save automatically on this device. Generate again to replace it with this week’s issue.';}else if(!loaded)status.textContent='Ready for this week. Ama will gather current public sources automatically.';loaded=true;}
+ $(doc,'newsletterDeskClose').addEventListener('click',()=>dialog.close());$(doc,'newsletterRefresh').addEventListener('click',()=>{renderSources();refreshRegionalNews();});
  $(doc,'newsletterDevpostOpen').addEventListener('click',()=>{const target=$(doc,'newsletterDevpostGallery').value;const allowed=['https://innovation-engine.devpost.com/project-gallery','https://harborhack-2026.devpost.com/project-gallery','https://harborhack-24.devpost.com/project-gallery','https://hackops.devpost.com/project-gallery','https://hack-nights.devpost.com/project-gallery','https://charlestonhacks-hfg.devpost.com/project-gallery','https://charlestonhacksharborhack.devpost.com/project-gallery'];if(allowed.includes(target))window.open(target,'_blank','noopener,noreferrer');});
  $(doc,'newsletterDevpostForm').addEventListener('submit',(event)=>{event.preventDefault();const item=validDevpostProject({title:$(doc,'newsletterDevpostTitle').value,url:$(doc,'newsletterDevpostUrl').value,description:$(doc,'newsletterDevpostDescription').value});if(!item){status.textContent='Enter a title and a valid public Devpost project URL (devpost.com/software/…).';return;}if(devpostItems.some(x=>x.url===item.url)){status.textContent='That Devpost project is already in this issue’s source list.';return;}if(selected.size>=20){status.textContent='Choose up to 12 source items for one issue.';return;}devpostItems.push(item);selected.add(item.id);$(doc,'newsletterDevpostTitle').value='';$(doc,'newsletterDevpostUrl').value='';$(doc,'newsletterDevpostDescription').value='';renderSources();scheduleSave();status.textContent='Devpost project added for this issue.';});
  $(doc,'newsletterGenerate').addEventListener('click',async()=>{
@@ -158,7 +176,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient})
   // Rebuild from the latest feed snapshot. The editor can open before the async
   // public feeds finish loading, so never treat that first empty snapshot as final.
   renderSources();
-  const feedsLoading=()=>['events','news','needs','github'].some(key=>snapshot()?.[key]?.status==='loading');
+  const feedsLoading=()=>['events','news','needs','github'].some(key=>snapshot()?.[key]?.status==='loading')||regionalStatus==='loading';
   if(feedsLoading()){
    setGenerationBusy(true);
    status.textContent='Waiting for the public sources to finish loading…';
