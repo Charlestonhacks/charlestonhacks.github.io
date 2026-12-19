@@ -219,6 +219,8 @@ def main():
         for cmd in ['sam', 'skip']:
             page.fill('#cmd', cmd); page.press('#cmd', 'Enter'); page.wait_for_timeout(200)
         deploy(NEW2)
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(1200); page.keyboard.press('Escape'); page.wait_for_timeout(200)
         for cmd in ['lantern hour', 'panel', 'quit', 'help']:
             page.fill('#cmd', cmd); page.press('#cmd', 'Enter'); page.wait_for_timeout(250)
