@@ -255,7 +255,7 @@ export function balanceCommunityEvents(events) {
   const groups = new Map();
   events.forEach(function (event) {
     const host = event.hostName || (function () {
-      try { return new URL(event.link).hostname.replace(/^www\\./, ''); }
+      try { return new URL(event.link).hostname.replace(/^www\./, ''); }
       catch (_) { return 'Other organizers'; }
     })();
     if (!groups.has(host)) groups.set(host, []);
