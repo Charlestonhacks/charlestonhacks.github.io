@@ -81,8 +81,21 @@ test('character discovery is reached from an in-room conversation or a direct qu
 
 test('each Clubhouse character has a distinct real-world discovery route', () => {
   const commands = [];
+  const routedCommands = new Set([
+    'projects hardware',
+    'projects ai, web',
+    'projects art, design, music',
+    'opportunities',
+    'projects web, games, writing',
+    'skills',
+    'projects music, audio, hardware',
+  ]);
   const io = { workshop: {
-    command: (normalized, source) => { commands.push([normalized, source]); return 'handled'; },
+    command: (normalized, source) => {
+      if (!routedCommands.has(normalized)) return null;
+      commands.push([normalized, source]);
+      return 'handled';
+    },
     discover: () => {},
   } };
   const npc = Object.fromEntries(['ama', 'maya', 'dev', 'rosa', 'theo', 'june', 'bit', 'leo'].map((id) => [id, { room: 'lobby' }]));
