@@ -83,6 +83,8 @@ def main():
         page.click('#yarnwall button[data-filter="real"]'); page.wait_for_timeout(300)
         check('Sign in to see your real connections' in page.inner_text('#ywStatus'), 'visitor: the Real filter explains sign-in')
         page.keyboard.press('Escape'); page.emulate_media(reduced_motion='reduce')
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page); page.click('#yarnwall button[data-filter="all"]'); page.wait_for_timeout(500)
         check(page.locator('#yarnwall .yw-node').count() >= 2 and spacing(page) >= 90, f'with reduced motion too (closest pair {spacing(page):.0f} px apart)')
         tables = set(page.evaluate('window.__tables'))
@@ -93,6 +95,8 @@ def main():
         # Member on desktop
         ctx, page, errors, outside = cp.page_for(b, MEMBER)
         start(page)
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen')
         wall_ready(page)
         page.wait_for_function('document.querySelectorAll("#yarnwall .yw-member").length >= 2', timeout=5000)
@@ -146,6 +150,8 @@ def main():
         check(page.locator('#yarnwall').is_hidden(), 'then the wall')
         check(page.evaluate('document.activeElement && document.activeElement.id') == 'yarnOpen', 'focus returns to the button that opened it')
         # Talk to a character from the wall runs the game command
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page)
         page.locator('#yarnwall .yw-character').first.click(); page.wait_for_timeout(200)
         page.click('#ywDetail button:has-text("Talk to")'); page.wait_for_timeout(300)
@@ -187,6 +193,8 @@ def main():
         # Lifecycle: nothing real survives a close, a reopen never shows old connections, late results are dropped
         ctx, page, errors, outside = cp.page_for(b, MEMBER)
         start(page)
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page)
         page.wait_for_function('document.querySelectorAll("#yarnwall .yw-member").length >= 2', timeout=5000)
         page.locator('#yarnwall .yw-member').first.click(); page.wait_for_timeout(200)
@@ -195,6 +203,8 @@ def main():
         check(page.locator('#yarnwall .yw-node').count() == 0 and page.locator('#ywList li').count() == 0 and page.inner_text('#ywDetail') == '', 'closing clears the board, the list and the details')
         # Grace's connection ends; the next opening is slow to load. Old yarn must never show meanwhile.
         page.evaluate(f"window.__fake.ws.connections = window.__fake.ws.connections.filter((c) => c.to_user_id !== '{GRACE}'); window.__fake.ws.delay = {{ connections: 1500 }}")
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(500)
         check(page.locator('#yarnwall .yw-member').count() == 0 and 'Unspooling' in page.inner_text('#ywStatus'), 'a reopened wall shows no real yarn until it is fetched again')
         page.wait_for_timeout(1800)
@@ -202,10 +212,14 @@ def main():
         check(not any(x.startswith('Grace') for x in ls) and any(x.startswith('Linus') for x in ls), f'fresh data only: {ls}')
         # Close while loading; the late answer is dropped.
         page.keyboard.press('Escape'); page.wait_for_timeout(100)
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(200); page.keyboard.press('Escape'); page.wait_for_timeout(2000)
         check(page.locator('#yarnwall').is_hidden() and page.locator('#yarnwall .yw-node').count() == 0, 'a load that finishes after closing draws nothing')
         # Revalidate before acting: the connection ends while its details are open.
         page.evaluate("window.__fake.ws.delay = {}")
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page)
         page.wait_for_function('document.querySelectorAll("#yarnwall .yw-member").length >= 1', timeout=5000)
         page.locator('#yarnwall .yw-member').first.click(); page.wait_for_timeout(200)
@@ -221,6 +235,8 @@ def main():
         page.evaluate("window.__fake.tables.community = { id: '77777777-7777-4777-8777-777777777777', name: 'Ben Test', is_disabled: false }; window.__fake.ws.connections = []; window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })")
         page.wait_for_timeout(800)
         check(page.locator('#yarnwall').is_hidden() and page.locator('#yarnwall .yw-node').count() == 0 and page.locator('#ywList li').count() == 0, 'an account switch closes the wall and clears it')
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page)
         check(not any('real member' in x for x in labels(page)), "the new account never sees the old account's yarn")
         check(not errors and not outside, f'lifecycle: no errors {errors} {outside}')
@@ -231,6 +247,8 @@ def main():
         start(page)
         held = []
         page.route('**/clubhouse/vendor/d3-yarn.js*', lambda route: held.append(route))  # hold the request, without blocking
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); page.wait_for_timeout(400)
         page.keyboard.press('Escape'); page.wait_for_timeout(100)
         check(len(held) == 1, 'the d3 bundle was requested and is still on its way')
@@ -239,6 +257,8 @@ def main():
         page.unroute('**/clubhouse/vendor/d3-yarn.js*')
         page.wait_for_timeout(1200)
         check(page.locator('#yarnwall').is_hidden() and page.locator('#yarnwall .yw-node').count() == 0, 'a late d3 bundle draws nothing on a closed wall')
+        if not page.locator('#yarnOpen').is_visible():
+            page.locator('details:has(#yarnOpen) > summary').click()
         page.click('#yarnOpen'); wall_ready(page)
         check(page.locator('#yarnwall .yw-node').count() >= 1, 'and the next opening draws normally')
         check(not errors and not outside, f'late d3: no errors {errors} {outside}')
