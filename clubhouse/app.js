@@ -594,6 +594,11 @@ function resumeContinuationIfReady() {
   if (!intent) return;
   const state = real.identity().state;
   if (state === 'member') {
+    if (game.mode !== 'normal') {
+      if (!continuationPrompted) note('Your collaborator search is saved. Finish the Clubhouse introduction first; HOST will continue automatically.');
+      continuationPrompted = true;
+      return;
+    }
     clearContinuation();
     continuationPrompted = false;
     note('HOST kept your collaborator search while you signed in. Here are the visible members who list exact or related skills.');
@@ -610,6 +615,7 @@ function run(text) {
   // isn't applied to an old adventure or typed into a new game by mistake.
   if (catchUp()) { note('(That move was not made. Type it again if you still want it.)'); return; }
   game.run(text); renderSide();
+  if (game.mode === 'normal') resumeContinuationIfReady();
 }
 const history = []; let hi = 0;
 cmd.addEventListener('keydown', (e) => {
