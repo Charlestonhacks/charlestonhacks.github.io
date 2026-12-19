@@ -463,7 +463,7 @@ test('with the Guestbook: the terminal opens it here, and members get no BBS lin
   assert.match(h.text(), /green \{terminal\} glows with the community Guestbook/);
   h.run('x terminal'); h.run('bbs');
   assert.equal(opened.length, 2, 'the terminal and BBS open the Guestbook');
-  ['doors', 'help', 'real'].forEach((c) => h.run(c));
+  ['doors', 'help', 'all commands', 'real'].forEach((c) => h.run(c));
   assert.ok(!/\(\([^)]*\|bbs\)\)/.test(h.text()), 'no BBS door in the lounge, doors, help or REAL');
   assert.match(h.text(), /GUESTBOOK, ENGINE/);
 });
