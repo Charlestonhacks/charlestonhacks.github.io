@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221b';
-import { createSolo } from './lantern.js?v=20261221b';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221b';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221b';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221c';
+import { createSolo } from './lantern.js?v=20261221c';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221c';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221c';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -533,7 +533,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(r.name, 'room');
     if (!lit()) { out('It is very dark. Somewhere close by, something hums a dial-up handshake. A grue would prefer you came back with a light.'); realHere(); return; }
     if (full || S.verbose) out(r.d());
-    if (S.room !== 'lobby') out('The Member Desk is in the lobby. Type DESK to open it from anywhere in the Clubhouse.', 'amb');
     visible().filter((id) => !O[id].fixed && !O[id].quiet && where(id) === S.room).forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     visible().filter((id) => O[id].quiet && where(id) === S.room && S.room !== 'workshop').forEach((id) => out(`You see the {${O[id].n[0]}} here.`));
     here().forEach((p) => out(`[[${N(p)}|talk to ${p.id}]] is here, ${p.now}.`));
