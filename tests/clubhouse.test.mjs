@@ -79,6 +79,36 @@ test('character discovery is reached from an in-room conversation or a direct qu
   assert.equal(calls[1].current(), false);
 });
 
+test('each Clubhouse character has a distinct real-world discovery route', () => {
+  const commands = [];
+  const io = { workshop: {
+    command: (normalized, source) => { commands.push([normalized, source]); return 'handled'; },
+    discover: () => {},
+  } };
+  const npc = Object.fromEntries(['ama', 'maya', 'dev', 'rosa', 'theo', 'june', 'bit', 'leo'].map((id) => [id, { room: 'lobby' }]));
+  const h = harness({ io, needs: { status: 'ready', items: [] }, saved: { v: 1, name: 'Sam', room: 'lobby', npc } });
+
+  h.run('talk ama');
+  assert.match(h.text(), /community needs/);
+  h.take();
+  h.run('ask ama about community needs');
+  assert.match(h.text(), /THE PEGBOARD/);
+  h.take();
+
+  for (const [character, topic, expected] of [
+    ['maya', 'hardware projects', 'projects hardware'],
+    ['dev', 'AI and web projects', 'projects AI, web'],
+    ['rosa', 'creative projects', 'projects art, design, music'],
+    ['theo', 'opportunities', 'opportunities'],
+    ['june', 'learning projects', 'projects web, games, writing'],
+    ['bit', 'skills in demand', 'skills'],
+    ['leo', 'music projects', 'projects music, audio, hardware'],
+  ]) {
+    h.run(`ask ${character} about ${topic}`);
+    assert.deepEqual(commands.at(-1), [expected, expected], character + ' should hand off to the right existing Workshop view');
+  }
+});
+
 test('Lost + Found returns reveal character stories and keep track of objects still out', () => {
   const saved = { v: 1, name: 'Sam', room: 'lobby', npc: { june: { room: 'lounge' } } };
   const h = harness({ saved });
