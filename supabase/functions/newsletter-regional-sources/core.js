@@ -56,6 +56,10 @@ function articleRecord(html, link, source, now) {
 async function readPage(fetchPage, url) {
   const response = await fetchPage(url, { headers: { Accept: 'text/html,application/xhtml+xml' }, redirect: 'follow', signal: AbortSignal.timeout(7000) });
   if (!response?.ok) throw new Error('Source unavailable');
+  if (response.url) {
+    const requested = new URL(url), finalUrl = new URL(response.url);
+    if (finalUrl.protocol !== 'https:' || finalUrl.hostname !== requested.hostname) throw new Error('Unexpected redirect host');
+  }
   const length = Number(response.headers?.get?.('content-length') || 0);
   if (length > 1_500_000) throw new Error('Source too large');
   const html = await response.text();
@@ -67,7 +71,7 @@ export async function collectRegionalNews(fetchPage, now = Date.now()) {
   const results = await Promise.all(SOURCES.map(async (source) => {
     try {
       const listing = await readPage(fetchPage, source.url);
-      const links = articleLinks(listing, source).slice(0,5);
+      const links = articleLinks(listing, source).slice(0,4);
       const articles = await Promise.all(links.map(async (link) => {
         try { return articleRecord(await readPage(fetchPage, link.url), link, source, now); }
         catch { return null; }
