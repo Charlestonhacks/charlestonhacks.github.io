@@ -23,7 +23,7 @@ def main():
             ctx, page, errors, outside = cp.page_for(b, gp.VISITOR, mobile=mobile)
             tag = 'phone' if mobile else 'desktop'
             cp.type_cmds(page, ['sam', 'skip'])
-            score0 = page.inner_text('#stScore')
+            score0 = page.locator('#stScore').text_content()
             check('BRING COMPANY' not in cp.out_text(page) and 'dark' not in page.inner_text('#stRoom').lower(), f'{tag}: nothing changes in the Clubhouse until someone chooses it')
             cp.type_cmds(page, ['lantern hour'])
             t = cp.out_text(page)
@@ -41,7 +41,7 @@ def main():
             check('THE BACK ROOM became' in cp.out_text(page), f'{tag}: READY opens the room')
             page.locator('#out button.k[data-c="keep postcard"]').last.click(); page.wait_for_timeout(200)
             page.locator('#chips button', has_text='QUIT').click(); page.wait_for_timeout(300)
-            check(page.inner_text('#stScore') == score0, f'{tag}: no points ({score0})')
+            check(page.locator('#stScore').text_content() == score0, f'{tag}: no points ({score0})')
             check(page.locator('#chips button', has_text='LOOK').count() == 1 and 'PANEL' not in [c.inner_text() for c in page.locator('#chips button').all()], f'{tag}: back to the ordinary Clubhouse')
             writes = [x for x in page.evaluate('window.__writes || []')] if page.evaluate('typeof window.__writes') != 'undefined' else []
             check(not writes and not outside, f'{tag}: no writes or outside requests: {writes} {outside[:2]}')

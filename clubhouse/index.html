@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261221e">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261221f">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -30,7 +30,6 @@
         <span id="stRoom">The Clubhouse</span>
         <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk" aria-label="HOST — Member Desk" title="HOST — Member Desk">HOST</button>
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
-        <span id="stScore"></span>
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
       </div>
       <div id="out" role="log" aria-live="polite" aria-relevant="additions">
@@ -84,6 +83,12 @@
         <p id="trophyControls"><button id="trophyShow" type="button" class="link" hidden>Show my trophies</button> <button id="trophyRefresh" type="button" class="link" hidden>Refresh</button> <button id="trophyHide" type="button" class="link" hidden>Hide</button> <button id="trophySignin" type="button" class="link" data-c="sign in" hidden>Sign in to see your trophies</button></p>
       </section>
       <details class="box"><summary>Yarn Wall</summary><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></details>
+      <details class="box" id="adventureProgress">
+        <summary>Adventure progress</summary>
+        <p id="stScore" class="line"></p>
+        <p id="stRank" class="line"></p>
+        <p class="legend">Only for your optional, browser-local adventure. Points and rank are not a measure of your community participation.</p>
+      </details>
       <details class="box" id="panelSettings">
         <summary>Settings &amp; privacy</summary>
         <section>
@@ -108,6 +113,8 @@
         <span class="host-screen" aria-hidden="true"><span class="host-eyes"><i></i><i></i></span><span class="host-mouth"></span></span>
         <h3 id="deskGuideTitle">What brings you to the Clubhouse today?</h3>
       </div>
+      <p id="hostNextEvent" class="line" hidden><span id="hostNextEventText"></span></p>
+      <p id="hostNeedsText" class="line" hidden></p>
       <p class="legend">New here? You do not need to be a CharlestonHacks member to explore. Choose what interests you, or browse real community events. Some ways to participate require sign-in.</p>
       <p><button type="button" class="link" data-host-events>Discover community events</button></p>
       <details class="desk-sec">
@@ -139,7 +146,6 @@
         <h4 tabindex="-1">Start with a conversation.</h4>
         <p>HOST: "The Lounge is a good place to start. You can see your connections on the Yarn Wall, or discover people at real events through Nearify."</p>
         <div class="host-actions"><button type="button" class="host-action" data-go="lounge">Visit the Lounge</button><button type="button" class="host-action" data-guide-run="yarn wall">Open the Yarn Wall</button><a href="https://nearify.org/" target="_blank" rel="noopener noreferrer">Open Nearify ↗<span class="sr"> (opens in a new tab)</span></a></div>
-        <div id="hostNextEvent" class="host-next-event" hidden><p id="hostNextEventText"></p><button type="button" class="link" data-host-events>See the calendar</button></div>
       </div>
       <div class="host-answer" id="hostCreation" data-host-answer="creation" hidden>
         <h4 tabindex="-1">Make a beginning.</h4>
@@ -349,7 +355,7 @@
     <details class="newsletter-footnote-details"><summary>Editorial and privacy notes</summary><p class="newsletter-footnote">Only selected public source items are sent to Gemini. Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Member stories and project spotlights require opt-in. Drafts stay in this browser. There is no Mailchimp connection, automatic publication or sending.</p></details>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261221e"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261221e"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261221f"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261221f"></script>
 </body>
 </html>

@@ -123,7 +123,6 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
   #inrow { padding: 8px 14px; }
   #chips { padding: 4px 12px 10px; }
   #panelBtn { display: inline-block; }
-  #stScore { display: none; }
   #side { position: fixed; inset: auto 0 0 0; max-height: 82dvh; z-index: 20; background: #0b0603; border-top: 2px solid var(--line); padding: 12px 12px max(12px, env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .2s ease; visibility: hidden; box-shadow: 0 -20px 40px #000c; }
   body.panel-open #side { transform: none; visibility: visible; }
 }
@@ -299,8 +298,6 @@ body.desk-open { overflow: hidden; }
 .host-answer p { margin: 0 0 12px; }
 .host-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .host-actions a { padding: 5px 0; min-height: 44px; }
-.host-next-event { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; }
-.host-next-event p { margin-bottom: 4px; }
 .desk [hidden] { display: none !important; }
 @media (max-width: 420px) { .desk-title-detail { font-size: 17px; } .host-welcome h3 { font-size: 24px; } .host-actions { align-items: flex-start; flex-direction: column; } }
 .desk-sec { border-top: 1px dashed var(--line); padding: 8px 0 4px; }

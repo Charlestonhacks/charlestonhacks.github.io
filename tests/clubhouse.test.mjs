@@ -297,6 +297,9 @@ test('adventure state persists between visits and restart clears it', () => {
   const b = harness({ saved });
   b.game.boot();
   assert.match(b.text(), /Welcome back, sam/);
+  assert.doesNotMatch(b.text(), /Welcome back[^\n]*(?:Score:|Rank:)/);
+  b.take(); b.run('score');
+  assert.match(b.text(), /Your score is \d+ of \d+, in \d+ moves\. Rank:/);
   assert.equal(b.game.state.loc.drink0, 'me');
   b.run('restart'); b.run('yes');
   assert.equal(b.stored().name, null);
@@ -523,7 +526,7 @@ test('presence has a one-line browser switch that leaves gameplay alone', () => 
 });
 
 /* ---------------- the Clubhouse as the Member Portal (desk.js, desk-ui.js, hub.html) */
-import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, HOST_WORDS, hostIntent, eventContext, service as deskService } from '../clubhouse/desk.js';
+import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, HOST_WORDS, hostIntent, hostBriefing, eventContext, service as deskService } from '../clubhouse/desk.js';
 import vm from 'node:vm';
 import { createDeskUI } from '../clubhouse/desk-ui.js';
 
@@ -681,6 +684,26 @@ test('the combined desk defaults to direct services and offers five optional, ac
   for (const href of ['/experimental.html?returnTo=clubhouse', 'https://nearify.org/', '/clubhouse/innovation-engine.html', '/news.html?returnTo=clubhouse']) assert.ok(guide.includes('href="' + href + '"'), href);
 });
 
+test('HOST greets visitors with only the available public calendar and published needs', () => {
+  const featured = { title: 'Community Coffee', when: 'Friday', isCharlestonHacks: false };
+  const items = [{ title: 'Help with a website', organization: 'Community studio' }];
+  const both = { event: 'On the calendar: Community Coffee · Friday', need: 'Published community need: Help with a website · Community studio' };
+  assert.deepEqual(hostBriefing({ status: 'ok', featured }, { status: 'ok', items }), both);
+  assert.deepEqual(hostBriefing({ status: 'ok', featured: null, all: [featured] }, { status: 'ok', items }), both);
+  assert.deepEqual(hostBriefing({ status: 'partial', featured }, { status: 'unavailable', items }), { event: both.event, need: '' });
+  assert.deepEqual(hostBriefing({ status: 'unavailable', featured }, { status: 'ok', items }), { event: '', need: both.need });
+  assert.deepEqual(hostBriefing({ status: 'loading', featured }, { status: 'loading', items }), { event: '', need: '' });
+  assert.deepEqual(hostBriefing({ status: 'ok', featured: null, recent: featured }, { status: 'ok', items: [] }), { event: '', need: '' });
+  assert.deepEqual(hostBriefing(), { event: '', need: '' });
+  let greetings = 0;
+  const first = harness({ io: { hostGreeting: () => greetings++ } });
+  begin(first);
+  const returning = harness({ saved: first.stored(), io: { hostGreeting: () => greetings++ } });
+  returning.game.boot();
+  assert.equal(greetings, 2, 'first and returning visits both greet');
+  assert.match(returning.text(), /Welcome back, sam/);
+});
+
 test('desk UI switches views, keeps static access on failure, and acts only on explicit clicks', () => {
   const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
   const events = {}, calls = [], nav = [], writes = [];
@@ -696,7 +719,7 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
       return Object.hasOwn(this.dataset, field) ? this : null;
     },
   });
-  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText deskH-happening'.split(' ').map(id => [id, node()]));
+  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
   const dialog = ids.desk;
   const answers = intents.map(hostAnswer => node({ hostAnswer }));
   const choices = intents.map(hostIntent => node({ hostIntent }));
@@ -718,6 +741,8 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   assert.ok(classes.has('desk-open'));
   desk.fail();
   assert.equal(ids.deskNote.hidden, false);
+  assert.equal(ids.hostNextEvent.hidden, true);
+  assert.equal(ids.hostNeedsText.hidden, true);
   click(modes[0]); click(choices[3]);
   assert.equal(ids.deskGuide.hidden, false);
   assert.equal(ids.deskServices.hidden, true);
@@ -731,11 +756,21 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   assert.equal(ids.deskServices.hidden, false);
   assert.ok(answers.every(a => a.hidden));
   let walk = false;
-  desk.connect({ identity: () => ({ state: 'visitor' }), events: () => ({ status: 'ok', featured: { title: 'Hack Night', when: 'Thursday', isCharlestonHacks: true } }), canWalk: () => walk, run: c => calls.push(c), onSignOut() {} });
+  let needs = { status: 'loading', items: [] };
+  desk.connect({ identity: () => ({ state: 'visitor' }), events: () => ({ status: 'ok', featured: { title: 'Hack Night', when: 'Thursday', isCharlestonHacks: true } }), needs: () => needs, canWalk: () => walk, run: c => calls.push(c), onSignOut() {} });
   desk.open('guide', 'connection');
   assert.equal(ids.deskNote.hidden, true);
   assert.match(ids.hostNextEventText.textContent, /Hack Night/);
   assert.equal(ids.hostNextEvent.hidden, false);
+  assert.equal(ids.hostNeedsText.hidden, true);
+  needs = { status: 'ok', items: [{ title: 'Help with a website', organization: 'Community studio' }] };
+  desk.render();
+  assert.equal(ids.hostNeedsText.hidden, false);
+  assert.match(ids.hostNeedsText.textContent, /Help with a website/);
+  needs = { status: 'unavailable', items: [] };
+  desk.render();
+  assert.equal(ids.hostNeedsText.hidden, true);
+  assert.equal(ids.hostNeedsText.textContent, '');
   click(node({ hostEvents: '' }));
   assert.equal(ids.deskServices.hidden, false);
   assert.ok(ids['deskH-happening'].focused);

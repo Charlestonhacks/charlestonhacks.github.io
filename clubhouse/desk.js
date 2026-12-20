@@ -100,6 +100,17 @@ export const DESK_WORDS = /^(desk|member desk|the desk|open desk|open the desk|p
 /** HOST's optional guide, from anywhere; DESK still goes directly to member services. */
 export const HOST_WORDS = /^(host|guide me|ask host for help|open host)$/;
 
+/** A short greeting from the already-loaded public feeds, not from account,
+ * presence or message history. Loading, failed and empty feeds supply no claims.
+ * The featured event is not necessarily the first in chronological order. */
+export function hostBriefing(events, needs) {
+  const e = ['ok', 'partial'].includes(events?.status) ? (events.featured || events.all?.[0] || events.others?.[0]) : null;
+  const n = needs?.status === 'ok' && Array.isArray(needs.items) ? needs.items[0] : null;
+  const event = e?.title && e.when ? `On the calendar: ${e.title} · ${e.when}` : '';
+  const need = n?.title ? `Published community need: ${n.title}${n.organization ? ' · ' + n.organization : ''}` : '';
+  return { event, need };
+}
+
 /** Map a known conversational topic to a fixed guide choice. Unknown topics open
  * the question rather than triggering an arbitrary command or a recommendation. */
 export function hostIntent(topic) {
