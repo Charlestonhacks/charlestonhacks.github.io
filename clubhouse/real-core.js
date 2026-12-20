@@ -42,7 +42,7 @@ export function nearifyEventAction(value, phase) {
 }
 
 // The fragment is a hint, not trusted event metadata or an attendance claim.
-// Resolve it exclusively against the public calendar we already have.
+// Resolve it against the public calendar first; the archive adapter can verify older public events.
 export function nearifyHandoff(hash) {
   const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   if (!p.has('event')) return null;

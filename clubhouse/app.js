@@ -3,28 +3,29 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221g';
-import { createReal, safeHttps } from './real.js?v=20261221g';
-import { createPresenceUI } from './presence-ui.js?v=20261221g';
-import { createPresenceStory } from './presence-story.js?v=20261221g';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221g';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261221g';
-import { createWorkshopUI } from './workshop-ui.js?v=20261221g';
-import { createYarnWall } from './yarnwall-view.js?v=20261221g';
-import { createGuestbook } from './guestbook-view.js?v=20261221g';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261221g';
-import { createAccount, PROVIDERS } from './account.js?v=20261221g';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221g';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221g';
-import { desk } from './desk-boot.js?v=20261221g';
-import { hostBriefing } from './desk.js?v=20261221g';
-import { nearifyHandoff, eventConversation as chooseEventConversation } from './real-core.js?v=20261221g';
-import { createTheremin } from './theremin.js?v=20261221g';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221g';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221g';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221g';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261221g';
-import { createTrophyCase } from './trophies.js?v=20261221g';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221h';
+import { createReal, safeHttps } from './real.js?v=20261221h';
+import { createPresenceUI } from './presence-ui.js?v=20261221h';
+import { createPresenceStory } from './presence-story.js?v=20261221h';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221h';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261221h';
+import { createWorkshopUI } from './workshop-ui.js?v=20261221h';
+import { createYarnWall } from './yarnwall-view.js?v=20261221h';
+import { createGuestbook } from './guestbook-view.js?v=20261221h';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261221h';
+import { createAccount, PROVIDERS } from './account.js?v=20261221h';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221h';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221h';
+import { desk } from './desk-boot.js?v=20261221h';
+import { hostBriefing } from './desk.js?v=20261221h';
+import { nearifyHandoff, eventConversation as chooseEventConversation } from './real-core.js?v=20261221h';
+import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221h';
+import { createTheremin } from './theremin.js?v=20261221h';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221h';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221h';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221h';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261221h';
+import { createTrophyCase } from './trophies.js?v=20261221h';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -110,11 +111,32 @@ function note(text) { print({ kind: 'text', text, cls: 'amb' }); }
 // One welcome line, updated in place as the existing public feeds settle.
 // Provider text stays plain text rather than being parsed as adventure commands.
 let greetingText;
-const eventHandoff = nearifyHandoff(window.location.hash);
-let conversationLine, conversationKey;
+// Preserve only the public event reference during an explicitly initiated
+// Clubhouse sign-in. The existing, allowlisted OAuth callback stays unchanged.
+const fragmentHandoff = nearifyHandoff(window.location.hash);
+let restoredHandoff = null;
+try { restoredHandoff = takeEventHandoff(window.sessionStorage, window.location.search); } catch (_) {}
+const eventHandoff = fragmentHandoff || restoredHandoff;
+if (!fragmentHandoff && restoredHandoff) {
+  try {
+    const url = new URL(window.location.href);
+    url.hash = new URLSearchParams({ event: restoredHandoff.id, ...(restoredHandoff.slug ? { slug: restoredHandoff.slug } : {}) }).toString();
+    window.history.replaceState(window.history.state, '', url.href);
+  } catch (_) {}
+}
+let conversationLine, conversationKey, archivedEvent = null, archiveStarted = false;
 function renderEventConversation() {
   if (!conversationLine || !out.contains(conversationLine)) return;
-  const e = chooseEventConversation(real.events(), eventHandoff);
+  const events = real.events();
+  const current = chooseEventConversation(events, eventHandoff);
+  if (eventHandoff?.id && !current && !archiveStarted && events.status !== 'loading') {
+    archiveStarted = true;
+    loadArchivedNearifyEvent(eventHandoff).then(event => {
+      archivedEvent = event;
+      renderEventConversation();
+    });
+  }
+  const e = current || archivedEvent;
   const summary = e
     ? (e.phase === 'after' ? `After ${e.title} · ${e.when}. What ideas did the event spark? Share a thought in the community Guestbook.`
       : e.phase === 'during' ? `Happening now: ${e.title} · ${e.when}. Meet in person; choose who to reconnect with in Nearify.`
@@ -482,13 +504,13 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221g')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221h')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221g')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221h')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -570,7 +592,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221g')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221h')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -581,7 +603,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221g')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221h')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -590,7 +612,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221g')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221h')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });
@@ -624,8 +646,10 @@ async function startSignIn(provider) {
   if (!PROVIDERS[provider]) return;
   document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = true; });
   authNote(`Opening ${PROVIDERS[provider]} sign-in… Your adventure is saved and you'll come straight back here.`);
+  try { rememberEventHandoff(window.sessionStorage, eventHandoff); } catch (_) {}
   const r = await account.signIn(provider);
   if (!r.ok) {
+    try { rememberEventHandoff(window.sessionStorage, null); } catch (_) {}
     document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = false; });
     authNote('Sign-in could not start. Please try again.');
   }
