@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { archivedEventCard, loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff, isCharlestonHacksEvent as archivePartnerEvent } from '../clubhouse/nearify-archive.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
@@ -1537,6 +1537,29 @@ test('Lounge arrival invites event conversation without changing adventure navig
   assert.equal(calls, 1);
   h.run('look'); assert.equal(calls, 1);
   h.run('east'); h.run('west'); assert.equal(calls, 2);
+});
+
+test('workspace returns carry only the public event reference, including from explicit OAuth', () => {
+  const id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144';
+  const handoff = nearifyHandoff('#event=' + id + '&slug=show-tell&token=private');
+  const fragment = '#event=' + id + '&slug=show-tell';
+  assert.equal(eventHandoffFragment(handoff), fragment);
+  assert.equal(eventHandoffFragment({ ...handoff, guest_token: 'private' }), fragment);
+  assert.equal(eventHandoffFragment({ id: 'bad', slug: 'javascript:bad' }), '');
+  assert.equal(eventHandoffFragment(null), '');
+  assert.deepEqual(nearifyHandoff(eventHandoffFragment({slug: 'public-event'})), { id: '', slug: 'public-event' });
+  const values = new Map();
+  const storage = { getItem: k => values.get(k) || null, setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) };
+  const now = 1000000;
+  rememberWorkspaceEvent(storage, handoff, now);
+  assert.deepEqual(takeWorkspaceEvent(storage, now + 10, now + 500), handoff);
+  assert.equal(takeWorkspaceEvent(storage, now + 10, now + 500), null, 'consumed once');
+  rememberWorkspaceEvent(storage, handoff, now);
+  assert.equal(takeWorkspaceEvent(storage, null, now + 500), null, 'no OAuth return marker');
+  rememberWorkspaceEvent(storage, handoff, now);
+  assert.equal(takeWorkspaceEvent(storage, now + 20000, now + 30000), null, 'other sign-in attempt');
+  rememberWorkspaceEvent(storage, handoff, now);
+  assert.equal(takeWorkspaceEvent(storage, now + 10, now + 600001), null, 'expired');
 });
 
 test('archived Nearify handoff preserves specific old event context using public source attribution', async () => {

@@ -11,6 +11,8 @@
  * The Clubhouse page itself keeps frame-src 'none'; only this page may frame Innovation Engine.
  */
 
+import { nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent } from './real-core.js?v=20261221l';
+
 const IE_ORIGIN = 'https://deckerd451.github.io';
 const IE_URL = IE_ORIGIN + '/innovation-engine/';
 const EVENT_CONTEXT_KEY = 'ch:portal-event-context';
@@ -24,8 +26,33 @@ const noProfile = $('wsNoProfile');
 let ready = false;
 let checked = false; // until portal-auth-bridge.js reports, show "checking" rather than a sign-in prompt to members
 
-// Arriving back from sign-in: the return marker has done its job.
-try { localStorage.removeItem(RETURN_KEY); } catch (_) {}
+// Preserve the originating public event when returning through the visible
+// back link. This stays in the wrapper URL (not the iframe, account or
+// IE event-context message). A normal workspace visit has no event fragment.
+const directEvent = nearifyHandoff(window.location.hash);
+let oauthEvent = null;
+try {
+  oauthEvent = takeWorkspaceEvent(window.sessionStorage, localStorage.getItem(RETURN_KEY));
+  localStorage.removeItem(RETURN_KEY);
+} catch (_) {}
+const returnEvent = directEvent || oauthEvent;
+const returnFragment = eventHandoffFragment(returnEvent);
+if (returnFragment) {
+  document.querySelector('.ws-back').href = '/clubhouse/' + returnFragment;
+  if (!directEvent) {
+    try {
+      const url = new URL(window.location.href);
+      url.hash = returnFragment;
+      window.history.replaceState(window.history.state, '', url.href);
+    } catch (_) {}
+  }
+}
+// Capture only an explicit existing sign-in button press, before the bridge
+// performs its unchanged allowlisted OAuth redirect.
+gate.addEventListener('click', e => {
+  if (!e.target.closest('[data-portal-provider]')) return;
+  try { rememberWorkspaceEvent(window.sessionStorage, returnEvent); } catch (_) {}
+}, true);
 
 export function readEventContext(storage = localStorage, now = Date.now()) {
   try {

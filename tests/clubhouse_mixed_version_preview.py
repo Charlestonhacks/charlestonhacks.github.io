@@ -425,6 +425,47 @@ def main():
         print('PASS two tabs: idle, focus, old revision-only writes and flushes stay quiet; real movement and reset synchronize once')
         ctx.close()
 
+        # A transient calendar failure must recover in the same visit, not
+        # remain cached as unavailable until the visitor reloads the site.
+        deploy(NEW)
+        ctx = b.new_context()
+        ctx.add_init_script("""window.__fake = {session: null, tables: {published_community_needs: []}};
+            const nativeTimeout = window.setTimeout.bind(window);
+            window.setTimeout = (fn, ms, ...args) =>
+                nativeTimeout(fn, ms >= 12000 && ms <= 18000 ? 2500 : ms, ...args);
+        """)
+        requests = []
+        recovery_event = {'title': 'CharlestonHacks: Recovery Coffee',
+                          'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z'}
+        def recover_calendar(route):
+            url = route.request.url
+            if url.startswith('https://charlestonhacks-events.dmhamilton1.workers.dev'):
+                requests.append(url)
+                if len(requests) == 1:
+                    return route.fulfill(status=503, headers={'Access-Control-Allow-Origin': '*'})
+                return route.fulfill(json={'events': [recovery_event]}, headers={'Access-Control-Allow-Origin': '*'})
+            if '/assets/data/events.json' in url:
+                return route.abort()
+            if url.startswith(base.rsplit('/clubhouse/', 1)[0] + '/'):
+                return route.continue_()
+            if url.startswith('https://esm.sh/@supabase/supabase-js'):
+                return route.fulfill(content_type='application/javascript', body=FAKE_SUPABASE,
+                                     headers={'Access-Control-Allow-Origin': '*'})
+            return route.abort()
+        ctx.route('**/*', recover_calendar)
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base)
+        page.locator('#nextEvent', has_text='Calendar unreachable right now.').wait_for(timeout=10000)
+        page.locator('#nextEvent', has_text='Recovery Coffee').wait_for(timeout=15000)
+        assert len(requests) == 2, 'one bounded retry recovers the feed'
+        page.locator('#deskBtn').click()
+        page.locator('#deskEvents', has_text='Recovery Coffee').wait_for()
+        assert not errors, errors
+        print('PASS calendar recovery: transient primary/fallback failure recovers automatically in panel and Member Desk')
+        ctx.close()
+
         # An unavailable archive resolves cleanly (no endless loading or false event attribution).
         deploy(NEW)
         ctx = b.new_context()
@@ -468,6 +509,8 @@ def main():
                 return route.continue_()
             if url.startswith('https://esm.sh/@supabase/supabase-js'):
                 return route.fulfill(content_type='application/javascript', body=mock_client, headers=cors)
+            if url == 'https://deckerd451.github.io/innovation-engine/':
+                return route.fulfill(content_type='text/html', body='<h1>Fixture Innovation Engine</h1>')
             if url.startswith('https://provider.test/authorize?'):
                 query = parse_qs(urlparse(url).query)
                 assert query['provider'] == ['google'] and query['redirect_to'] == [base]
@@ -502,6 +545,19 @@ def main():
         page.get_by_role('button', name='Close the Guestbook').click()
         assert not errors, errors
         print('PASS synthetic OAuth round trip: exact archived event and member Guestbook restored, nothing posted')
+        # A real signed-in portal navigation keeps the visit's event reference
+        # on the wrapper and visible back link, never on the embedded IE URL.
+        portal = page.locator('#side').get_by_role('link', name='Innovation Engine', exact=True)
+        portal.click()
+        page.locator('#portal-account-name', has_text='Ada Test').wait_for(timeout=15000)
+        assert page.url == base + 'innovation-engine.html#event=' + auth_id + '&slug=' + auth_slug
+        page.frame_locator('#portal-buildspace-frame').get_by_role('heading', name='Fixture Innovation Engine').wait_for()
+        assert page.locator('#portal-buildspace-frame').get_attribute('src') == 'https://deckerd451.github.io/innovation-engine/'
+        page.get_by_role('link', name='← Back to the Clubhouse').click()
+        page.locator('#eventReturnCard', has_text='Synthetic Show & Tell').wait_for(timeout=15000)
+        assert page.url == handoff_url and page.locator('#eventReturnCard').count() == 1
+        assert not errors, errors
+        print('PASS Innovation Engine workspace round trip: event preserved on wrapper and return, not sent to iframe')
         ctx.close()
 
         # 1. Control: the old scheme reproduces the blank page seen in production.

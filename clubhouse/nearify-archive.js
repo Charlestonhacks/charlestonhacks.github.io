@@ -3,7 +3,7 @@
  * exact public event UUID, anonymous publishable key, GET, selected public
  * event fields only. No account session, private records or new permissions.
  */
-import { nearifyHandoff, nearifyEventAction } from './real-core.js?v=20261221k';
+import { nearifyHandoff, nearifyEventAction } from './real-core.js?v=20261221l';
 
 const ARCHIVE_ENDPOINT = 'https://unndeygygkgodmmdnlup.supabase.co/rest/v1/events';
 // Same public publishable key already shipped in Nearify's supabaseConfig.js.
