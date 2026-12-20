@@ -15,6 +15,7 @@ through a deploy; a cached old page stays consistently old.
 Run: python3 tests/clubhouse_mixed_version_preview.py   (needs git, node and Playwright)
 """
 import http.server
+import json
 import os
 import re
 import shutil
@@ -26,6 +27,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
+from clubhouse_preview import FAKE_SUPABASE
 
 ROOT = Path(__file__).resolve().parent.parent
 FAILS = []
@@ -190,7 +192,10 @@ def main():
                 recent_id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144'
                 event = {'title': 'CharlestonHacks: Synthetic Community Coffee', 'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z', 'nearifyJoinUrl': 'https://nearify.org/join/?event=' + upcoming_id}
                 archived = {'id': recent_id, 'name': 'Synthetic Show & Tell', 'slug': 'show-tell', 'starts_at': (datetime.utcnow() - timedelta(days=45)).isoformat() + 'Z', 'ends_at': None, 'description': 'CharlestonHacks is bringing builders together.'}
-                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event]}, headers={'Access-Control-Allow-Origin': '*'}))
+                calendar_requests, archive_requests = [], []
+                calendar_pattern = re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$')
+                archive_pattern = re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?')
+                page.route(calendar_pattern, lambda route: calendar_requests.append(route))
                 def archive_lookup(route):
                     headers = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}
                     if route.request.method == 'OPTIONS':
@@ -198,9 +203,26 @@ def main():
                         return
                     assert route.request.method == 'GET'
                     assert parse_qs(urlparse(route.request.url).query)['id'] == ['eq.' + recent_id]
-                    route.fulfill(json=[archived], headers=headers)
-                page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'), archive_lookup)
-            page.goto(base + ('#event=' + recent_id if label == 'after' else '')); page.wait_for_timeout(1200)
+                    archive_requests.append((route, headers))
+                page.route(archive_pattern, archive_lookup)
+                # Hold the two requests independently to exercise the actual
+                # loading UI, not just the final hydrated transcript.
+                with page.expect_request(calendar_pattern):
+                    page.goto(base + '#event=' + recent_id)
+                pending = page.locator('#out .event-conversation', has_text='Finding your event details')
+                pending.wait_for()
+                assert pending.count() == 1
+                assert pending.get_by_role('button', name='Open the Guestbook').is_visible()
+                assert pending.get_by_text('Your Nearify connections', exact=False).count() == 0
+                with page.expect_request(lambda req: archive_pattern.search(req.url) and req.method == 'GET'):
+                    calendar_requests[0].fulfill(json={'events': [event]}, headers={'Access-Control-Allow-Origin': '*'})
+                assert pending.is_visible(), 'Loading must persist while archive is pending'
+                assert len(archive_requests) == 1, 'Exactly one archive lookup'
+                route, headers = archive_requests[0]
+                route.fulfill(json=[archived], headers=headers)
+            else:
+                page.goto(base)
+            page.wait_for_timeout(1200)
             if label == 'after':
                 briefing = page.locator('#out .host-briefing')
                 briefing.wait_for()
@@ -208,6 +230,7 @@ def main():
                 assert briefing.count() == 1, 'The welcome briefing should not be repeated as feeds load'
                 conversation = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
                 conversation.wait_for(timeout=10000)
+                assert pending.count() == 0 and page.locator('#out .event-conversation').count() == 1
                 assert conversation.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + recent_id + '&web=1'
                 assert page.locator('#nextEvent').get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
                 briefing.locator('button').click()
@@ -269,6 +292,85 @@ def main():
         for width, height, mobile in [(1280, 900, False), (390, 844, True)]:
             capture_discovery(PROD, 'before', width, height, mobile)
             capture_discovery(NEW, 'after', width, height, mobile)
+
+        # An unavailable archive resolves cleanly (no endless loading or false event attribution).
+        deploy(NEW)
+        ctx = b.new_context()
+        page = ctx.new_page()
+        missing_id = '9b36eeb2-2d37-4d0e-b357-bdb7d0752144'
+        page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'),
+                   lambda route: route.fulfill(json={'events': []}, headers={'Access-Control-Allow-Origin': '*'}))
+        page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'),
+                   lambda route: route.fulfill(json=[], headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}))
+        page.goto(base + '#event=' + missing_id)
+        fallback = page.locator('#out .event-conversation', has_text='couldn’t find those event details')
+        fallback.wait_for(timeout=10000)
+        assert fallback.count() == 1 and fallback.get_by_role('button', name='Open the Guestbook').is_visible()
+        assert fallback.get_by_text('Reconnect in Nearify', exact=False).count() == 0
+        assert page.locator('#out .event-conversation').count() == 1
+        print('PASS archive not found: one explanatory fallback with community actions')
+        ctx.close()
+
+        # The same public handoff survives a real browser navigation through
+        # a synthetic OAuth provider, and enables the normal member Guestbook.
+        # This context intercepts ALL external requests; no real account or post.
+        ctx = b.new_context()
+        user_id = 'aaaaaaaa-0000-4000-8000-00000000000a'
+        auth_id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144'
+        auth_slug = 'synthetic-show-tell'
+        handoff_url = base + '#event=' + auth_id + '&slug=' + auth_slug
+        old_event = {'id': auth_id, 'name': 'Synthetic Show & Tell', 'slug': auth_slug,
+                     'starts_at': (datetime.utcnow() - timedelta(days=45)).isoformat() + 'Z',
+                     'description': 'CharlestonHacks is bringing builders together.'}
+        fake = {'session': None, 'users': {'code-google': {'id': user_id}},
+                'profiles': {user_id: {'name': 'Ada Test', 'is_disabled': False}},
+                'tables': {'bbs_messages': [{'id': 1, 'user_id': user_id, 'username': 'Ada Test',
+                                             'text': 'A synthetic community entry.', 'created_at': '2026-11-18T00:00:00Z'}],
+                           'published_community_needs': []}}
+        ctx.add_init_script('window.__fake = ' + json.dumps(fake))
+        mock_client = FAKE_SUPABASE.replace('gt: () => q,', 'is: () => q, gt: () => q,')
+        cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}
+        def auth_route(route):
+            url = route.request.url
+            if url.startswith(base.rsplit('/clubhouse/', 1)[0] + '/'):
+                return route.continue_()
+            if url.startswith('https://esm.sh/@supabase/supabase-js'):
+                return route.fulfill(content_type='application/javascript', body=mock_client, headers=cors)
+            if url.startswith('https://provider.test/authorize?'):
+                query = parse_qs(urlparse(url).query)
+                assert query['provider'] == ['google'] and query['redirect_to'] == [base]
+                return route.fulfill(status=302, headers={'Location': base + '?code=code-google'})
+            if url.startswith('https://charlestonhacks-events.dmhamilton1.workers.dev'):
+                return route.fulfill(json={'events': []}, headers=cors)
+            if url.startswith('https://unndeygygkgodmmdnlup.supabase.co/rest/v1/events?'):
+                if route.request.method == 'OPTIONS':
+                    return route.fulfill(status=204, headers=cors)
+                assert route.request.method == 'GET' and parse_qs(urlparse(url).query)['id'] == ['eq.' + auth_id]
+                return route.fulfill(json=[old_event], headers=cors)
+            return route.abort()
+        ctx.route('**/*', auth_route)
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(handoff_url)
+        page.locator('#who', has_text='Visiting · not signed in').wait_for()
+        event_line = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+        event_line.wait_for(timeout=15000)
+        page.locator('#signinBox [data-auth="google"]').click()
+        page.locator('#who', has_text='Signed in as Ada Test').wait_for(timeout=15000)
+        event_line.wait_for(timeout=15000)
+        assert page.url == handoff_url, 'OAuth code removed and exact public event restored'
+        assert event_line.count() == 1 and page.locator('#out .event-conversation').count() == 1
+        assert event_line.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + auth_id + '&web=1'
+        event_line.get_by_role('button', name='Open the Guestbook').click()
+        page.get_by_text('Signing as Ada Test', exact=True).wait_for()
+        assert page.get_by_text('A synthetic community entry.', exact=True).is_visible()
+        page.locator('#gbText').fill('Fixture only — do not submit')
+        assert page.get_by_role('button', name='Sign the Guestbook').is_enabled()
+        page.get_by_role('button', name='Close the Guestbook').click()
+        assert not errors, errors
+        print('PASS synthetic OAuth round trip: exact archived event and member Guestbook restored, nothing posted')
+        ctx.close()
 
         # 1. Control: the old scheme reproduces the blank page seen in production.
         deploy(OLD); c0, _, _ = visit('warm'); c0.close()          # the CDN now holds the old modules
