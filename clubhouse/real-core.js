@@ -10,6 +10,59 @@ export function nearifyLabel(isCharlestonHacks, startMs, now) {
   return new Date(startMs).toDateString() === new Date(now).toDateString() ? 'Remember who you meet (Nearify)' : null;
 }
 
+const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EVENT_SLUG = /^[a-z0-9][a-z0-9-]{0,127}$/i;
+const publicRef = (id, slug) => ({
+  id: EVENT_ID.test(id || '') ? id.toLowerCase() : '',
+  slug: EVENT_SLUG.test(slug || '') ? slug.toLowerCase() : '',
+});
+
+// Only public event identifiers are exchanged. Rebuild links rather than
+// carrying query parameters (guest tokens, profile IDs, names, etc.) across apps.
+export function nearifyEventRef(value) {
+  try {
+    const u = new URL(value);
+    if (u.origin !== 'https://nearify.org' || u.username || u.password) return null;
+    const ref = u.pathname === '/join/' ? publicRef(u.searchParams.get('event'), null)
+      : u.pathname === '/events/event.html' ? publicRef(u.searchParams.get('id'), u.searchParams.get('slug')) : null;
+    return ref && (ref.id || ref.slug) ? ref : null;
+  } catch (_) { return null; }
+}
+
+export function nearifyEventAction(value, phase) {
+  const ref = nearifyEventRef(value);
+  if (!ref || !['before', 'during', 'after'].includes(phase)) return null;
+  const join = phase === 'during' && ref.id;
+  const u = new URL(join ? '/join/' : '/events/event.html', 'https://nearify.org');
+  if (join) u.searchParams.set('event', ref.id);
+  else if (ref.id) u.searchParams.set('id', ref.id);
+  else u.searchParams.set('slug', ref.slug);
+  u.searchParams.set('web', '1');
+  return { ref, url: u.href, label: phase === 'before' ? 'Prepare in Nearify' : phase === 'after' ? 'Reconnect in Nearify' : join ? 'Check in on Nearify' : 'Open event in Nearify' };
+}
+
+// The fragment is a hint, not trusted event metadata or an attendance claim.
+// Resolve it exclusively against the public calendar we already have.
+export function nearifyHandoff(hash) {
+  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  if (!p.has('event')) return null;
+  const ref = publicRef(p.get('event'), p.get('slug'));
+  return ref.id || ref.slug ? ref : null;
+}
+
+export function eventConversation(events, handoff = null) {
+  if (!['ok', 'partial'].includes(events?.status)) return null;
+  const upcoming = [events.featured, ...(events.all || events.others || [])].filter(e => e?.isCharlestonHacks);
+  const recent = events.recent?.isCharlestonHacks ? events.recent : null;
+  if (handoff) {
+    return [recent, ...(events.recentEvents || []), ...upcoming].filter(e => e?.isCharlestonHacks).find(e => {
+      const ref = e.nearifyRef;
+      return ref && (handoff.id && ref.id ? ref.id === handoff.id : !!handoff.slug && ref.slug === handoff.slug);
+    }) || null;
+  }
+  return upcoming.find(e => e.phase === 'during') || recent || upcoming[0] || null;
+}
+
 export function safeHttps(value) {
   try {
     const url = new URL(value);

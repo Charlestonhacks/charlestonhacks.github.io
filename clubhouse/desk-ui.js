@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221f';
+import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221g';
 
 export function createDeskUI({
   doc = document,
@@ -128,6 +128,11 @@ export function createDeskUI({
       const acts = doc.createElement('div'); acts.className = 'desk-acts';
       if (e.link) acts.appendChild(link(e.linkLabel + ' ↗', e.link, true));
       if (e.nearifyUrl && e.nearifyLabel) acts.appendChild(link(e.nearifyLabel + ' ↗', e.nearifyUrl, true));
+      if (e.recent) {
+        const talk = doc.createElement('button'); talk.type = 'button'; talk.className = 'link';
+        talk.textContent = 'Continue the conversation in the Guestbook'; talk.dataset.run = 'guestbook';
+        acts.appendChild(talk);
+      }
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Follow up in Innovation Engine';
       b.addEventListener('click', () => followUp(e));
       acts.appendChild(b);
