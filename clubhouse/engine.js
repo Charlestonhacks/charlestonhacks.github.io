@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221j';
-import { createSolo } from './lantern.js?v=20261221j';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221j';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221j';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221k';
+import { createSolo } from './lantern.js?v=20261221k';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221k';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221k';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -201,7 +201,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     const t = S.yarn[id] || (S.yarn[id] = { w: 0, n: [] });
     t.w += amt; t.n.unshift(note); t.n = t.n.slice(0, 4);
   }
-  const printPct = () => Math.min(1, (now() - (S.flags.print0 || (S.flags.print0 = S.t0 - 60000))) / PRINT_MS);
+  const printPct = () => Math.min(1, (now() - (S.flags.print0 ?? (S.t0 - 60000))) / PRINT_MS);
   const lit = () => !ROOMS[S.room].dark || (S.flags.lit && where('worklight') === 'me');
 
   /* ---- rooms */
@@ -1370,14 +1370,14 @@ Not here yet:
   }
   function ambient() {
     if (mode !== 'normal' || !S.name) return;
+    // Idle atmosphere is local to this tab. Character movement and other
+    // gameplay changes happen on turns (tick), not on independent tab timers.
     const a = [
       () => out('From the sandbox, Rosa◇: "More teal." From the workshop, Maya◇: "NO."', 'amb'),
       () => out(pick(['Kettle◇ hisses dramatically, for no one.', 'Somewhere a soldering iron clicks into its stand.', 'The jukebox drifts into a new chord.', 'A gull lands on the skylight, looks in, and leaves unimpressed.']), 'amb'),
       () => { if (printPct() >= 1 && where('bridge') === 'printer') out('The 3D printer plays a little finished-job tune.', 'amb'); },
     ];
     if (random() < 0.5) pick(a)();
-    else { const p = pick(CHARACTERS.filter((q) => rOf(q) !== 'away' && rOf(q) !== S.room)); if (p && random() < 0.5) moveChar(p, pick(ADJ[rOf(p)])); }
-    save();
   }
 
   function boot() {

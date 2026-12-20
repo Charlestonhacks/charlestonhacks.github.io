@@ -43,6 +43,11 @@ function parse(raw) {
 }
 const meaningful = (s) => !!(s && typeof s === 'object' && s.name);
 const stateOf = (r) => (r && meaningful(r.state) ? r.state : null);
+// Compare the adventure, not its revision or save time. Object key order is
+// immaterial; array order (e.g. inventory/story history) is significant.
+const fingerprint = (state) => meaningful(state) ? JSON.stringify(state, (_key, value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]])) : value) : null;
 
 /** The signed-in user id Supabase keeps in this browser, read without waiting for the network. */
 export function storedUserId(storage, key = 'supabase.auth.token') {
@@ -56,11 +61,20 @@ export function storedUserId(storage, key = 'supabase.auth.token') {
 export function createProgress({ storage, now = () => Date.now() } = {}) {
   let owner = null;
   let rev = 0; // revision of the adventure this page holds
+  let observed = null; // immutable fingerprint of the last accepted snapshot
   let listener = null;
 
   const get = (k) => { try { return storage.getItem(k); } catch (_) { return null; } };
   const put = (k, v) => { try { storage.setItem(k, v); return true; } catch (_) { return false; } };
   const del = (k) => { try { storage.removeItem(k); } catch (_) { /* ignore */ } };
+  function accept(record) {
+    rev = record ? record.rev : 0;
+    const state = stateOf(record);
+    const next = fingerprint(state);
+    const changed = next !== observed;
+    observed = next;
+    return { state, changed };
+  }
 
   const available = (() => {
     const k = 'ch:clubhouse:probe';
@@ -101,8 +115,7 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
     setOwner(next) {
       owner = next && UUID.test(next) ? next.toLowerCase() : null;
       const r = parse(get(slotKey(owner)));
-      rev = r ? r.rev : 0;
-      return stateOf(r);
+      return accept(r).state;
     },
 
     /**
@@ -123,16 +136,15 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
 
     load() {
       const r = parse(get(slotKey(owner)));
-      rev = r ? r.rev : 0;
-      return stateOf(r);
+      return accept(r).state;
     },
 
     /** If another tab saved since this page last read or wrote, take it: { state } (state may be null). */
     newer() {
       const r = parse(get(slotKey(owner)));
       if (!r || r.rev <= rev) return null;
-      rev = r.rev;
-      return { state: stateOf(r) };
+      const { state, changed } = accept(r);
+      return changed ? { state } : null;
     },
 
     /**
@@ -142,15 +154,25 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
     save(state) {
       const k = slotKey(owner);
       const stored = parse(get(k));
-      if (stored && stored.rev > rev) { rev = stored.rev; return { ok: false, newer: stateOf(stored) || {} }; }
+      const nextState = fingerprint(state);
+      if (stored && stored.rev > rev) {
+        const latest = accept(stored);
+        // An older release may have raised the revision without changing the
+        // adventure. Acknowledge that write, but don't interrupt a real move.
+        if (latest.changed && nextState !== observed) return { ok: false, newer: latest.state || {} };
+      }
+      // Lifecycle flushes and read-only commands must not broadcast identical
+      // state. Leaving an unnamed adventure empty also preserves a reset marker.
+      if (nextState === fingerprint(stateOf(stored))) return { ok: true };
       const next = (stored ? stored.rev : rev) + 1;
       if (!put(k, JSON.stringify({ v: 2, rev: next, savedAt: now(), state }))) return { ok: false, failed: true };
       rev = next;
+      observed = nextState;
       return { ok: true };
     },
 
     /** New game: forget this slot only, leaving a marker no older tab can write over. */
-    clear() { rev = retire(slotKey(owner), rev); },
+    clear() { rev = retire(slotKey(owner), rev); observed = null; },
 
     /** Call cb(state|null) when another tab changes this slot. Returns a function to stop listening. */
     watch(target, cb) {
@@ -160,8 +182,8 @@ export function createProgress({ storage, now = () => Date.now() } = {}) {
         if (e.key !== slotKey(owner) && e.key !== null) return;
         const r = parse(get(slotKey(owner)));
         if (r ? r.rev <= rev : rev === 0) return;
-        rev = r ? r.rev : 0;
-        cb(stateOf(r));
+        const { state, changed } = accept(r);
+        if (changed) cb(state);
       };
       target.addEventListener('storage', listener);
       return () => target.removeEventListener('storage', listener);

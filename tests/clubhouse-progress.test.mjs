@@ -306,3 +306,87 @@ test('release: accounts stay isolated through claims, resets and switches', () =
   const keys = [...s.m.keys()].filter((k) => k.startsWith('ch:clubhouse'));
   assert.deepEqual(keys.sort(), [GUEST_KEY, slotKey(A), slotKey(B)].sort());
 });
+
+test('unchanged saves and empty lifecycle flushes never advance a revision or rewrite a reset', () => {
+  const s = mem();
+  let now = 0;
+  const a = createProgress({ storage: s, now: () => ++now });
+  a.setOwner(null);
+  assert.deepEqual(a.save(freshState(0)), { ok: true });
+  assert.equal(s.getItem(GUEST_KEY), null, 'an untouched name prompt has no save');
+  const state = st('sam', { flags: { a: 1, b: 2 } });
+  a.save(state);
+  const before = s.getItem(GUEST_KEY);
+  a.save({ ...state, flags: { b: 2, a: 1 } });
+  assert.equal(s.getItem(GUEST_KEY), before, 'identical content is unchanged byte for byte');
+  a.clear();
+  const reset = s.getItem(GUEST_KEY);
+  a.save(freshState(10)); a.save(freshState(20));
+  assert.equal(s.getItem(GUEST_KEY), reset, 'the cleared marker is preserved');
+});
+
+test('revision-only writes from an older tab are acknowledged without a notification or rejected move', () => {
+  const s = mem();
+  const a = createProgress({ storage: s });
+  a.setOwner(null); a.save(st('sam'));
+  const handlers = [];
+  const win = { addEventListener: (_t, f) => handlers.push(f), removeEventListener() {} };
+  const seen = [];
+  a.watch(win, state => seen.push(state));
+  const bump = () => {
+    const r = rec(s, GUEST_KEY);
+    s.setItem(GUEST_KEY, JSON.stringify({ ...r, rev: r.rev + 1, savedAt: r.savedAt + 1 }));
+  };
+  bump(); handlers[0]({ key: GUEST_KEY, storageArea: s });
+  assert.deepEqual(seen, []);
+  bump(); assert.equal(a.newer(), null, 'focus catch-up is also quiet');
+  bump(); assert.deepEqual(a.save(st('sam', { room: 'lobby' })), { ok: true });
+  assert.equal(rec(s, GUEST_KEY).state.room, 'lobby');
+  const b = createProgress({ storage: s }); b.setOwner(null);
+  b.save(st('sam', { room: 'roof' }));
+  handlers[0]({ key: GUEST_KEY, storageArea: s });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].room, 'roof');
+  bump(); handlers[0]({ key: GUEST_KEY, storageArea: s });
+  assert.equal(seen.length, 1, 'same latest adventure is not announced twice');
+  b.clear(); handlers[0]({ key: GUEST_KEY, storageArea: s });
+  assert.deepEqual(seen.map(state => state && state.room), ['roof', null]);
+});
+
+test('two running adventures keep idle atmosphere and lifecycle saves quiet but synchronize real moves and resets', () => {
+  const s = mem();
+  const a = createProgress({ storage: s }), b = createProgress({ storage: s });
+  const game = (p, random) => createGame({
+    io: { print() {} }, store: { load: () => p.load(), save: x => p.save(x), clear: () => p.clear() },
+    real: real(), now: () => 200000, clockHour: () => 10, random,
+  });
+  const one = game(a, () => 0.99);
+  one.run('sam'); one.run('skip'); one.run('n');
+  let ix = 0;
+  const two = game(b, () => [0.9, 0.1, 0.1, 0.1, 0.3, 0.99][ix++ % 6]);
+  two.boot();
+  const start = s.getItem(GUEST_KEY);
+  const local = JSON.stringify(two.state);
+  for (let i = 0; i < 20; i++) {
+    one.ambient(); two.ambient();
+    one.flush(); two.flush();
+    assert.equal(a.newer(), null);
+    assert.equal(b.newer(), null);
+  }
+  assert.equal(JSON.stringify(two.state), local, 'idle ambience does not alter game state');
+  assert.equal(s.getItem(GUEST_KEY), start, 'no background save churn');
+  one.run('w');
+  const update = b.newer();
+  assert.equal(update.state.room, 'lounge');
+  two.load(update.state, 'Caught up.');
+  two.run('look'); two.flush();
+  assert.equal(a.newer(), null, 'adopting and looking around do not echo a save');
+  two.meta('new game'); two.run('yes');
+  assert.deepEqual(a.newer(), { state: null });
+  one.load(null, 'A new game was started in another tab.');
+  const reset = s.getItem(GUEST_KEY);
+  one.flush(); two.flush();
+  assert.equal(s.getItem(GUEST_KEY), reset);
+  assert.equal(one.mode, 'name');
+  assert.equal(two.mode, 'name');
+});

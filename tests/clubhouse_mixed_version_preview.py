@@ -330,6 +330,101 @@ def main():
         print('PASS ordinary Lounge visit: existing transcript, no pinned Nearify card or archive lookup')
         ctx.close()
 
+        # Both tabs use the same real localStorage, with genuine storage events.
+        # Drive the 30-second atmosphere callback directly so idle cycles are
+        # tested deterministically without waiting minutes or touching real APIs.
+        deploy(NEW)
+        ctx = b.new_context()
+        ctx.add_init_script("""window.__fake = {session: null, tables: {published_community_needs: []}};
+            const interval = window.setInterval.bind(window);
+            window.setInterval = (fn, ms, ...args) => {
+                if (ms === 30000) window.__clubhouseIdle = () => fn(...args);
+                return interval(fn, ms, ...args);
+            };
+            window.__adventureEvents = 0;
+            window.addEventListener('storage', e => {
+                if (e.key === 'ch:clubhouse:v2:guest') window.__adventureEvents++;
+            });
+        """)
+        def quiet_route(route):
+            url = route.request.url
+            if url.startswith(base.rsplit('/clubhouse/', 1)[0] + '/'):
+                return route.continue_()
+            if url.startswith('https://esm.sh/@supabase/supabase-js'):
+                return route.fulfill(content_type='application/javascript', body=FAKE_SUPABASE,
+                                     headers={'Access-Control-Allow-Origin': '*'})
+            if url.startswith('https://charlestonhacks-events.dmhamilton1.workers.dev'):
+                return route.fulfill(json={'events': []}, headers={'Access-Control-Allow-Origin': '*'})
+            return route.abort()
+        ctx.route('**/*', quiet_route)
+        first, second = ctx.new_page(), ctx.new_page()
+        errors = []
+        for tab in (first, second):
+            tab.on('pageerror', lambda e: errors.append(str(e)))
+        def command(tab, word):
+            tab.locator('#cmd').fill(word)
+            tab.locator('#cmd').press('Enter')
+        def record(tab):
+            return tab.evaluate("localStorage.getItem('ch:clubhouse:v2:guest')")
+        notice = 'Your adventure moved on in another tab, so this one caught up.'
+        reset_notice = 'A new game was started in another tab.'
+        def notices(tab, msg=notice):
+            return tab.locator('#out').get_by_text(msg, exact=True).count()
+        first.goto(base)
+        first.locator('#who', has_text='Visiting · not signed in').wait_for()
+        for word in ['Sam', 'SKIP', 'NORTH', 'WEST']:
+            command(first, word)
+        assert_location(first, 'The Lounge', 'Lounge')
+        second.goto(base)
+        second.locator('#who', has_text='Visiting · not signed in').wait_for()
+        assert_location(second, 'The Lounge', 'Lounge')
+        before = record(first)
+        for _ in range(3):
+            for tab in (first, second):
+                tab.bring_to_front()
+                tab.wait_for_function("!document.hidden && typeof window.__clubhouseIdle === 'function'")
+                tab.evaluate("""() => {
+                    for (let i = 0; i < 8; i++) window.__clubhouseIdle();
+                    window.dispatchEvent(new Event('pagehide'));
+                    document.dispatchEvent(new Event('visibilitychange'));
+                }""")
+                command(tab, 'LOOK')
+        assert record(first) == before, 'Idle, tab switches, read-only commands and flushes must not write'
+        assert notices(first) == notices(second) == 0, 'No catch-up messages for idle tabs'
+        # Simulate a still-open prior release saving exactly the same state
+        # with a newer revision and timestamp, as old lifecycle flushes did.
+        events = second.evaluate('window.__adventureEvents')
+        first.evaluate("""() => {
+            const key = 'ch:clubhouse:v2:guest';
+            const r = JSON.parse(localStorage.getItem(key));
+            localStorage.setItem(key, JSON.stringify({...r, rev: r.rev + 1, savedAt: r.savedAt + 1}));
+        }""")
+        second.wait_for_function('n => window.__adventureEvents > n', arg=events)
+        assert notices(second) == 0, 'A revision-only write from an old tab is quiet'
+        # A real move must still catch up exactly once on the other tab.
+        command(second, 'EAST')
+        first.locator('#stRoom', has_text='The Lobby').wait_for()
+        assert_location(first, 'The Lobby', 'Lobby')
+        assert_location(second, 'The Lobby', 'Lobby')
+        assert notices(first) == 1 and notices(second) == 0
+        moved = record(first)
+        for tab in (first, second):
+            tab.bring_to_front()
+            tab.evaluate("window.dispatchEvent(new Event('pagehide'))")
+            command(tab, 'LOOK')
+        assert record(first) == moved and notices(first) == 1 and notices(second) == 0
+        command(second, 'NEW GAME')
+        command(second, 'YES')
+        first.locator('#out').get_by_text(reset_notice, exact=True).wait_for()
+        marker = record(first)
+        assert json.loads(marker)['cleared'] is True and notices(first, reset_notice) == 1
+        for tab in (first, second):
+            tab.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        assert record(first) == marker, 'Neither empty tab can rewrite a reset'
+        assert not errors, errors
+        print('PASS two tabs: idle, focus, old revision-only writes and flushes stay quiet; real movement and reset synchronize once')
+        ctx.close()
+
         # An unavailable archive resolves cleanly (no endless loading or false event attribution).
         deploy(NEW)
         ctx = b.new_context()
