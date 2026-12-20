@@ -184,15 +184,22 @@ def main():
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             if label == 'after':
-                # Use a deterministic upcoming public event without contacting the live calendar.
-                event = {'title': 'Synthetic Community Coffee', 'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z'}
-                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event]}, headers={'Access-Control-Allow-Origin': '*'}))
-            page.goto(base); page.wait_for_timeout(1200)
+                # Deterministic public events with synthetic Nearify identifiers.
+                upcoming_id = '1b36eeb2-2d37-4d0e-b357-bdb7d0752144'
+                recent_id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144'
+                event = {'title': 'CharlestonHacks: Synthetic Community Coffee', 'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z', 'nearifyJoinUrl': 'https://nearify.org/join/?event=' + upcoming_id}
+                recent = {'title': 'CharlestonHacks: Synthetic Show & Tell', 'startDate': (datetime.utcnow() - timedelta(days=1)).isoformat() + 'Z', 'nearifyJoinUrl': 'https://nearify.org/join/?event=' + recent_id + '&guest_token=PRIVATE'}
+                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event, recent]}, headers={'Access-Control-Allow-Origin': '*'}))
+            page.goto(base + ('#event=' + recent_id if label == 'after' else '')); page.wait_for_timeout(1200)
             if label == 'after':
                 briefing = page.locator('#out .host-briefing')
                 briefing.wait_for()
                 briefing.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
                 assert briefing.count() == 1, 'The welcome briefing should not be repeated as feeds load'
+                conversation = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+                conversation.wait_for(timeout=10000)
+                assert conversation.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + recent_id + '&web=1'
+                assert page.locator('#nextEvent').get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
                 briefing.locator('button').click()
                 page.locator('#deskGuide').wait_for()
                 assert 'Synthetic Community Coffee' in page.locator('#hostNextEventText').text_content()
@@ -213,6 +220,10 @@ def main():
                 page.wait_for_timeout(250)
             page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-lounge.png'), full_page=True)
             if label == 'after':
+                conversation = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+                conversation.wait_for(timeout=10000)
+                assert conversation.count() == 1 and page.locator('#out .event-conversation').count() == 1
+                assert conversation.get_by_role('button', name='Open the Guestbook').is_visible()
                 assert page.locator('#status #stScore').count() == 0, 'Adventure score is not a status-bar metric'
                 if mobile:
                     page.locator('#panelBtn').click()

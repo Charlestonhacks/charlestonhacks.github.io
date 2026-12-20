@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221f';
-import { createSolo } from './lantern.js?v=20261221f';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221f';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221f';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221g';
+import { createSolo } from './lantern.js?v=20261221g';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221g';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221g';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -516,7 +516,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   /* ---- describing */
   // Arrival is a short invitation; explicit LOOK remains the complete room inventory.
   function arrival() {
-    if (!['porch', 'lounge'].includes(S.room) || S.flags.discoveryVerbose) { look(true); return; }
+    if (!['porch', 'lounge'].includes(S.room) || S.flags.discoveryVerbose) { look(true); if (S.room === 'lounge') io.eventConversation?.(); return; }
     out(ROOMS[S.room].name, 'room');
     if (S.room === 'porch') {
       out('A harbor breeze stirs the {swing} beneath a haint-blue ceiling. The {door} is propped open.');
@@ -525,6 +525,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       if (S.flags.rug) out(S.flags.trap ? 'The rolled-back rug reveals an open {trap door}.' : 'The rolled-back rug reveals a closed {trap door}.');
     }
     realHere();
+    if (S.room === 'lounge') io.eventConversation?.();
     out('[[Look around|look]] for the whole room.', 'amb');
     nearbyLostReturns(); exits();
   }

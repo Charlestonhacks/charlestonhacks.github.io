@@ -14,20 +14,24 @@
 
 import {
   loadEventFeed,
+  activeEvents,
+  normalizeEvent,
   selectHomepageEvents,
   selectLastCharlestonHacksEvent,
   formatEventWhen,
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261221f';
-import { nearifyLabel, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261221f';
+} from '/assets/js/events-core.js?v=20261221g';
+import { nearifyLabel, nearifyEventAction, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261221g';
 
 export { safeHttps };
 
 /** Shapes a normalized events-core event for the bulletin board. */
 export function boardEvent(event, now) {
   const ongoing = isOngoing(event, now);
+  const phase = ongoing ? 'during' : event.endMs <= now ? 'after' : 'before';
+  const nearify = event.isCharlestonHacks ? nearifyEventAction(event.nearifyUrl, phase) : null;
   const link = event.link || '';
   return {
     title: event.title,
@@ -36,15 +40,17 @@ export function boardEvent(event, now) {
     when: formatEventWhen(event),
     location: event.location,
     isCharlestonHacks: event.isCharlestonHacks,
+    phase,
     badge: ongoing ? 'happening now' : formatCountdown(event.startMs - now),
     link,
     linkLabel: link ? (link.includes('meetup.com') && !ongoing ? 'RSVP on Meetup' : eventLinkLabel(link)) : '',
-    nearifyUrl: event.nearifyUrl || '',
-    nearifyLabel: event.nearifyUrl ? nearifyLabel(event.isCharlestonHacks, event.startMs, now) : null,
+    nearifyRef: nearify?.ref || null,
+    nearifyUrl: event.isCharlestonHacks ? nearify?.url || '' : event.nearifyUrl || '',
+    nearifyLabel: event.isCharlestonHacks ? nearify?.label || null : event.nearifyUrl ? nearifyLabel(false, event.startMs, now) : null,
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261221f'), fetchPage = (...args) => fetch(...args) } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261221g'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
@@ -67,28 +73,30 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     const t = now();
     const { featured, others } = selectHomepageEvents(feed.events, t);
     const last = selectLastCharlestonHacksEvent(feed.events, t);
-    // A continuously visible tab gets no visibilitychange at the seven-day
-    // cutoff. Recompute from the same public feed without polling the worker.
+    const active = activeEvents(feed.events, t);
+    const lastWeek = (feed.events || []).map(normalizeEvent).filter(e => e?.isCharlestonHacks
+      && e.endMs <= t && t < e.endMs + 7 * 86400000).sort((a, b) => b.endMs - a.endMs).slice(0, 60);
+    const recentCard = e => ({ ...boardEvent(e, t), badge: '', linkLabel: 'Event details', recent: true });
+    // A continuously visible tab gets no visibilitychange at the start/end
+    // or seven-day cutoff. Recompute from the same feed, without polling.
     clearTimeout(expiryTimer);
-    if (last) {
+    const changes = [...active.filter(e => e.isCharlestonHacks).flatMap(e => [e.startMs, e.endMs]), ...lastWeek.map(e => e.endMs + 7 * 86400000)].filter(ms => Number.isFinite(ms) && ms > t);
+    if (changes.length) {
       expiryTimer = setTimeout(() => {
         updateCalendar();
         onChange('events');
-      }, last.endMs + 7 * 86400000 - t);
+      }, Math.min(2147483647, Math.min(...changes) - t));
     }
     events = {
       // An ended event is for follow-up only, never RSVP or check-in.
-      recent: last ? {
-        title: last.title, when: formatEventWhen(last), isCharlestonHacks: true,
-        startDate: new Date(last.startMs).toISOString(), link: last.link,
-        linkLabel: 'Event details', recent: true,
-      } : null,
+      recent: last ? recentCard(last) : null,
+      recentEvents: lastWeek.map(recentCard),
       status: feed.status,
       featured: featured ? boardEvent(featured, t) : null,
       others: others.slice(0, 6).map((e) => boardEvent(e, t)),
       // Every upcoming and ongoing event, in date order (the Member Desk lists them all, with a source filter,
       // as the former card portal did). The bulletin board keeps its short list above.
-      all: (featured ? [featured, ...others] : others).slice().sort((a, b) => a.startMs - b.startMs).slice(0, 60).map((e) => boardEvent(e, t)),
+      all: active.slice(0, 60).map((e) => boardEvent(e, t)),
     };
   }
 

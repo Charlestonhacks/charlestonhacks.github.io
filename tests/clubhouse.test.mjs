@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
-import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
+import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
@@ -904,7 +904,7 @@ test('review: the desk lists every upcoming event with the source filter the car
   assert.match(html, /data-source-filter="charlestonhacks" aria-pressed="true"/);
   assert.match(html, /data-source-filter="community" aria-pressed="true"/);
   const real = readFileSync(new URL('../clubhouse/real.js', import.meta.url), 'utf8');
-  assert.match(real, /all: \(featured \? \[featured, \.\.\.others\] : others\)\.slice\(\)\.sort\(\(a, b\) => a\.startMs - b\.startMs\)\.slice\(0, 60\)/);
+  assert.match(real, /all: active\.slice\(0, 60\)/);
   const poster = readFileSync(new URL('../Poster.html', import.meta.url), 'utf8');
   assert.match(poster, /id="past-events"/); assert.match(poster, /id="year-filter"/, 'past events, by year, stay on the poster archive');
 });
@@ -1482,4 +1482,55 @@ test('YARN TEXT opens the text-first real collaborator view instead of printing 
   h.run('yarn text');
   assert.deepEqual(calls,['text']);
   assert.doesNotMatch(h.text(),/█/);
+});
+
+test('Nearify event actions change with the public calendar phase and strip all private or unrelated parameters', () => {
+  const id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144';
+  const input = 'https://nearify.org/join/?event=' + id + '&guest_token=PRIVATE&web=1#private';
+  assert.deepEqual(nearifyEventRef(input), { id, slug: '' });
+  for (const [phase, label, path] of [
+    ['before', 'Prepare in Nearify', '/events/event.html?id='],
+    ['during', 'Check in on Nearify', '/join/?event='],
+    ['after', 'Reconnect in Nearify', '/events/event.html?id='],
+  ]) {
+    const a = nearifyEventAction(input, phase);
+    assert.equal(a.label, label);
+    assert.equal(a.url, 'https://nearify.org' + path + id + '&web=1');
+  }
+  assert.equal(nearifyEventAction('https://nearify.org/events/event.html?slug=demo', 'during').label, 'Open event in Nearify');
+  assert.equal(nearifyEventAction('https://evil.test/join/?event=' + id, 'during'), null);
+  assert.equal(nearifyEventAction('https://nearify.org/connections/?event=' + id, 'after'), null);
+  assert.equal(nearifyEventAction('https://nearify.org/join/?event=invalid', 'after'), null);
+});
+
+test('Lounge follow-up resolves a Nearify handoff only to matching public CharlestonHacks events', () => {
+  const id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144';
+  const other = '1b36eeb2-2d37-4d0e-b357-bdb7d0752144';
+  const handoff = nearifyHandoff('#event=' + id + '&slug=show-and-tell&guest_token=PRIVATE');
+  assert.deepEqual(handoff, { id, slug: 'show-and-tell' });
+  assert.equal(nearifyHandoff('#event=invalid&slug=javascript%3Aalert'), null);
+  assert.equal(nearifyHandoff('#slug=show-and-tell'), null);
+  const recent = { title: 'Show & Tell', isCharlestonHacks: true, phase: 'after', nearifyRef: { id, slug: '' } };
+  const future = { title: 'Coffee', isCharlestonHacks: true, phase: 'before', nearifyRef: { id: other, slug: 'show-and-tell' } };
+  const calendar = { status: 'ok', recent, featured: future, all: [future] };
+  assert.equal(eventConversation(calendar, handoff), recent);
+  assert.equal(eventConversation(calendar, { id: other, slug: 'show-and-tell' }), future);
+  assert.equal(eventConversation(calendar, { id: 'invalid', slug: 'show-and-tell' }), null);
+  assert.equal(eventConversation(calendar), recent);
+  assert.equal(eventConversation({ ...calendar, recent: null, recentEvents: [recent] }, handoff), recent);
+  assert.equal(eventConversation({ ...calendar, featured: { ...future, phase: 'during' } }).phase, 'during');
+  assert.equal(eventConversation({ ...calendar, status: 'unavailable' }, handoff), null);
+  assert.equal(eventConversation({ ...calendar, recent: { ...recent, isCharlestonHacks: false } }, handoff), null);
+});
+
+test('Lounge arrival invites event conversation without changing adventure navigation', () => {
+  let calls = 0;
+  const h = harness({ io: { eventConversation: () => calls++ } });
+  begin(h);
+  assert.equal(calls, 0);
+  h.run('north'); h.run('west');
+  assert.equal(h.game.state.room, 'lounge');
+  assert.equal(calls, 1);
+  h.run('look'); assert.equal(calls, 1);
+  h.run('east'); h.run('west'); assert.equal(calls, 2);
 });
