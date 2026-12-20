@@ -201,7 +201,7 @@ def main():
                 # The dialog's close event restores focus asynchronously. Wait for
                 # that cleanup before typing a name, so Enter cannot reopen HOST.
                 page.locator('#desk').wait_for(state='hidden')
-                page.wait_for_function("!document.body.classList.contains('desk-open')")
+                page.locator('body.desk-open').wait_for(state='detached')
             for command in ['Sam', 'SKIP']:
                 page.fill('#cmd', command)
                 page.press('#cmd', 'Enter')
