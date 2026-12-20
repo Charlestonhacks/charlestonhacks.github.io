@@ -24,6 +24,7 @@ import tempfile
 import threading
 from pathlib import Path
 from datetime import datetime, timedelta
+from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -184,12 +185,21 @@ def main():
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             if label == 'after':
-                # Deterministic public events with synthetic Nearify identifiers.
+                # A future calendar event and an older event absent from the calendar.
                 upcoming_id = '1b36eeb2-2d37-4d0e-b357-bdb7d0752144'
                 recent_id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144'
                 event = {'title': 'CharlestonHacks: Synthetic Community Coffee', 'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z', 'nearifyJoinUrl': 'https://nearify.org/join/?event=' + upcoming_id}
-                recent = {'title': 'CharlestonHacks: Synthetic Show & Tell', 'startDate': (datetime.utcnow() - timedelta(days=1)).isoformat() + 'Z', 'nearifyJoinUrl': 'https://nearify.org/join/?event=' + recent_id + '&guest_token=PRIVATE'}
-                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event, recent]}, headers={'Access-Control-Allow-Origin': '*'}))
+                archived = {'id': recent_id, 'name': 'Synthetic Show & Tell', 'slug': 'show-tell', 'starts_at': (datetime.utcnow() - timedelta(days=45)).isoformat() + 'Z', 'ends_at': None, 'description': 'CharlestonHacks is bringing builders together.'}
+                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event]}, headers={'Access-Control-Allow-Origin': '*'}))
+                def archive_lookup(route):
+                    headers = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}
+                    if route.request.method == 'OPTIONS':
+                        route.fulfill(status=204, headers=headers)
+                        return
+                    assert route.request.method == 'GET'
+                    assert parse_qs(urlparse(route.request.url).query)['id'] == ['eq.' + recent_id]
+                    route.fulfill(json=[archived], headers=headers)
+                page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'), archive_lookup)
             page.goto(base + ('#event=' + recent_id if label == 'after' else '')); page.wait_for_timeout(1200)
             if label == 'after':
                 briefing = page.locator('#out .host-briefing')

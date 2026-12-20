@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } from '../clubhouse/engine.js';
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
+import { archivedEventCard, loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff, isCharlestonHacksEvent as archivePartnerEvent } from '../clubhouse/nearify-archive.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
 import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
@@ -342,6 +343,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     }
     for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       if (f === 'trophies.js' && banned === 'nearify_identity_map') continue; // owner-scoped HEAD only, tested separately
+      // Narrow exception: only the single anonymous public events GET adapter
+      // and its exact CSP origin. No cross-project identity/session/attendee queries.
+      if (banned === 'unndeygygkgodmmdnlup' && ['nearify-archive.js', 'index.html'].includes(f)) continue;
       assert.ok(!src.includes(banned), `${f} contains ${banned}`);
     }
     // Supabase's table delete takes no arguments (Map/Set deletes take a key).
@@ -1533,4 +1537,63 @@ test('Lounge arrival invites event conversation without changing adventure navig
   assert.equal(calls, 1);
   h.run('look'); assert.equal(calls, 1);
   h.run('east'); h.run('west'); assert.equal(calls, 2);
+});
+
+test('archived Nearify handoff preserves specific old event context using public source attribution', async () => {
+  const id = '5b36eeb2-2d37-4d0e-b357-bdb7d0752144';
+  const handoff = { id, slug: 'show-tell-2026-11-17' };
+  const record = { id, slug: handoff.slug, name: 'Show & Tell', starts_at: '2026-11-17T22:30:00Z',
+    ends_at: null, description: 'CharlestonHacks is bringing creatives, technologists, entrepreneurs and builders together.' };
+  const now = Date.parse('2026-12-20T00:00:00Z');
+  assert.equal(archivePartnerEvent(record), true);
+  assert.equal(archivePartnerEvent({ ...record, source: 'meetup_techyeet' }), false);
+  assert.equal(archivePartnerEvent({ name: 'Other', description: 'TechYeet invites CharlestonHacks members to attend.' }), false);
+  assert.equal(archivePartnerEvent({ name: 'Other', description: 'CharlestonHacks fans are welcome.' }), false);
+  assert.equal(archivePartnerEvent({ name: 'HarborHack 2026', description: 'CharlestonHacks presents HarborHack 2026' }), true);
+  const card = archivedEventCard(record, handoff, now);
+  assert.equal(card.title, 'Show & Tell');
+  assert.match(card.when, /Nov 17, 2026/);
+  assert.equal(card.phase, 'after');
+  assert.equal(card.nearifyUrl, 'https://nearify.org/events/event.html?id=' + id + '&web=1');
+  assert.equal(archivedEventCard({ ...record, id: '1b36eeb2-2d37-4d0e-b357-bdb7d0752144' }, handoff, now), null);
+  assert.equal(archivedEventCard({ ...record, description: 'Unrelated event' }, handoff, now), null);
+  assert.equal(archivedEventCard(record, handoff, Date.parse('2026-11-17T23:00:00Z')), null);
+  let requests = 0;
+  const fetchImpl = async (href, init) => {
+    requests++;
+    const url = new URL(href);
+    assert.equal(url.origin, 'https://unndeygygkgodmmdnlup.supabase.co');
+    assert.equal(url.pathname, '/rest/v1/events');
+    assert.equal(url.searchParams.get('id'), 'eq.' + id);
+    assert.equal(url.searchParams.get('deleted_at'), 'is.null');
+    assert.equal(url.searchParams.get('select'), 'id,name,slug,starts_at,ends_at,description');
+    assert.equal(url.searchParams.get('limit'), '1');
+    assert.equal(init.method, 'GET');
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.referrerPolicy, 'no-referrer');
+    assert.equal(init.redirect, 'error');
+    assert.deepEqual(Object.keys(init.headers).sort(), ['Accept', 'apikey']);
+    assert.match(init.headers.apikey, /^sb_publishable_/);
+    return { ok: true, json: async () => [record] };
+  };
+  assert.deepEqual(await loadArchivedNearifyEvent(handoff, { fetchImpl, now }), card);
+  assert.equal(await loadArchivedNearifyEvent({ id: 'bad' }, { fetchImpl, now }), null);
+  assert.equal(requests, 1, 'only verified UUID lookups perform a request');
+  assert.equal(await loadArchivedNearifyEvent(handoff, { fetchImpl: async () => ({ ok: false }), now }), null);
+  assert.equal(await loadArchivedNearifyEvent(handoff, { fetchImpl: async () => { throw Error('offline'); }, now }), null);
+  assert.equal(await loadArchivedNearifyEvent(handoff, { fetchImpl: async () => ({ ok: true, json: async () => [] }), now }), null);
+});
+test('event context survives an explicit OAuth round trip, but never becomes a visit history', () => {
+  const map = new Map();
+  const storage = { setItem: (k,v) => map.set(k,v), getItem: k => map.get(k), removeItem: k => map.delete(k) };
+  const handoff = { id: '5b36eeb2-2d37-4d0e-b357-bdb7d0752144', slug: 'show-tell' };
+  rememberEventHandoff(storage, { ...handoff, guest_token: 'PRIVATE' }, 1000);
+  assert.ok(![...map.values()][0].includes('PRIVATE'));
+  assert.equal(takeEventHandoff(storage, '', 2000), null);
+  assert.deepEqual(takeEventHandoff(storage, '?code=synthetic', 2000), handoff);
+  assert.equal(map.size, 0);
+  assert.equal(takeEventHandoff(storage, '?code=synthetic', 2000), null);
+  rememberEventHandoff(storage, handoff, 1000);
+  assert.equal(takeEventHandoff(storage, '?code=synthetic', 31 * 60 * 1000), null);
+  assert.equal(map.size, 0);
 });
