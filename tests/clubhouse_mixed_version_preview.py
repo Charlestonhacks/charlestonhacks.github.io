@@ -36,6 +36,31 @@ def check(ok, label):
         FAILS.append(label)
 
 
+def assert_location(page, status, map_label):
+    """The status, visible marker and accessible map agree on exactly one current room."""
+    assert page.locator('#stRoom').inner_text().split('·', 1)[0].strip() == status
+    # On phones the map is intentionally hidden until the visitor opens Panel.
+    # Exercise that actual interaction rather than reading hidden rendered text.
+    panel = page.locator('#panelBtn')
+    opened = panel.is_visible() and panel.get_attribute('aria-expanded') == 'false'
+    if opened:
+        panel.click()
+    page.locator('#map').wait_for(state='visible')
+    current = page.locator('#map .rm.here')
+    assert current.count() == 1, 'Map must highlight exactly one room'
+    assert current.get_attribute('aria-label').startswith(map_label + ',')
+    assert 'you are here' in current.get_attribute('aria-label')
+    assert page.locator('#map [aria-label*="you are here"]').count() == 1
+    assert page.locator('#map .me').count() == 1, 'Map must have exactly one player marker'
+    marker = current.locator('.me')
+    assert marker.count() == 1 and marker.text_content() == '@', 'Player marker must be in the current room'
+    assert marker.is_visible(), 'Player marker must be visible with the map open'
+    assert current.evaluate('(el) => getComputedStyle(el).opacity') == '1'
+    if opened:
+        page.keyboard.press('Escape')
+        page.locator('#map').wait_for(state='hidden')
+
+
 def tree(dst, src_root=ROOT, ref=None):
     """Copies the site parts the Clubhouse needs (from the working tree, or from a git ref)."""
     dst.mkdir(parents=True)
@@ -180,6 +205,12 @@ def main():
                 assert {'look', 'lantern hour', 'e', 'i', 'real', 'hint', 'help'} <= available, f'Lounge commands missing: {available}'
                 disclosure.locator('summary').click()
                 assert not disclosure.evaluate('(el) => el.open'), 'More commands did not collapse'
+                assert_location(page, 'The Lounge', 'Lounge')
+                page.locator('#chips button[data-c="lantern hour"]').click()
+                assert_location(page, 'The Back Room', 'Back Room')
+                page.locator('#chips button[data-c="quit"]').click()
+                assert_location(page, 'The Lounge', 'Lounge')
+                assert page.locator('#map button[data-c="lantern hour"]').count() == 1
             print(f'CAPTURE {label} {"mobile" if mobile else "desktop"}: {len(errors)} page errors')
             ctx.close()
 
