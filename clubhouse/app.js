@@ -3,29 +3,29 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221i';
-import { createReal, safeHttps } from './real.js?v=20261221i';
-import { createPresenceUI } from './presence-ui.js?v=20261221i';
-import { createPresenceStory } from './presence-story.js?v=20261221i';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221i';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261221i';
-import { createWorkshopUI } from './workshop-ui.js?v=20261221i';
-import { createYarnWall } from './yarnwall-view.js?v=20261221i';
-import { createGuestbook } from './guestbook-view.js?v=20261221i';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261221i';
-import { createAccount, PROVIDERS } from './account.js?v=20261221i';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221i';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221i';
-import { desk } from './desk-boot.js?v=20261221i';
-import { hostBriefing } from './desk.js?v=20261221i';
-import { nearifyHandoff, eventConversation as chooseEventConversation } from './real-core.js?v=20261221i';
-import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221i';
-import { createTheremin } from './theremin.js?v=20261221i';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221i';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221i';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221i';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261221i';
-import { createTrophyCase } from './trophies.js?v=20261221i';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221j';
+import { createReal, safeHttps } from './real.js?v=20261221j';
+import { createPresenceUI } from './presence-ui.js?v=20261221j';
+import { createPresenceStory } from './presence-story.js?v=20261221j';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221j';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261221j';
+import { createWorkshopUI } from './workshop-ui.js?v=20261221j';
+import { createYarnWall } from './yarnwall-view.js?v=20261221j';
+import { createGuestbook } from './guestbook-view.js?v=20261221j';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261221j';
+import { createAccount, PROVIDERS } from './account.js?v=20261221j';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221j';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221j';
+import { desk } from './desk-boot.js?v=20261221j';
+import { hostBriefing } from './desk.js?v=20261221j';
+import { nearifyHandoff, eventConversation as chooseEventConversation } from './real-core.js?v=20261221j';
+import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221j';
+import { createTheremin } from './theremin.js?v=20261221j';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221j';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221j';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221j';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261221j';
+import { createTrophyCase } from './trophies.js?v=20261221j';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -124,9 +124,76 @@ if (!fragmentHandoff && restoredHandoff) {
     window.history.replaceState(window.history.state, '', url.href);
   } catch (_) {}
 }
-let conversationLine, conversationKey, archivedEvent = null, archiveStarted = false, archiveSettled = false;
+let conversationLine, conversationKey, returnCard, archivedEvent = null, archiveStarted = false, archiveSettled = false;
+function eventButton(label, action, cls = 'k') {
+  const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label;
+  b.addEventListener('click', action); return b;
+}
+
+// A public event return belongs to the visit, not to the scrollback or a
+// particular room. Construct it here so it also works with cached older HTML.
+function buildEventReturnCard() {
+  const root = document.createElement('section');
+  root.id = 'eventReturnCard'; root.className = 'event-return-card'; root.setAttribute('aria-label', 'Nearify event return');
+  const head = document.createElement('div'); head.className = 'event-return-head';
+  const info = document.createElement('div'); info.className = 'event-return-info'; info.setAttribute('aria-live', 'polite'); info.setAttribute('aria-atomic', 'true');
+  const source = para('event-return-source'); source.textContent = 'From Nearify';
+  const title = document.createElement('h2'); title.className = 'event-return-title';
+  const meta = para('event-return-meta');
+  info.append(source, title, meta);
+  const body = document.createElement('div'); body.id = 'eventReturnBody'; body.className = 'event-return-body';
+  const toggle = eventButton('Minimize', () => {
+    const collapsed = !body.hidden;
+    body.hidden = collapsed;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', collapsed ? 'Expand event card' : 'Minimize event card');
+    toggle.textContent = collapsed ? 'Expand' : 'Minimize';
+  }, 'event-return-toggle');
+  toggle.setAttribute('aria-controls', body.id); toggle.setAttribute('aria-expanded', 'true'); toggle.setAttribute('aria-label', 'Minimize event card');
+  head.append(info, toggle);
+  const prompt = para('event-return-prompt');
+  const actions = document.createElement('div'); actions.className = 'event-return-actions';
+  const guest = eventButton('Open the Guestbook', () => guestbook.open({ via: 'panel' }), 'event-return-primary');
+  const nearify = document.createElement('span'); nearify.className = 'event-return-nearify'; nearify.hidden = true;
+  const calendar = eventButton('Event calendar', () => desk.open('services'), 'event-return-calendar');
+  actions.append(guest, nearify, calendar);
+  body.append(prompt, actions); root.append(head, body);
+  out.before(root);
+  return { root, title, meta, prompt, nearify, key: null, linkKey: null };
+}
+function renderEventReturnCard(e, loading) {
+  if (!returnCard) returnCard = buildEventReturnCard();
+  const phase = e?.phase || (loading ? 'loading' : 'unavailable');
+  const title = e ? e.title : loading ? 'Finding your event details…' : 'Event details unavailable';
+  const meta = e ? ({
+    after: 'Past event', during: 'Happening now', before: 'Upcoming event',
+  }[phase] + ' · ' + e.when) : '';
+  const prompt = e
+    ? (phase === 'after' ? 'What ideas did the event spark? Share a thought in the community Guestbook.'
+      : phase === 'during' ? 'Meet in person, then choose who to reconnect with in Nearify.'
+      : 'Get ready to meet people in person.')
+    : loading ? 'Feel free to explore the Clubhouse while we look.'
+      : 'You can still keep the conversation going in the Guestbook or explore upcoming community events.';
+  const key = JSON.stringify([phase, title, meta, prompt]);
+  if (key !== returnCard.key) {
+    returnCard.key = key;
+    returnCard.root.dataset.phase = phase;
+    returnCard.title.textContent = title;
+    returnCard.meta.textContent = meta; returnCard.meta.hidden = !meta;
+    returnCard.prompt.textContent = prompt;
+  }
+  // Only link to the exact verified public event. Leave the Guestbook and
+  // calendar controls mounted so resolving the lookup never steals focus.
+  const linkKey = JSON.stringify([e?.nearifyUrl, e?.nearifyLabel]);
+  if (linkKey !== returnCard.linkKey) {
+    returnCard.linkKey = linkKey;
+    returnCard.nearify.hidden = !(e?.nearifyUrl && e?.nearifyLabel);
+    returnCard.nearify.replaceChildren();
+    if (!returnCard.nearify.hidden) returnCard.nearify.append(linkNode({ text: e.nearifyLabel + ' ↗', href: e.nearifyUrl }));
+  }
+}
 function renderEventConversation() {
-  if (!conversationLine || !out.contains(conversationLine)) return;
+  if (!eventHandoff && (!conversationLine || !out.contains(conversationLine))) return;
   const events = real.events();
   const current = chooseEventConversation(events, eventHandoff);
   if (eventHandoff?.id && !current && !archiveStarted && events.status !== 'loading') {
@@ -137,35 +204,34 @@ function renderEventConversation() {
       renderEventConversation();
     });
   }
-  const e = current || archivedEvent;
-  // A handoff is only a public reference, not a verified event until the
-  // calendar or archive resolves it. Never show an unrelated suggestion
-  // while waiting, or imply a visit/attendance from the link alone.
-  const loading = !e && !!eventHandoff && (events.status === 'loading' || (eventHandoff.id && !archiveSettled));
+  // Resolve the handoff against public data only; don't show an unrelated event
+  // or infer attendance from the link alone.
+  if (eventHandoff) {
+    const e = current || archivedEvent;
+    const loading = !e && (events.status === 'loading' || (eventHandoff.id && !archiveSettled));
+    renderEventReturnCard(e, loading);
+    return;
+  }
+  // Ordinary Lounge visits retain the existing in-adventure conversation.
+  const e = current;
   const summary = e
     ? (e.phase === 'after' ? `After ${e.title} · ${e.when}. What ideas did the event spark? Share a thought in the community Guestbook.`
       : e.phase === 'during' ? `Happening now: ${e.title} · ${e.when}. Meet in person; choose who to reconnect with in Nearify.`
       : `Coming up: ${e.title} · ${e.when}. Get ready to meet people in person.`)
-    : loading ? 'Welcome from Nearify. Finding your event details…'
-      : eventHandoff ? 'We couldn’t find those event details. You can still keep the conversation going in the Guestbook or explore upcoming community events.'
-      : 'Keep the conversation going in the Guestbook, or explore upcoming community events.';
+    : 'Keep the conversation going in the Guestbook, or explore upcoming community events.';
   const key = JSON.stringify([summary, e?.nearifyUrl, e?.nearifyLabel]);
   if (key === conversationKey) return;
   conversationKey = key;
-  const button = (label, action) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'k'; b.textContent = label;
-    b.addEventListener('click', action); return b;
-  };
-  const actions = [button('Open the Guestbook', () => guestbook.open({ via: 'panel' })),
-    document.createTextNode(' · '), button('Event calendar', () => desk.open('services'))];
+  const actions = [eventButton('Open the Guestbook', () => guestbook.open({ via: 'panel' })),
+    document.createTextNode(' · '), eventButton('Event calendar', () => desk.open('services'))];
   if (e?.nearifyUrl && e.nearifyLabel) actions.unshift(linkNode({ text: e.nearifyLabel + ' ↗', href: e.nearifyUrl }), document.createTextNode(' · '));
-  else if (!loading && (!e || e.phase === 'after')) actions.unshift(linkNode({ text: 'Your Nearify connections ↗', href: 'https://nearify.org/connections/' }), document.createTextNode(' · '));
+  else if (!e || e.phase === 'after') actions.unshift(linkNode({ text: 'Your Nearify connections ↗', href: 'https://nearify.org/connections/' }), document.createTextNode(' · '));
   conversationLine.replaceChildren(document.createTextNode(summary + '\n'), ...actions);
 }
 function eventConversation() {
-  // Keep one current contextual line. Returning via Nearify never changes the
-  // visitor's room, opens a private record, or posts anything on their behalf.
+  // The pinned card already supplies the handoff conversation in every room.
+  // The adventure transcript must not echo it on each Lounge arrival.
+  if (eventHandoff) { renderEventConversation(); return; }
   conversationLine?.remove();
   conversationLine = para('rich event-conversation');
   conversationKey = null;
@@ -186,7 +252,7 @@ function hostGreeting() {
   p.append(button, document.createTextNode(': '), greetingText);
   append(p);
   renderHostGreeting();
-  if (eventHandoff && game.state.room !== 'lounge') eventConversation();
+  if (eventHandoff) renderEventConversation();
 }
 
 /* ---------------- side panel */
@@ -511,13 +577,13 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221j')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221j')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -599,7 +665,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221j')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -610,7 +676,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221j')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -619,7 +685,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221i')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221j')).supabase,
   run: (c) => run(c),
   onEvent: count,
 });

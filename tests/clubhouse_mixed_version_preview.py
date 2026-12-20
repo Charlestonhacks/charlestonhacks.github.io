@@ -209,7 +209,7 @@ def main():
                 # loading UI, not just the final hydrated transcript.
                 with page.expect_request(calendar_pattern):
                     page.goto(base + '#event=' + recent_id)
-                pending = page.locator('#out .event-conversation', has_text='Finding your event details')
+                pending = page.locator('#eventReturnCard', has_text='Finding your event details')
                 pending.wait_for()
                 assert pending.count() == 1
                 assert pending.get_by_role('button', name='Open the Guestbook').is_visible()
@@ -228,10 +228,22 @@ def main():
                 briefing.wait_for()
                 briefing.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
                 assert briefing.count() == 1, 'The welcome briefing should not be repeated as feeds load'
-                conversation = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+                conversation = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
                 conversation.wait_for(timeout=10000)
-                assert pending.count() == 0 and page.locator('#out .event-conversation').count() == 1
+                assert pending.count() == 0 and page.locator('#eventReturnCard').count() == 1
+                assert page.locator('#out .event-conversation').count() == 0, 'Do not duplicate the event card in the transcript'
                 assert conversation.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + recent_id + '&web=1'
+                assert conversation.get_by_role('heading', name='Synthetic Show & Tell', exact=True).is_visible()
+                assert 'Past event' in conversation.locator('.event-return-meta').inner_text()
+                assert conversation.evaluate('(el) => el.parentElement.id === "crt" && el.nextElementSibling.id === "out"'), 'Return card is pinned above the adventure log'
+                assert conversation.evaluate('(el) => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1'), 'Card must fit the viewport'
+                assert page.locator('#cmd').is_visible(), 'Pinned card must leave the adventure available'
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-return.png'), full_page=True)
+                conversation.get_by_role('button', name='Minimize event card').click()
+                assert conversation.get_by_role('heading', name='Synthetic Show & Tell').is_visible()
+                assert conversation.locator('#eventReturnBody').is_hidden()
+                assert conversation.get_by_role('button', name='Expand event card').get_attribute('aria-expanded') == 'false'
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
                 assert page.locator('#nextEvent').get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
                 briefing.locator('button').click()
                 page.locator('#deskGuide').wait_for()
@@ -253,10 +265,13 @@ def main():
                 page.wait_for_timeout(250)
             page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-lounge.png'), full_page=True)
             if label == 'after':
-                conversation = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+                conversation = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
                 conversation.wait_for(timeout=10000)
-                assert conversation.count() == 1 and page.locator('#out .event-conversation').count() == 1
+                assert conversation.count() == 1 and page.locator('#out .event-conversation').count() == 0
+                assert conversation.locator('#eventReturnBody').is_hidden(), 'Moving rooms must not reset a minimized card'
+                conversation.get_by_role('button', name='Expand event card').click()
                 assert conversation.get_by_role('button', name='Open the Guestbook').is_visible()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-lounge-event-return.png'), full_page=True)
                 assert page.locator('#status #stScore').count() == 0, 'Adventure score is not a status-bar metric'
                 if mobile:
                     page.locator('#panelBtn').click()
@@ -293,6 +308,28 @@ def main():
             capture_discovery(PROD, 'before', width, height, mobile)
             capture_discovery(NEW, 'after', width, height, mobile)
 
+        # Ordinary visits retain the transcript, with no event ticket taking
+        # up space or public archive lookups when there is no handoff.
+        deploy(NEW)
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        page = ctx.new_page()
+        archive_attempts = []
+        def reject_archive(route):
+            archive_attempts.append(route.request.url)
+            route.abort()
+        page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'), reject_archive)
+        page.goto(base)
+        page.locator('#out', has_text='THE CLUBHOUSE').wait_for()
+        for command in ['Sam', 'SKIP', 'NORTH', 'WEST']:
+            page.fill('#cmd', command)
+            page.press('#cmd', 'Enter')
+            page.wait_for_timeout(150)
+        assert_location(page, 'The Lounge', 'Lounge')
+        assert page.locator('#out .event-conversation').count() == 1
+        assert page.locator('#eventReturnCard').count() == 0 and not archive_attempts
+        print('PASS ordinary Lounge visit: existing transcript, no pinned Nearify card or archive lookup')
+        ctx.close()
+
         # An unavailable archive resolves cleanly (no endless loading or false event attribution).
         deploy(NEW)
         ctx = b.new_context()
@@ -303,12 +340,12 @@ def main():
         page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'),
                    lambda route: route.fulfill(json=[], headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}))
         page.goto(base + '#event=' + missing_id)
-        fallback = page.locator('#out .event-conversation', has_text='couldn’t find those event details')
+        fallback = page.locator('#eventReturnCard', has_text='Event details unavailable')
         fallback.wait_for(timeout=10000)
         assert fallback.count() == 1 and fallback.get_by_role('button', name='Open the Guestbook').is_visible()
         assert fallback.get_by_text('Reconnect in Nearify', exact=False).count() == 0
-        assert page.locator('#out .event-conversation').count() == 1
-        print('PASS archive not found: one explanatory fallback with community actions')
+        assert page.locator('#eventReturnCard').count() == 1 and page.locator('#out .event-conversation').count() == 0
+        print('PASS archive not found: one explanatory fallback card with community actions')
         ctx.close()
 
         # The same public handoff survives a real browser navigation through
@@ -354,13 +391,13 @@ def main():
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(handoff_url)
         page.locator('#who', has_text='Visiting · not signed in').wait_for()
-        event_line = page.locator('#out .event-conversation', has_text='After Synthetic Show & Tell')
+        event_line = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
         event_line.wait_for(timeout=15000)
         page.locator('#signinBox [data-auth="google"]').click()
         page.locator('#who', has_text='Signed in as Ada Test').wait_for(timeout=15000)
         event_line.wait_for(timeout=15000)
         assert page.url == handoff_url, 'OAuth code removed and exact public event restored'
-        assert event_line.count() == 1 and page.locator('#out .event-conversation').count() == 1
+        assert event_line.count() == 1 and page.locator('#out .event-conversation').count() == 0
         assert event_line.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + auth_id + '&web=1'
         event_line.get_by_role('button', name='Open the Guestbook').click()
         page.get_by_text('Signing as Ada Test', exact=True).wait_for()
