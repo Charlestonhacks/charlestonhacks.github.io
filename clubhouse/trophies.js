@@ -4,7 +4,7 @@
  * No awards are written, persisted locally, sent to analytics, or made public.
  * HEAD/count queries return only existence, not project/connection details.
  */
-import { IE_LINKS } from './workshop.js?v=20261221j';
+import { IE_LINKS } from './workshop.js?v=20261221k';
 
 const NEARIFY = 'https://nearify.org/people/connections/';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
