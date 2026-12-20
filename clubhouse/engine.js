@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221e';
-import { createSolo } from './lantern.js?v=20261221e';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221e';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221e';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221f';
+import { createSolo } from './lantern.js?v=20261221f';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221f';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221f';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -190,7 +190,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     last = '';
     mode = S.name ? 'normal' : 'name';
     if (message) out(message, 'amb');
-    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); } else boot();
+    if (S.name) { out(`Welcome back, ${S.name}.`); arrival(); } else boot();
   }
   const rOf = (p) => S.npc[p.id].room;
   const here = () => CHARACTERS.filter((p) => rOf(p) === S.room);
@@ -1385,7 +1385,9 @@ Not here yet:
     out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
     out('Explore without signing in. The Member Desk is in the lobby: [[DESK|desk]] for services, [[HOST|host]] for guidance.', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
-    if (S.name) { out(`Welcome back, ${S.name}. Score: ${score()} of ${MAX_POINTS}. Rank: ${rank()}.`); arrival(); }
+    if (S.name) out(`Welcome back, ${S.name}.`);
+    io.hostGreeting?.();
+    if (S.name) { arrival(); }
     else {
       mode = 'name';
       const id = real.identity();

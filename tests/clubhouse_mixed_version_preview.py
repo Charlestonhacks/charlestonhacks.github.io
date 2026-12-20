@@ -183,7 +183,25 @@ def main():
             page = ctx.new_page()
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
+            if label == 'after':
+                # Use a deterministic upcoming public event without contacting the live calendar.
+                event = {'title': 'Synthetic Community Coffee', 'startDate': (datetime.utcnow() + timedelta(days=2)).isoformat() + 'Z'}
+                page.route(re.compile(r'^https://charlestonhacks-events\.dmhamilton1\.workers\.dev(?:/.*)?$'), lambda route: route.fulfill(json={'events': [event]}, headers={'Access-Control-Allow-Origin': '*'}))
             page.goto(base); page.wait_for_timeout(1200)
+            if label == 'after':
+                briefing = page.locator('#out .host-briefing')
+                briefing.wait_for()
+                briefing.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
+                assert briefing.count() == 1, 'The welcome briefing should not be repeated as feeds load'
+                briefing.locator('button').click()
+                page.locator('#deskGuide').wait_for()
+                assert 'Synthetic Community Coffee' in page.locator('#hostNextEventText').text_content()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-guide.png'), full_page=True)
+                page.locator('#deskClose').click()
+                # The dialog's close event restores focus asynchronously. Wait for
+                # that cleanup before typing a name, so Enter cannot reopen HOST.
+                page.locator('#desk').wait_for(state='hidden')
+                page.locator('body.desk-open').wait_for(state='detached')
             for command in ['Sam', 'SKIP']:
                 page.fill('#cmd', command)
                 page.press('#cmd', 'Enter')
@@ -195,6 +213,19 @@ def main():
                 page.wait_for_timeout(250)
             page.screenshot(path=str(captures / f'{label}-{"mobile" if mobile else "desktop"}-lounge.png'), full_page=True)
             if label == 'after':
+                assert page.locator('#status #stScore').count() == 0, 'Adventure score is not a status-bar metric'
+                if mobile:
+                    page.locator('#panelBtn').click()
+                progress = page.locator('#adventureProgress')
+                assert not progress.evaluate('(el) => el.open'), 'Adventure progress must be optional'
+                assert not page.locator('#stScore').is_visible()
+                progress.locator('summary').click()
+                assert page.locator('#stScore').is_visible() and 'Moves' in page.locator('#stScore').inner_text()
+                assert page.locator('#stRank').is_visible() and 'Rank:' in page.locator('#stRank').inner_text()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-adventure-progress.png'), full_page=True)
+                progress.locator('summary').click()
+                if mobile:
+                    page.keyboard.press('Escape')
                 # The progressive prototype keeps three primary actions and retains the full command set.
                 assert page.locator('#chips > button').count() <= 3, 'Lounge shows more than three primary actions'
                 disclosure = page.locator('#chips details.chip-more')

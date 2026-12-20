@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261221e';
+import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221f';
 
 export function createDeskUI({
   doc = document,
@@ -145,16 +145,18 @@ export function createDeskUI({
     dialog.querySelectorAll('[data-go], [data-guide-run]').forEach((b) => { b.hidden = !walk; });
     const note = $('hostWalkNote');
     if (note) note.hidden = walk;
-    // Use verified calendar data only when it's helpful to someone's intention.
-    const next = hooks?.events()?.featured;
+    // The same public briefing that greets visitors in the adventure, regardless of intent.
+    const briefing = hostBriefing(hooks?.events(), hooks?.needs?.());
     const event = $('hostNextEvent');
     if (event) {
-      event.hidden = !next;
-      if (next) {
-        const text = $('hostNextEventText');
-        const line = `${next.badge === 'happening now' ? 'Happening now' : 'Next CharlestonHacks event'}: ${next.title} · ${next.when}`;
-        if (text.textContent !== line) text.textContent = line;
-      }
+      event.hidden = !briefing.event;
+      const text = $('hostNextEventText');
+      if (text && text.textContent !== briefing.event) text.textContent = briefing.event;
+    }
+    const need = $('hostNeedsText');
+    if (need) {
+      need.hidden = !briefing.need;
+      if (need.textContent !== briefing.need) need.textContent = briefing.need;
     }
   }
   function render() {
@@ -218,7 +220,7 @@ export function createDeskUI({
     open, close, render, openFromAddress,
     isOpen: () => !!dialog.open,
     connected: () => !!hooks,
-    /** app.js, once the adventure is running: { identity, events, canWalk, run, onSignOut }. */
+    /** app.js, once the adventure is running: { identity, events, needs, canWalk, run, onSignOut }. */
     connect(h) { hooks = h; failed = false; render(); },
     /** The adventure didn't start: keep the desk, say so, leave the static links working. */
     fail() { if (hooks) return; failed = true; render(); },

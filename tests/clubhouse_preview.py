@@ -407,7 +407,7 @@ def main():
             outcome = {'mode': 'ok'}
             ctx.route('https://provider.test/**', lambda r: provider(r, outcome))
             type_cmds(page, ['sam', 'skip', 'n', 'look'])
-            moves_before = page.inner_text('#stScore') if not mobile else None
+            moves_before = page.locator('#stScore').text_content() if not mobile else None
             check(page.text_content('#who') == 'Visiting · not signed in' and page.locator('#signinTop').is_visible(), f'visitors see an obvious Sign in button ({label})')
             check('Lobby' in page.inner_text('#stRoom'), f'anonymous play works before signing in ({label})')
             if mobile:
@@ -423,7 +423,7 @@ def main():
                   f'sign-in uses the existing provider and returns to the Clubhouse itself ({label}): {oauth}')
             check(page.url == BASE + '/clubhouse/', f'back in the Clubhouse with the code removed from the address ({label}): {page.url}')
             check(page.text_content('#who') == 'Signed in as Ada Test' and 'Signed in' in page.text_content('#authNote'), f'signed in as the existing member ({label})')
-            check('Lobby' in page.inner_text('#stRoom') and (mobile or page.inner_text('#stScore') == moves_before), f'room and progress preserved across sign-in ({label})')
+            check('Lobby' in page.inner_text('#stRoom') and (mobile or page.locator('#stScore').text_content() == moves_before), f'room and progress preserved across sign-in ({label})')
             check(page.text_content('#presenceBtn') == 'Appear to members here' and page.evaluate('window.__rpc') is None, f'presence stays off after signing in ({label})')
             check(not page.locator('#signinTop').is_visible() and page.locator('#signoutBtn').count() == 1, f'Sign in gives way to Sign out ({label})')
             page.reload(); page.wait_for_timeout(1000)
