@@ -196,7 +196,12 @@ def main():
                 briefing.locator('button').click()
                 page.locator('#deskGuide').wait_for()
                 assert 'Synthetic Community Coffee' in page.locator('#hostNextEventText').text_content()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-guide.png'), full_page=True)
                 page.locator('#deskClose').click()
+                # The dialog's close event restores focus asynchronously. Wait for
+                # that cleanup before typing a name, so Enter cannot reopen HOST.
+                page.locator('#desk').wait_for(state='hidden')
+                page.wait_for_function("!document.body.classList.contains('desk-open')")
             for command in ['Sam', 'SKIP']:
                 page.fill('#cmd', command)
                 page.press('#cmd', 'Enter')
@@ -217,6 +222,7 @@ def main():
                 progress.locator('summary').click()
                 assert page.locator('#stScore').is_visible() and 'Moves' in page.locator('#stScore').inner_text()
                 assert page.locator('#stRank').is_visible() and 'Rank:' in page.locator('#stRank').inner_text()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-adventure-progress.png'), full_page=True)
                 progress.locator('summary').click()
                 if mobile:
                     page.keyboard.press('Escape')
