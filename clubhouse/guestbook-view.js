@@ -9,8 +9,8 @@
  * the dialog, empties it and drops anything in flight; a typed SIGN waits for POST IT,
  * bound to the account that was asked.
  */
-import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH } from './guestbook.js?v=20261221i';
-import { Stale } from './workshop.js?v=20261221i';
+import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH } from './guestbook.js?v=20261221j';
+import { Stale } from './workshop.js?v=20261221j';
 
 const fmt = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
