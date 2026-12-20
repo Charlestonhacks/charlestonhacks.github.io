@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221k';
+import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221l';
 
 export function createDeskUI({
   doc = document,
@@ -92,7 +92,8 @@ export function createDeskUI({
     const ctx = eventContext(e);
     if (!ctx) return;
     try { if (storage) storage.setItem(EVENT_CONTEXT_KEY, JSON.stringify(ctx)); } catch (_) {}
-    win.location.assign('/clubhouse/innovation-engine.html');
+    const href = '/clubhouse/innovation-engine.html';
+    win.location.assign(hooks?.workspaceHref?.(href) || href);
   }
 
   function link(text, href, external) {

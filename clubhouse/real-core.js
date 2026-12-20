@@ -50,6 +50,42 @@ export function nearifyHandoff(hash) {
   return ref.id || ref.slug ? ref : null;
 }
 
+// Rebuild the public reference at each same-site handoff; never forward an
+// arbitrary hash, a guest token, a name, or any other query parameter.
+export function eventHandoffFragment(handoff) {
+  const ref = publicRef(handoff?.id, handoff?.slug);
+  if (!ref.id && !ref.slug) return '';
+  const params = new URLSearchParams({ event: ref.id });
+  if (ref.slug) params.set('slug', ref.slug);
+  return '#' + params.toString();
+}
+
+// The IE wrapper uses the existing /hub.html OAuth return, which can't keep
+// a fragment. Retain only a public reference in this tab during that explicit
+// sign-in; require the matching fresh workspace-return marker and consume it
+// once. A canceled or unrelated navigation must not revive event context.
+const WORKSPACE_EVENT_KEY = 'ch:clubhouse:workspace-event-return';
+const WORKSPACE_TTL = 10 * 60 * 1000;
+export function rememberWorkspaceEvent(storage, handoff, now = Date.now()) {
+  const fragment = eventHandoffFragment(handoff);
+  try {
+    if (fragment) storage.setItem(WORKSPACE_EVENT_KEY, JSON.stringify({ fragment, savedAt: now }));
+    else storage.removeItem(WORKSPACE_EVENT_KEY);
+  } catch (_) {}
+}
+export function takeWorkspaceEvent(storage, requestedAt, now = Date.now()) {
+  try {
+    const raw = storage.getItem(WORKSPACE_EVENT_KEY);
+    storage.removeItem(WORKSPACE_EVENT_KEY);
+    const saved = JSON.parse(raw);
+    const requested = Number(requestedAt);
+    if (!saved || !Number.isFinite(saved.savedAt) || !Number.isFinite(requested) || requested <= 0
+        || now < requested || now - requested >= WORKSPACE_TTL || now < saved.savedAt
+        || now - saved.savedAt >= WORKSPACE_TTL || Math.abs(requested - saved.savedAt) > 10000) return null;
+    return nearifyHandoff(saved.fragment);
+  } catch (_) { return null; }
+}
+
 export function eventConversation(events, handoff = null) {
   if (!['ok', 'partial'].includes(events?.status)) return null;
   const upcoming = [events.featured, ...(events.all || events.others || [])].filter(e => e?.isCharlestonHacks);

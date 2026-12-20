@@ -14,6 +14,7 @@
 
 import {
   loadEventFeed,
+  createFeedRetrier,
   activeEvents,
   normalizeEvent,
   selectHomepageEvents,
@@ -22,8 +23,8 @@ import {
   eventLinkLabel,
   isOngoing,
   formatCountdown,
-} from '/assets/js/events-core.js?v=20261221k';
-import { nearifyLabel, nearifyEventAction, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261221k';
+} from '/assets/js/events-core.js?v=20261221l';
+import { nearifyLabel, nearifyEventAction, safeHttps, validNeed, validNews, identityFrom, isSubstantiveCommunityBuild } from './real-core.js?v=20261221l';
 
 export { safeHttps };
 
@@ -50,7 +51,7 @@ export function boardEvent(event, now) {
   };
 }
 
-export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261221k'), fetchPage = (...args) => fetch(...args) } = {}) {
+export function createReal({ onChange = () => {}, now = () => Date.now(), loadClient = () => import('/assets/js/supabaseClient.js?v=20261221l'), fetchPage = (...args) => fetch(...args) } = {}) {
   let feed;
   let expiryTimer;
   let events = { status: 'loading', featured: null, others: [] };
@@ -61,10 +62,22 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
   let client = null;
   let identityRun = 0;
 
-  async function refreshEvents() {
-    feed = await loadEventFeed();
+  function acceptFeed(result) {
+    feed = result;
     updateCalendar();
     onChange('events');
+  }
+  // The homepage already uses this bounded, jittered recovery policy. A
+  // failed initial request must not leave an otherwise healthy visit stuck.
+  const eventRetrier = createFeedRetrier({
+    load: loadEventFeed,
+    onResult: acceptFeed,
+    isPaused: () => document.hidden || navigator.onLine === false,
+  });
+  async function refreshEvents() {
+    const result = await loadEventFeed();
+    acceptFeed(result);
+    eventRetrier.start(result);
   }
 
   // Reuse the public feed when returning from Nearify. No attendance lookup.
@@ -251,9 +264,11 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
       if (!document.hidden) {
         updateCalendar();
         onChange('events');
+        eventRetrier.resume();
         refreshIdentity();
       }
     });
+    window.addEventListener('online', () => eventRetrier.resume());
   }
 
   return {
