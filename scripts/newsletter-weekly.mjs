@@ -133,7 +133,7 @@ async function gatherSources(now = Date.now()) {
 async function generateDraft(items, date) {
   const key = process.env.GEMINI_API_KEY;
   const freeTierConfirmed = process.env.NEWSLETTER_GEMINI_FREE_TIER_CONFIRMED === 'true';
-  const model = process.env.NEWSLETTER_GEMINI_MODEL || 'gemini-2.5-flash-lite';
+  const model = process.env.NEWSLETTER_GEMINI_MODEL || 'gemini-3.5-flash-lite';
   if (!key) throw new Error('Missing repository secret GEMINI_API_KEY.');
   if (!freeTierConfirmed) throw new Error('Set NEWSLETTER_GEMINI_FREE_TIER_CONFIRMED=true only after confirming the Google AI Studio project remains unbilled.');
   if (!ALLOWED_MODELS.has(model)) throw new Error('The selected model is not on the approved Flash-Lite allowlist.');
