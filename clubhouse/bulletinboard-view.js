@@ -37,7 +37,17 @@ export function createBulletinBoardView({ doc = document, win = window, onOpen =
     stage.append(intro, papers);
     root.append(head, stage, foot);
     doc.body.append(root);
-    doc.addEventListener('keydown', e => { if (!root.hidden && e.key === 'Escape') { e.preventDefault(); close(); } });
+    doc.addEventListener('keydown', e => {
+      if (root.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key === 'Tab') {
+        const focusable = [...root.querySelectorAll('button, a[href]')].filter(node => !node.disabled && node.getClientRects().length);
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
     return { papers, status, archive };
   }
   function paperFor(issue, index) {
@@ -47,7 +57,9 @@ export function createBulletinBoardView({ doc = document, win = window, onOpen =
     const week = issue.getAttribute('data-week') || '';
     const safeWeek = /^\\d{4}-\\d{2}-\\d{2}$/.test(week) ? week : '';
     const link = el('a', { className: 'bb-paper' + (index === 0 ? ' bb-paper-feature' : ''), href: archiveUrl + (safeWeek ? '#issue-' + safeWeek : '') });
-    link.append(el('span', { className: 'bb-pin', 'aria-hidden': 'true' }));
+    const pin = el('span', { className: 'bb-pin' });
+    pin.setAttribute('aria-hidden', 'true');
+    link.append(pin);
     if (date) link.append(el('time', { textContent: date }));
     link.append(el('h3', { textContent: title }), el('p', { textContent: summary.slice(0, 230) + (summary.length > 230 ? '…' : '') }));
     link.setAttribute('aria-label', (index === 0 ? 'Latest newsletter: ' : 'Newsletter: ') + title);
