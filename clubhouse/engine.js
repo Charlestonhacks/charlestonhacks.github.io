@@ -27,6 +27,7 @@ export const CHARACTER_MARK = '◇';
  * https URLs supplied by the real-data adapters. */
 export const DOORS = {
   bbs: { href: '/bbs.html', label: 'CharlestonHacks BBS' },
+  newsletterArchive: { href: '/newsletter-archive.html', label: 'CharlestonHacks newsletters' },
   ie: { href: 'https://deckerd451.github.io/innovation-engine/', label: 'Innovation Engine' },
   ieProjects: { href: 'https://deckerd451.github.io/innovation-engine/?explorer=projects&ch_origin=clubhouse', label: 'Innovation Engine projects' },
   ieOpportunities: { href: 'https://deckerd451.github.io/innovation-engine/opportunities.html', label: 'Innovation Engine opportunities' },
@@ -445,6 +446,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     });
     if (ev.status === 'partial') out('Some calendars couldn\'t be reached, so this list may be incomplete.', 'amb');
     out('★ marks CharlestonHacks events. These are real; RSVP happens on Meetup.', 'amb');
+    out('Read the ' + door('newsletterArchive', 'published CharlestonHacks newsletters') + '.', 'amb');
     award('board');
     return false;
   }
