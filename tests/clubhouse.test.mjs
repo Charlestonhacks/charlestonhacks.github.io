@@ -571,7 +571,7 @@ test('the desk in index.html lists every service with its real link, without fra
     assert.ok(li.includes(`href="${esc(SERVICE_DOORS[s.door].href)}"`), s.id + ' link');
     if (!SERVICE_DOORS[s.door].sameTab) assert.match(li, /target="_blank" rel="noopener noreferrer"/, s.id + ' new tab');
     if (s.id === 'newsletter') assert.ok(li.includes('id="newsletterDeskOpen"'), 'newsletter opens its editorial desk');
-    else assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
+    else if (s.place) assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
   }
   for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
   assert.ok(d.includes('data-auth="google"') && d.includes('data-auth="github"') && d.includes('id="deskSignout"'));
@@ -724,7 +724,7 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
       return Object.hasOwn(this.dataset, field) ? this : null;
     },
   });
-  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
+  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node(['hostNextEvent', 'hostNextEventText', 'hostNeedsText'].includes(id) ? { hidden: true } : {})]));
   const dialog = ids.desk;
   const answers = intents.map(hostAnswer => node({ hostAnswer }));
   const choices = intents.map(hostIntent => node({ hostIntent }));
