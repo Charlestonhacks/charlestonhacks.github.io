@@ -11,7 +11,7 @@
  * The Clubhouse page itself keeps frame-src 'none'; only this page may frame Innovation Engine.
  */
 
-import { nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent } from './real-core.js?v=20261221n';
+import { nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent } from './real-core.js?v=20261221o';
 
 const IE_ORIGIN = 'https://deckerd451.github.io';
 const IE_URL = IE_ORIGIN + '/innovation-engine/';
