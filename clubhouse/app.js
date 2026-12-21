@@ -3,7 +3,7 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221l';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221m';
 import { createReal, safeHttps } from './real.js?v=20261221l';
 import { createPresenceUI } from './presence-ui.js?v=20261221l';
 import { createPresenceStory } from './presence-story.js?v=20261221l';
