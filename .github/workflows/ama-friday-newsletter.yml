@@ -28,14 +28,14 @@ jobs:
         run: node --test tests/newsletter-weekly.test.mjs
       - name: Generate this week's issue
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          NEWSLETTER_GEMINI_MODEL: \${{ vars.NEWSLETTER_GEMINI_MODEL }}
-          GITHUB_TOKEN: \${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NEWSLETTER_GEMINI_MODEL: ${{ vars.NEWSLETTER_GEMINI_MODEL }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/newsletter-weekly.mjs
       - name: Open a draft publication PR
         if: success()
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ secrets.NEWSLETTER_PUBLISH_TOKEN }}
         run: |
           if ! git diff --quiet -- newsletter-archive.html; then
             issue_date=$(TZ=America/New_York date +%F)
@@ -46,12 +46,15 @@ jobs:
             git checkout -B "$branch"
             git add newsletter-archive.html
             git commit -m "Prepare Ama newsletter for $issue_date"
-            git push --force-with-lease origin "$branch"
-            if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -q '^0$'; then
-              gh pr create --draft --base main --head "$branch" \
-                --title "Review Ama's Friday newsletter · $issue_date" \
-                --body-file .newsletter-pr-body.md
+            existing=$(gh pr list --head "$branch" --state open --json number --jq 'length')
+            if [[ "$existing" != "0" ]]; then
+              echo "An editorial PR already exists for this Friday; leaving it untouched." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
             fi
+            git push --force-with-lease origin "$branch"
+            gh pr create --draft --base main --head "$branch" \
+              --title "Review Ama's Friday newsletter · $issue_date" \
+              --body-file .newsletter-pr-body.md
           else
             echo "No new issue was produced." >> "$GITHUB_STEP_SUMMARY"
           fi
