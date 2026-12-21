@@ -4,6 +4,8 @@ Every Friday at 9:00 a.m. Eastern during daylight time (8:00 a.m. Eastern during
 
 The workflow opens a **publication review pull request** that inserts the new edition at the top of `newsletter-archive.html`. The existing Bulletin Board link points to that archive, so merging the PR publishes the edition there. Previous editions remain in place.
 
+The scheduled draft is delivered through GitHub for review; it is not saved into the browser-local Editor's Desk. The Editor's Desk remains available for on-demand drafting and manual Devpost project additions. Devpost projects are not yet part of the scheduled source collection.
+
 ## One-time repository setup
 
 1. Add the repository secret `GEMINI_API_KEY` with the Google AI Studio API key for the existing unbilled/free-tier project.
