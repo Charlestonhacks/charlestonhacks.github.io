@@ -4,9 +4,8 @@ import { curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { collectRegionalNews } from '../supabase/functions/newsletter-regional-sources/core.js';
 import { buildNewsletterPrompt, validateNewsletterDraft } from '../supabase/functions/newsletter-generate/core.js';
 
-const DAY = 86400000;
 const ALLOWED_MODELS = new Set(['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite']);
-const clean = (value) => String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/[\\x60*_>#]/g, ' ').replace(/\\s+/g, ' ').trim();
+const clean = (value) => String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/[\x60*_>#]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function escapeHtml(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -17,16 +16,16 @@ function safeMarkdownUrl(value) {
 }
 function inlineMarkdown(value) {
   let text = escapeHtml(value);
-  text = text.replace(/\\[([^\\]]+)\\]\\((https:\\/\\/[^\\s)]+)\\)/g, (all, label, raw) => {
+  text = text.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (all, label, raw) => {
     const href = safeMarkdownUrl(raw.replace(/&amp;/g, '&'));
     return href ? '<a href="' + escapeHtml(href) + '">' + label + '</a>' : label;
   });
-  text = text.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
-  text = text.replace(/\\*([^*]+)\\*/g, '<em>$1</em>');
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   return text;
 }
 export function markdownToHtml(markdown) {
-  const lines = String(markdown || '').replace(/\\r/g, '').split('\\n');
+  const lines = String(markdown || '').replace(/\r/g, '').split('\n');
   const out = [];
   let paragraph = [], list = [];
   const flushParagraph = () => { if (paragraph.length) { out.push('<p>' + inlineMarkdown(paragraph.join(' ')) + '</p>'); paragraph = []; } };
@@ -34,31 +33,31 @@ export function markdownToHtml(markdown) {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) { flushParagraph(); flushList(); continue; }
-    const heading = line.match(/^(#{1,3})\\s+(.+)$/);
-    const bullet = line.match(/^[-*+]\\s+(.+)$/);
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const bullet = line.match(/^[-*+]\s+(.+)$/);
     if (heading) { flushParagraph(); flushList(); const level = Math.min(3, heading[1].length + 1); out.push('<h' + level + '>' + inlineMarkdown(heading[2]) + '</h' + level + '>'); }
     else if (bullet) { flushParagraph(); list.push(bullet[1]); }
     else { flushList(); paragraph.push(line); }
   }
   flushParagraph(); flushList();
-  return out.join('\\n');
+  return out.join('\n');
 }
 export function insertNewsletterIssue(archive, { week, dateLabel, subject, body }) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(week)) throw new Error('Invalid newsletter week.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) throw new Error('Invalid newsletter week.');
   if (archive.includes('data-week="' + week + '"')) return archive;
   const article = [
     '  <article class="issue" data-week="' + week + '">',
     '    <p class="date">' + escapeHtml(dateLabel) + '</p>',
     '    <h2>' + escapeHtml(subject) + '</h2>',
     '    <div class="newsletter-body">',
-    markdownToHtml(body).split('\\n').map(line => '      ' + line).join('\\n'),
+    markdownToHtml(body).split('\n').map(line => '      ' + line).join('\n'),
     '    </div>',
     '  </article>',
     ''
-  ].join('\\n');
-  const marker = /<article class="issue"(?:\\s|>)/;
+  ].join('\n');
+  const marker = /<article class="issue"(?=\s|>)/;
   if (!marker.test(archive)) throw new Error('Newsletter archive issue insertion point was not found.');
-  return archive.replace(marker, article + '  <article class="issue"');
+  return archive.replace(marker, article + '  ');
 }
 function localIssueDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
@@ -102,7 +101,7 @@ async function githubSources() {
 }
 async function publicNeeds() {
   const source = await readFile('assets/js/supabaseClient.js', 'utf8');
-  const project = source.match(/https:\\/\\/([a-z0-9]+)\\.supabase\\.co/)?.[1];
+  const project = source.match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
   const key = source.match(/"(sb_publishable_[^"]+)"/)?.[1];
   if (!project || !key) return [];
   const url = 'https://' + project + '.supabase.co/rest/v1/published_community_needs?select=need_title,need_summary,organization_name,capabilities,action_label,action_url,published_at,expires_at&expires_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&order=published_at.desc&limit=12';
@@ -169,7 +168,7 @@ async function main() {
     return;
   }
   await writeFile('newsletter-archive.html', updated);
-  const notes = (draft.factCheck || []).length ? draft.factCheck.map((note, i) => (i + 1) + '. ' + note).join('\\n') : 'No additional fact-check notes returned.';
+  const notes = (draft.factCheck || []).length ? draft.factCheck.map((note, i) => (i + 1) + '. ' + note).join('\n') : 'No additional fact-check notes returned.';
   const summary = [
     '## Ama weekly newsletter draft',
     '- Issue date: ' + label,
@@ -183,12 +182,12 @@ async function main() {
     notes,
     '',
     'This is a draft publication PR. Review the story, facts, links, and tone, then merge to publish it to the public newsletter archive. No subscriber email is sent.'
-  ].join('\\n');
+  ].join('\n');
   await writeFile('.newsletter-pr-body.md', summary);
   const output = process.env.GITHUB_STEP_SUMMARY;
-  if (output) await writeFile(output, summary + '\\n', { flag: 'a' });
+  if (output) await writeFile(output, summary + '\n', { flag: 'a' });
   console.log('Prepared newsletter issue for ' + week + ' from ' + curated.length + ' public sources.');
 }
-if (import.meta.url === 'file://' + process.argv[1] || process.argv[1]?.endsWith('newsletter-weekly.mjs')) {
+if (process.argv[1]?.endsWith('newsletter-weekly.mjs')) {
   main().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
