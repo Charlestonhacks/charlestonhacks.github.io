@@ -204,6 +204,7 @@ test('the bulletin board shows only real feed data, and nothing when the feed is
   assert.equal(rich.length, 1);
   assert.deepEqual(rich[0].parts.filter((p) => typeof p !== 'string').map((p) => p.href), [event.link, event.nearifyUrl]);
   assert.match(up.text(), /Show & Tell/);
+  assert.match(up.text(), /published CharlestonHacks newsletters/);
 });
 
 test('the Porch newspaper shows stories from the public news archive without leaving the Clubhouse', () => {
