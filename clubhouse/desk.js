@@ -36,7 +36,7 @@ export const SERVICE_DOORS = {
  * examine there); `cmd` opens it inside the Clubhouse when it lives here (no new page).
  */
 export const SERVICES = [
-  { id: 'events', group: 'happening', name: 'Events & posters', door: 'posters', blurb: 'Upcoming community events on this desk, the dated poster archive, and every event on Meetup.', place: { room: 'lobby', thing: 'bulletin board' } },
+  { id: 'events', group: 'happening', name: 'Events & posters', door: 'posters', blurb: 'The Clubhouse calendar, dated poster archive, and every event on Meetup.' },
   { id: 'innovation', group: 'build', name: 'Innovation Engine', door: 'ieWorkspace', blurb: 'Projects, connections and collaboration, signed in with your member account.', place: { room: 'workshop', thing: 'pneumatic tube' } },
   { id: 'sandbox', group: 'build', name: 'Sandbox experiments', door: 'lab', blurb: 'Experimental projects and prototypes.', place: { room: 'sandbox', thing: 'lab shelf' } },
   // Community discussion: the Guestbook, in place, is the one primary place to talk. It is the BBS's general
