@@ -28,21 +28,21 @@ jobs:
         run: node --test tests/newsletter-weekly.test.mjs
       - name: Generate this week's issue
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          NEWSLETTER_GEMINI_MODEL: ${{ vars.NEWSLETTER_GEMINI_MODEL }}
-          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          NEWSLETTER_GEMINI_MODEL: \${{ vars.NEWSLETTER_GEMINI_MODEL }}
+          GITHUB_TOKEN: \${{ github.token }}
         run: node scripts/newsletter-weekly.mjs
       - name: Open a draft publication PR
         if: success()
         env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_DATE: ${{ steps.date.outputs.issue_date }}
+          GH_TOKEN: \${{ github.token }}
         run: |
           if ! git diff --quiet -- newsletter-archive.html; then
             issue_date=$(TZ=America/New_York date +%F)
             branch="newsletter/weekly-$issue_date"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            gh auth setup-git
             git checkout -B "$branch"
             git add newsletter-archive.html
             git commit -m "Prepare Ama newsletter for $issue_date"
