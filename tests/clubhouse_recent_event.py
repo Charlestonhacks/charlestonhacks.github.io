@@ -50,8 +50,15 @@ def run(browser, width, account):
     expect(last).to_have_count(0)
     toggle.click()
     if account is MEMBER:
-        page.click('#deskSignout')
-        expect(page.locator('#deskWho')).to_contain_text('visiting')
+        page.click('#deskClose')
+        expect(page.locator('#desk')).to_be_hidden()
+        if width:
+            page.click('#panelBtn')
+        page.click('#signoutBtn')
+        expect(page.locator('#who')).to_contain_text('Visiting')
+        if width:
+            page.keyboard.press('Escape')
+        page.click('#deskBtn')
         expect(last).to_have_count(1)
     assert not outside and not errors, (outside, errors)
     last.get_by_role('button', name='Follow up in Innovation Engine').click()

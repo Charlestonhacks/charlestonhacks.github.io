@@ -76,10 +76,10 @@ export const HUB_MAP = {
   'quick:donations': 'service:donations', 'quick:newsletter': 'service:newsletter', 'quick:linkedin': 'follow:linkedin',
   'quick:instagram': 'follow:instagram', 'quick:email': 'follow:email', 'quick:facebook': 'follow:facebook',
   // controls
-  'next-event-countdown': 'desk:next event, with a countdown (also in the panel)',
-  'sign-in': 'desk:account (and the panel): Google or GitHub, the same accounts',
-  'sign-out': 'desk:account (and the panel)',
-  'account-name': 'desk:account (and the status line in the panel)',
+  'next-event-countdown': 'desk:upcoming events and their calendar badges',
+  'sign-in': 'kept: account controls in the panel, Google or GitHub, the same accounts',
+  'sign-out': 'kept: account controls in the panel',
+  'account-name': 'kept: account status in the panel',
   'event-follow-up': 'desk:next event → Follow up in Innovation Engine (carries the event into the workspace)',
   'innovation-sign-in-return': 'kept: sign-in from the workspace returns to the workspace',
   'neuron-redirect': 'kept: /hub.html?source=neuron still goes to /neural.html',
@@ -100,7 +100,8 @@ export const DESK_WORDS = /^(desk|member desk|the desk|open desk|open the desk|p
 /** HOST's optional guide, from anywhere; DESK still goes directly to member services. */
 export const HOST_WORDS = /^(host|guide me|ask host for help|open host)$/;
 
-/** A short greeting from the already-loaded public feeds, not from account,
+/** Legacy briefing helper, retained for compatibility with cached releases.
+ * A short greeting from the already-loaded public feeds, not from account,
  * presence or message history. Loading, failed and empty feeds supply no claims.
  * The featured event is not necessarily the first in chronological order. */
 export function hostBriefing(events, needs) {

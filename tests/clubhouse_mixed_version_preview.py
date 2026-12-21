@@ -224,7 +224,13 @@ def main():
                 page.goto(base)
             page.wait_for_timeout(1200)
             if label == 'after':
-                assert page.locator('#out .host-briefing').count() == 0, 'HOST should direct visitors without duplicating live event details'
+                briefing = page.locator('#out .host-briefing')
+                briefing.wait_for()
+                assert briefing.count() == 1, 'HOST retains one welcoming entry point'
+                assert 'Make yourself at home.' in briefing.inner_text()
+                assert 'Synthetic Community Coffee' not in briefing.inner_text()
+                assert 'On the calendar:' not in briefing.inner_text()
+                assert 'Published community need:' not in briefing.inner_text()
                 conversation = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
                 conversation.wait_for(timeout=10000)
                 assert pending.count() == 0 and page.locator('#eventReturnCard').count() == 1
@@ -242,9 +248,17 @@ def main():
                 assert conversation.get_by_role('button', name='Expand event card').get_attribute('aria-expanded') == 'false'
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
                 assert page.locator('#nextEvent').count() == 0, 'The side panel must not duplicate the Member Desk calendar'
-                page.locator('#deskBtn').click()
-                page.locator('#desk').wait_for(state='visible')
-                page.locator('#deskEvents').get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
+                briefing.locator('button').click()
+                guide = page.locator('#deskGuide')
+                guide.wait_for(state='visible')
+                assert 'Synthetic Community Coffee' not in guide.inner_text()
+                assert guide.locator('#hostNextEvent').is_hidden() and guide.locator('#hostNeedsText').is_hidden()
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-guide.png'), full_page=True)
+                guide.get_by_role('button', name='Discover community events').click()
+                event_list = page.locator('#deskEvents')
+                event_list.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
+                assert event_list.get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
+                assert page.locator('#desk [data-auth], #desk #deskWho, #desk #deskSignout').count() == 0
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-member-desk-calendar.png'), full_page=True)
                 page.locator('#deskClose').click()
                 # The dialog's close event restores focus asynchronously. Wait for
@@ -454,13 +468,13 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(base)
-        page.locator('#nextEvent', has_text='Calendar unreachable right now.').wait_for(timeout=10000)
-        page.locator('#nextEvent', has_text='Recovery Coffee').wait_for(timeout=15000)
-        assert len(requests) == 2, 'one bounded retry recovers the feed'
         page.locator('#deskBtn').click()
-        page.locator('#deskEvents', has_text='Recovery Coffee').wait_for()
+        page.locator('#deskEvents', has_text="The calendar couldn't be reached just now.").wait_for(timeout=10000)
+        page.locator('#deskEvents', has_text='Recovery Coffee').wait_for(timeout=15000)
+        assert len(requests) == 2, 'one bounded retry recovers the feed'
+        assert page.locator('#nextEvent').count() == 0, 'Recovery must not recreate a second calendar'
         assert not errors, errors
-        print('PASS calendar recovery: transient primary/fallback failure recovers automatically in panel and Member Desk')
+        print('PASS calendar recovery: transient primary/fallback failure recovers automatically in the Member Desk')
         ctx.close()
 
         # An unavailable archive resolves cleanly (no endless loading or false event attribution).
