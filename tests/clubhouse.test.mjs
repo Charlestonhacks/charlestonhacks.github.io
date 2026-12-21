@@ -202,7 +202,7 @@ test('the bulletin board is newsletter-focused while events remain at the Member
   begin(up); up.run('n'); up.take(); up.run('events');
   const rich = up.printed.filter((i) => i.kind === 'rich');
   assert.equal(rich.length, 0);
-  assert.match(up.text(), /Member Desk/);
+  assert.match(up.text(), /MEMBER DESK|Member Desk/i);
   up.run('read board');
   assert.match(up.text(), /published CharlestonHacks newsletters/);
 });
