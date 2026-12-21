@@ -585,13 +585,13 @@ test('the desk in index.html lists every service with its real link, without fra
 
 test('every service also lives somewhere in the building, and works from anywhere', () => {
   for (const s of SERVICES) {
+    if (s.id === 'events') { assert.equal(s.place, undefined); continue; }
     const h = harness();
     begin(h);
     h.run('go to ' + s.place.room); h.take();
     h.run('examine ' + s.place.thing);
     const out = h.take();
     const ids = [...out.matchAll(/\(\((.+?)\|(\w+)\)\)/g)].map((m) => m[2]);
-    if (s.id === 'events') { assert.match(out, /BULLETIN BOARD/); continue; }
     if (s.id === 'chat') { assert.match(out, /BBS|Guestbook/); continue; }
     if (s.id === 'innovation') { assert.ok(ids.includes('ieWorkspace'), s.id); continue; }
     if (s.id === 'nearify') { assert.deepEqual(ids, ['nearifyCard', 'nearifyScan', 'nearifyShowQR', 'nearifyMet', 'nearifyConnections']); continue; }
