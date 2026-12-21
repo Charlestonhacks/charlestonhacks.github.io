@@ -63,8 +63,8 @@ export const CHARACTERS = [
   { id: 'maya', name: 'Maya', role: 'hardware tinkerer', home: 'workshop', tags: ['hardware', 'radio', 'climate'], now: 'wrestling a 915 MHz antenna',
     hi: 'Careful, that cable is load-bearing. Emotionally.',
     proj: 'I\'m putting pretend flood sensors in pretend storm drains. Salt air eats everything and old brick eats radio. Bench one, Tide Line.',
-    ask: { antenna: 'A quarter-wave whip works great until you put it behind brick. Then it works great as a decorative stick.', cutters: 'The GOOD flush cutters. Someone borrowed them. If you find them I will owe you forever.', flood: 'King tides flood the lower peninsula a lot now. That part is real. My sensors are just a story.' },
-    lines: ['If this antenna works through brick I will cry.', 'Who keeps borrowing the good flush cutters?', 'Flood sensors are just very anxious thermometers.'] },
+    ask: { antenna: 'A quarter-wave whip works great until you put it behind brick. Then it works great as a decorative stick.', flood: 'King tides flood the lower peninsula a lot now. That part is real. My sensors are just a story.' },
+    lines: ['If this antenna works through brick I will cry.', 'Flood sensors are just very anxious thermometers.'] },
   { id: 'dev', name: 'Dev', role: 'bot wrangler', home: 'workshop', tags: ['ai', 'web', 'climate'], now: 'teaching a bot to read tide tables',
     hi: 'Want to pair for twenty minutes? Or forty. Or, realistically, three hours.',
     proj: 'A bot that worries about the tide for you. It currently believes every tide is a king tide. We\'re working on its anxiety.',
@@ -132,7 +132,7 @@ export const AWARDS = {
   lanyard_f: 5, bridge_f: 5, pineapple_f: 5, modem_f: 5, coil_f: 5,
   lanyard_c: 10, bridge_c: 10, pineapple_c: 10, modem_c: 10, coil_c: 10,
   coffee: 5, gift: 10, return: 10, spark: 5, idea: 5, stool: 5, sign: 3, cat: 3, rug: 5, cellar: 5, roof: 3,
-  mural: 5, wave: 2, talk: 3, answer: 3, grue: 10, cutters: 5, duck: 2, button: 2, hammock: 3, host: 2, theremin: 2,
+  mural: 5, wave: 2, talk: 3, answer: 3, grue: 10,  button: 2, hammock: 3, host: 2, theremin: 2,
   board: 3, needs: 3, doors: 2, feedback: 2, rainbow: 10, tides: 10,
 };
 export const MAX_POINTS = Object.values(AWARDS).reduce((a, b) => a + b, 0);
@@ -215,7 +215,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
       d: () => 'Concrete floor, hazard tape, the smell of flux. Four {workbenches} hold the characters\' half-finished things under a {hackathon banner}. A {3D printer} whirs inside a taped-off square. The {Spark Machine}, a 1950s slot machine with opinions, squats in the corner. A {pegboard} holds tools and real index cards pinned up from Innovation Engine. Beside it, a cork {project board} waits for whatever the brass {pneumatic tube} (labelled INNOVATION ENGINE) delivers. West is the lobby; north is the sandbox.' },
     sandbox: { name: 'The Sandbox', exits: { s: 'lobby', sw: 'lounge', se: 'workshop', u: 'roof' },
-      d: () => 'A long, dim playroom under a neon grid. One whole wall is a glowing pixel {mural} with Rosa◇’s painting tools. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a {ball pit} with a rubber {duck} in it, and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
+      d: () => 'A long, dim playroom under a neon grid. One whole wall is a glowing pixel {mural} with Rosa◇’s painting tools. A wood-panelled {game cabinet} glows with the words MADE IN THE CLUBHOUSE. There\'s a {theremin}, a , and on a pedestal a big red {button} with no label. A {lab shelf} holds the real experiments, an old {projector} points at a sheet, and avatar cards lie face down on a {card table}. An iron {ladder} leads up to the roof. South is the lobby, southwest the lounge, southeast the workshop.' },
     roof: { name: 'The Roof', exits: { d: 'sandbox' },
       d: () => { const t = dayPart(); return `You climb out onto a flat tar roof. ${t === 'night' ? 'The steeples are lit against a deep blue sky, and far off the Ravenel Bridge glows like a harp.' : t === 'dusk' ? 'The sun is going down behind the steeples, turning the harbor pink and gold.' : 'Below, the harbor glitters, and the Ravenel Bridge stretches pale across the Cooper.'} A {hammock} hangs between two vent pipes. A copper {weathervane} spins on the peak${where('pineapple') === 'vane' ? ', topped with a golden pineapple' : ''}. A {pocket radio} sits on the ledge. The ladder leads down.`; } },
     cellar: { name: 'The Archive', dark: true, exits: { u: 'lounge' },
@@ -270,8 +270,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     projector: { n: ['projector', 'sheet', 'hacker theater', 'theater'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('theater'); return null; } },
     cardtable: { n: ['card table', 'avatar cards', 'avatar game', 'matching game'], at: 'sandbox', fixed: 1, x: () => { serviceDoor('avatarGame'); return null; } },
     theremin: { n: ['theremin', 'theramin', 'sound lab', 'rhythm machine'], at: 'sandbox', fixed: 1, x: 'A wooden theremin with two antennas. You control pitch and volume, without touching a string. A synth and backing-track machine turn it into the Sandbox Sound Lab. [[PLAY THEREMIN|play theremin]].' },
-    pit: { n: ['ball pit', 'pit', 'balls'], at: 'sandbox', fixed: 1, x: 'Chest-deep plastic balls in every color. Things get lost in here. [[SEARCH PIT|search pit]].' },
-    duck: { n: ['duck', 'rubber duck'], at: 'sandbox', fixed: 1, x: 'A rubber duck. It has debugged more code than anyone. [[TALK TO DUCK|talk to duck]].' },
     button: { n: ['button', 'red button', 'pedestal'], at: 'sandbox', fixed: 1, x: 'A big red button. No label. [[PUSH BUTTON|push button]].' },
     ladder: { n: ['ladder'], at: 'sandbox', fixed: 1, x: 'An iron ladder [[up|u]] to a roof hatch.' },
     hammock: { n: ['hammock'], at: 'roof', fixed: 1, x: 'A striped hammock. A very good place to do nothing. [[LIE IN HAMMOCK|lie in hammock]].' },
@@ -282,7 +280,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     grue: { n: ['grue', 'gary'], at: 'cellar', fixed: 1, x: 'Large, dark, mostly teeth, holding a soldering iron delicately. Name tag: HELLO MY NAME IS GARY. A character, like everyone down here.' },
     modem: { n: ['jeweled modem', 'modem'], at: 'cellar', treasure: 1, x: 'An acoustic-coupler modem set with sea glass and mother-of-pearl.' },
     coil: { n: ['copper coil', 'coil'], at: 'hidden', treasure: 1, x: 'A coil of grass woven with copper thread. It hums when you touch it.' },
-    cutters: { n: ['flush cutters', 'cutters'], at: 'hidden', x: 'The good flush cutters. Maya◇ has been looking for these.' },
   };
   LOST.forEach(([n, d, o], i) => {
     const aliases = { cassette: ['cassette tape'], sketchbook: ['sketch book'], notebook: ['note book'] };
@@ -686,7 +683,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if ((m = t.match(/^(talk|speak|chat)( to| with)? (.+)$/))) return talk(m[3]);
     if ((m = t.match(/^(hi|hello|hey|wave)\b( to| at)? ?(.*)$/))) return wave(m[3]);
     if ((m = t.match(/^(ask|tell) (.+?) about (.+)$/))) return ask(m[2], m[3]);
-    if ((m = t.match(/^tell duck (.+)$/))) return duck();
     if ((m = t.match(/^(say|yell|shout) (.+)$/))) return sayLine();
     if ((m = t.match(/^follow (.+)$/))) return follow(m[1]);
     if ((m = t.match(/^give (.+) to (.+)$/))) return give(m[1], m[2]);
@@ -794,7 +790,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function lookUnder(w) {
     if (/mat/.test(w) && S.room === 'porch') { if (S.flags.mat) { out('Just porch boards now.'); return undefined; } S.flags.mat = 1; put('lanyard', 'porch'); out('You lift the corner of the doormat. Underneath is a faded {lanyard}.'); return undefined; }
     if (/rug/.test(w) && S.room === 'lounge') return moveThing('rug');
-    if (/couch|sofa/.test(w) && S.room === 'lounge') { out('Under the couch: guitar picks and a note in Maya◇\'s handwriting: "the good flush cutters are NOT in the ball pit." Suspicious.'); return undefined; }
+    if (/couch|sofa/.test(w) && S.room === 'lounge') { out('Under the couch: a few guitar picks and an old note.'); return undefined; }
     out('Nothing interesting under there.'); return undefined;
   }
   function search(w) {
@@ -807,7 +803,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       }
       put('lost' + i, 'lobby'); out(`You pull out ${LOST[i][1]}. A tag says: return to ${LOST[i][2][0].toUpperCase()}. The {${LOST[i][0]}} is here now. [[Take ${LOST[i][0]}|take ${LOST[i][0]}]].`); return undefined;
     }
-    if (/pit|balls/.test(w) && S.room === 'sandbox') { if (!S.flags.cutters) { S.flags.cutters = 1; put('cutters', 'sandbox'); out('You wade into the ball pit. Your hand closes on cold metal: the good {flush cutters}.'); return undefined; } out('Balls. And the duck, watching.'); return undefined; }
     if (/mat/.test(w)) return lookUnder('mat');
     out('You find nothing special.'); return undefined;
   }
@@ -862,7 +857,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function talk(w) {
     if (/host|crt/.test(w)) { if (S.room !== 'lobby') { out('HOST is at the lobby desk.'); return false; } return host(); }
     if (/kettle|machine/.test(w)) { if (S.room !== 'lounge') { out('Kettle is in the lounge.'); return false; } out('Kettle◇: "' + pick(['Order something. I get lonely between rushes.', 'Bring one to someone. That\'s how this place works.']) + '" [[ORDER|order]]'); return undefined; }
-    if (/duck/.test(w)) { if (S.room !== 'sandbox') { out('The duck is in the sandbox.'); return false; } out('The duck◇ regards you. "Quack. Tell me what\'s broken." (Type TELL DUCK and your problem.)'); return undefined; }
     if (/grue|gary/.test(w)) { if (S.room !== 'cellar' || !lit()) { out('You hear no grue. Which is generally good.'); return false; } return grue(''); }
     if (/cat|pixel/.test(w)) { out('Pixel◇ blinks slowly. In cat, that is a whole paragraph.'); return undefined; }
     const p = findChar(w);
@@ -887,7 +881,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function ask(who, topic) {
     if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) return readEvents(); return host(hostIntent(topic)); }
     if (/grue|gary/.test(who) && S.room === 'cellar' && lit()) return grue(topic);
-    if (/duck/.test(who)) return duck();
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
     if (/^(?:unclaimed(?: (?:projects|ideas|tray))?|lost (?:(?:and|\+|&) )?found(?: box)?|box|tray)$/.test(topic) && discoverUnclaimed(p, false)) return false;
@@ -915,7 +908,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
       if (O[id].owner === p.id) { put(id, 'gone'); S.returned.push(id); const story = LOST_STORIES[id]; out(story ? story.returned + ` [[Ask ${N(p)} about ${story.topic}|ask ${p.id} about ${story.topic}]] if you want the rest.` : `${N(p)}: "No way! I\\'ve been looking everywhere. Thank you!"`); yarn(p.id, 3, 'returned their ' + O[id].n[0]); award('return'); return undefined; }
       out(`${N(p)}: "Not mine. Pretty sure that's ${N(byId(O[id].owner))}'s."`); lostActions(id); return undefined;
     }
-    if (id === 'cutters' && p.id === 'maya') { put(id, 'gone'); out('Maya◇ clutches the flush cutters to her chest. "The GOOD ones."'); yarn('maya', 3, 'returned the good cutters'); award('cutters'); return undefined; }
     if (O[id].treasure) { out(`${N(p)}: "That belongs on the souvenir shelf."`); return undefined; }
     out(`${N(p)}: "Thanks? I think you should keep that."`); return undefined;
   }
@@ -938,7 +930,6 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(pick(['"Oh! A visitor with a light. How civilized."', '"I used to eat adventurers. Now I fix their power supplies. More fulfilling."']));
     out('ASK GRUE ABOUT [[the modem|ask grue about modem]] or [[coffee|ask grue about coffee]].', 'amb'); return undefined;
   }
-  function duck() { if (S.room !== 'sandbox') { out('The duck is in the sandbox.'); return false; } S.flags.duckN = (S.flags.duckN || 0) + 1; out(S.flags.duckN >= 3 ? 'Duck◇: "Quack. You figured it out halfway through saying that, didn\'t you."' : 'Duck◇: "' + pick(['Quack. What did you expect it to do?', 'Quack. What is it actually doing?', 'Quack. What changed since it last worked?']) + '"'); award('duck'); return undefined; }
 
   /* ---- activities */
   function order(w) {
