@@ -6,9 +6,10 @@ The workflow opens a **draft pull request** that inserts the new edition at the 
 
 ## One-time repository setup
 
-1. In the repository's Settings → Secrets and variables → Actions, add a repository secret named `GEMINI_API_KEY` containing the Google AI Studio API key for the existing unbilled/free-tier project.
-2. Optionally add the repository variable `NEWSLETTER_GEMINI_MODEL`. It must be one of `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, or `gemini-2.5-flash-lite`; the default is `gemini-2.5-flash-lite`.
-3. Enable GitHub Actions for the repository.
+1. Add the repository secret `GEMINI_API_KEY` with the Google AI Studio API key for the existing unbilled/free-tier project.
+2. Add the repository secret `NEWSLETTER_PUBLISH_TOKEN` using a fine-grained GitHub token scoped only to this repository, with Contents: Read and write and Pull requests: Read and write. This lets the workflow open a PR that triggers the normal site checks; the token is used only by this workflow.
+3. Optionally add the repository variable `NEWSLETTER_GEMINI_MODEL`. It must be one of `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, or `gemini-2.5-flash-lite`; the default is `gemini-2.5-flash-lite`.
+4. Enable GitHub Actions for the repository.
 
 The Supabase publishable key is read from the existing public client configuration and is used only to read the already-published community-needs feed. No service-role key, member profile, private activity, BBS content, messages, contacts, or presence is accessed.
 
