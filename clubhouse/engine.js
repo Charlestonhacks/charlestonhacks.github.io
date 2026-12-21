@@ -132,7 +132,7 @@ export const AWARDS = {
   lanyard_f: 5, bridge_f: 5, pineapple_f: 5, modem_f: 5, coil_f: 5,
   lanyard_c: 10, bridge_c: 10, pineapple_c: 10, modem_c: 10, coil_c: 10,
   coffee: 5, gift: 10, return: 10, spark: 5, idea: 5, stool: 5, sign: 3, cat: 3, rug: 5, cellar: 5, roof: 3,
-  mural: 5, wave: 2, talk: 3, answer: 3, grue: 10,  button: 2, hammock: 3, host: 2, theremin: 2,
+  mural: 5, wave: 2, talk: 3, answer: 3, grue: 10, button: 2, hammock: 3, host: 2, theremin: 2,
   board: 3, needs: 3, doors: 2, feedback: 2, rainbow: 10, tides: 10,
 };
 export const MAX_POINTS = Object.values(AWARDS).reduce((a, b) => a + b, 0);
