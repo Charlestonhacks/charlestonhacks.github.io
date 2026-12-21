@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from datetime import datetime, timedelta
 from urllib.parse import urlparse, parse_qs
@@ -37,6 +38,20 @@ def check(ok, label):
     print(('PASS ' if ok else 'FAIL ') + label)
     if not ok:
         FAILS.append(label)
+
+
+def wait_for_page_state(page, expression, *, arg=None, timeout=10):
+    """Poll through Playwright's direct evaluation, not wait_for_function's page-side eval.
+
+    The Clubhouse deliberately disallows unsafe-eval. Keep that policy in force
+    while waiting for genuine asynchronous browser events.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression, arg):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f'Timed out waiting for page state: {expression}')
 
 
 def assert_location(page, status, map_label):
@@ -393,7 +408,7 @@ def main():
         for _ in range(3):
             for tab in (first, second):
                 tab.bring_to_front()
-                tab.wait_for_function("!document.hidden && typeof window.__clubhouseIdle === 'function'")
+                wait_for_page_state(tab, "!document.hidden && typeof window.__clubhouseIdle === 'function'")
                 tab.evaluate("""() => {
                     for (let i = 0; i < 8; i++) window.__clubhouseIdle();
                     window.dispatchEvent(new Event('pagehide'));
@@ -410,7 +425,7 @@ def main():
             const r = JSON.parse(localStorage.getItem(key));
             localStorage.setItem(key, JSON.stringify({...r, rev: r.rev + 1, savedAt: r.savedAt + 1}));
         }""")
-        second.wait_for_function('n => window.__adventureEvents > n', arg=events)
+        wait_for_page_state(second, 'n => window.__adventureEvents > n', arg=events)
         assert notices(second) == 0, 'A revision-only write from an old tab is quiet'
         # A real move must still catch up exactly once on the other tab.
         command(second, 'EAST')
