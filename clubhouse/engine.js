@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261221l';
-import { createSolo } from './lantern.js?v=20261221l';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221l';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221l';
+import { lookLines, others, nameList } from './presence-story.js?v=20261221m';
+import { createSolo } from './lantern.js?v=20261221m';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261221m';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261221m';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -210,7 +210,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     porch: { name: 'Front Porch', exits: { n: 'lobby', in: 'lobby' },
       d: () => 'You are on the front porch of an old brick warehouse on a side street in Charleston. The porch {ceiling} is painted haint blue, the way porch ceilings here always are. A {swing} creaks in a breeze off the harbor. A worn {doormat} says HI, HACKER. The {door} to the north is propped open with a brick. Today\'s {newspaper} sticks out of a green {mailbox} by the steps.' },
     lobby: { name: 'The Lobby', exits: { s: 'porch', out: 'porch', w: 'lounge', e: 'workshop', n: 'sandbox' },
-      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries the real CharlestonHacks calendar. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} celebrates real member milestones. A small {souvenir shelf} holds fictional artifacts. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
+      d: () => 'A checkerboard-tiled lobby with a long red runner. At the {member desk} sits {HOST}, a beige CRT with a pixel face, beside a brass bell. Ask HOST where to begin, or ring the bell for every member service. A leather {guestbook} lies open on a lectern. The cork {bulletin board} carries pinned CharlestonHacks newsletters. A cardboard {box} labelled LOST + FOUND sits in a corner, and a glass {trophy case} celebrates real member milestones. A small {souvenir shelf} holds fictional artifacts. A {swag rack} holds sample tees up for a vote. The lounge is west, the workshop east, the sandbox north, the porch south.' },
     lounge: { name: 'The Lounge', exits: { e: 'lobby', n: 'sandbox', d: () => (S.flags.trap ? 'cellar' : null) },
       d: () => `Pine floorboards, two teal {couches} facing each other, and a big oval {rug} that has seen things. Behind a counter, {Kettle}, a slightly sentient espresso machine, sighs steam. A {jukebox} glows in the corner, and a little wall {speaker} crackles with the Discord. On the wall is a cork {yarn wall}, and a {question card} sits on the table. In the corner, a green {terminal} ${io.guestbook ? 'glows with the community Guestbook.' : 'is labelled "CharlestonHacks BBS: the real one."'} A tall {bookshelf} leans against the back wall${S.backroom && S.backroom.done ? '; behind it, the Back Room is open now' : '. Behind it, a narrow doorway leads into the Back Room, where a lantern hangs beside the entrance'}. [[ENTER BACK ROOM|lantern hour]]${S.flags.rug ? ' The rug is rolled back, revealing ' + (S.flags.trap ? 'an open {trap door} with a ladder leading down into darkness.' : 'a closed {trap door}.') : ''} The lobby is east, the sandbox north.` },
     workshop: { name: 'The Workshop', exits: { w: 'lobby', n: 'sandbox' },
@@ -241,7 +241,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: () => (io.guestbook
       ? 'A coffee-ringed leather guestbook. The front pages are the real community Guestbook: what members write here is kept for the community. [[OPEN THE GUESTBOOK|guestbook]] [[SIGN IT|sign guestbook]]\nThe back pages hold the characters\' old entries and margin doodles from this browser: [[READ THE OLD PAGES|old pages]]'
       : 'A coffee-ringed leather guestbook. [[READ GUESTBOOK|read guestbook]] or [[SIGN GUESTBOOK|sign guestbook]]. What you write stays in this browser.') },
-    board: { n: ['bulletin board', 'board', 'calendar', 'flyers', 'events'], at: 'lobby', fixed: 1, x: () => { readEvents(); return null; } },
+    board: { n: ['bulletin board', 'board', 'newsletters', 'flyers'], at: 'lobby', fixed: 1, x: () => { readBulletinBoard(); return null; } },
     box: { n: ['box', 'lost and found', 'lost + found'], at: 'lobby', fixed: 1, x: () => { const waiting = LOST.filter((_, i) => where('lost' + i) === 'hidden').length; const outThere = LOST.filter((_, i) => where('lost' + i) !== 'hidden' && where('lost' + i) !== 'gone').length; return `A cardboard box labelled LOST + FOUND. ${waiting ? `${waiting} ${waiting === 1 ? 'item is' : 'items are'} still waiting here. ` : ''}${outThere ? `${outThere} ${outThere === 1 ? 'item is' : 'items are'} out in the Clubhouse, waiting to find its owner. ` : ''}${!waiting && !outThere ? 'The old objects have all found their owners. ' : ''}Under them is a shallow wooden tray with four compartments: a folded note, a brass key, an unfinished piece and a glass marble. [[SEARCH BOX|search box]] or [[LOOK FOR SOMETHING UNCLAIMED|unclaimed]].`; } },
     case: { n: ['trophy case', 'case', 'trophies'], at: 'lobby', fixed: 1, x: () => { showTrophies(); return null; } },
     souvenirs: { n: ['souvenir shelf', 'shelf', 'souvenirs', 'prop shelf'], at: 'lobby', fixed: 1, x: () => { const t = TREASURES.filter((id) => where(id) === 'case'); return `A shelf of fictional souvenirs. ${t.length ? 'On it: ' + t.map((id) => O[id].n[0]).join(', ') + '.' : 'Empty, waiting.'} Use PUT (thing) ON SHELF. These are game objects, not real trophies.`; } },
@@ -427,26 +427,11 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
 
   /* ---- real data readers */
-  function readEvents() {
+  function readBulletinBoard() {
     if (S.room !== 'lobby') { out('The bulletin board is in the lobby.'); return false; }
-    const ev = real.events();
-    out('THE BULLETIN BOARD · live from the CharlestonHacks calendar', 'room');
-    if (ev.status === 'loading') { out('A volunteer is still pinning up today\'s flyers. Give it a few seconds, then [[READ BOARD|read board]] again.'); return false; }
-    if (ev.status === 'unavailable' || (!ev.featured && !ev.others.length)) {
-      out(ev.status === 'unavailable' ? 'The calendar couldn\'t be reached just now, so the board is blank rather than guessed.' : 'Nothing is scheduled right now.');
-      out('See everything on ' + door('meetup', 'Meetup') + '.');
-      return false;
-    }
-    const list = [ev.featured, ...ev.others].filter(Boolean).slice(0, 5);
-    list.forEach((e) => {
-      const parts = [`${e.isCharlestonHacks ? '★ ' : ''}${e.title}\n  ${e.when}${e.location ? ' · ' + e.location : ''}${e.badge ? ' · ' + e.badge : ''}\n  `];
-      if (e.link) parts.push({ text: e.linkLabel + ' ↗', href: e.link });
-      if (e.nearifyUrl && e.nearifyLabel) parts.push('  ', { text: e.nearifyLabel + ' ↗', href: e.nearifyUrl });
-      rich(parts);
-    });
-    if (ev.status === 'partial') out('Some calendars couldn\'t be reached, so this list may be incomplete.', 'amb');
-    out('★ marks CharlestonHacks events. These are real; RSVP happens on Meetup.', 'amb');
-    out('Read the ' + door('newsletterArchive', 'published CharlestonHacks newsletters') + '.', 'amb');
+    out('THE BULLETIN BOARD · CharlestonHacks newsletters', 'room');
+    if (io.bulletinboard?.open) io.bulletinboard.open();
+    else out('Read the ' + door('newsletterArchive', 'published CharlestonHacks newsletters') + '.', 'amb');
     award('board');
     return false;
   }
@@ -642,7 +627,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'map') return mapText();
     if (['who', 'who is here', 'whos here'].includes(t)) return who();
     if (['real', 'status', 'whats real', 'what is real', 'about'].includes(t)) return realStatus();
-    if (['events', 'calendar', 'read board', 'read bulletin board'].includes(t)) { if (S.room !== 'lobby') { out('The calendar is on the lobby bulletin board. Or open the [[MEMBER DESK|desk]]: it lists the events from anywhere.'); return false; } return readEvents(); }
+    if (['events', 'calendar'].includes(t)) { out('Events are listed at the [[MEMBER DESK|desk]]. Ask HOST for help finding one.'); return false; }
+    if (['read board', 'read bulletin board', 'read newsletters'].includes(t)) return readBulletinBoard();
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
     if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
@@ -881,7 +867,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`You wave at ${N(p)}, who ${pick(['waves back and grins.', 'does a little salute.', 'waves back with both hands.'])}`); yarn(p.id, 1, 'waved'); award('wave'); return undefined;
   }
   function ask(who, topic) {
-    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) return readEvents(); return host(hostIntent(topic)); }
+    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) { openDesk(); return false; } return host(hostIntent(topic)); }
     if (/grue|gary/.test(who) && S.room === 'cellar' && lit()) return grue(topic);
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
@@ -1249,7 +1235,7 @@ Five fictional souvenirs belong on the lobby shelf. Real accomplishments appear 
   function hint() {
     const h = [];
     if (!S.pts.host) h.push('Talk to HOST at the lobby desk.');
-    if (!S.pts.board) h.push('The lobby bulletin board has the real event calendar.');
+    if (!S.pts.board) h.push('The lobby bulletin board carries published CharlestonHacks newsletters.');
     if (!S.flags.mat) h.push('The doormat on the porch has a lumpy corner.');
     if (!S.pts.coffee) h.push('Kettle, in the lounge, makes free (imaginary) drinks. Drinks make good gifts.');
     if (!S.flags.rug) h.push('The lounge rug has been lifted many times.');

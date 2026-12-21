@@ -189,11 +189,11 @@ test('the full adventure: five fictional souvenirs on the shelf', () => {
   assert.ok(h.game.snapshot().score > 0 && h.game.snapshot().score <= MAX_POINTS);
 });
 
-test('the bulletin board shows only real feed data, and nothing when the feed is down', () => {
+test('the bulletin board is newsletter-focused while events remain at the Member Desk', () => {
   const down = harness({ events: { status: 'unavailable', featured: null, others: [] } });
   begin(down); down.run('n'); down.take(); down.run('read board');
   const d = down.text();
-  assert.match(d, /couldn't be reached/);
+  assert.match(d, /published CharlestonHacks newsletters/);
   assert.doesNotMatch(d, /Hack Night|Solder|Demo Night/);
   assert.ok(down.printed.every((i) => i.kind !== 'rich'));
 
@@ -201,9 +201,9 @@ test('the bulletin board shows only real feed data, and nothing when the feed is
   const up = harness({ events: { status: 'ok', featured: event, others: [] } });
   begin(up); up.run('n'); up.take(); up.run('events');
   const rich = up.printed.filter((i) => i.kind === 'rich');
-  assert.equal(rich.length, 1);
-  assert.deepEqual(rich[0].parts.filter((p) => typeof p !== 'string').map((p) => p.href), [event.link, event.nearifyUrl]);
-  assert.match(up.text(), /Show & Tell/);
+  assert.equal(rich.length, 0);
+  assert.match(up.text(), /MEMBER DESK|Member Desk/i);
+  up.run('read board');
   assert.match(up.text(), /published CharlestonHacks newsletters/);
 });
 

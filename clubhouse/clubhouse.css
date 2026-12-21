@@ -606,3 +606,36 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
  .newsletter-primary-actions button { width: 100%; }
  .newsletter-section-head { align-items: center; }
 }
+
+
+/* The Bulletin Board: the Yarn Wall's cork and frame, with editorial paper pins instead of yarn. */
+body.bb-open { overflow: hidden; }
+.bb { position: fixed; inset: 0; z-index: 42; display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 12px;
+  padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); background:#140c05; color:var(--ink); }
+.bb[hidden] { display:none; }
+.bb-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.bb-head h2 { margin:0 auto 0 4px; color:var(--hi); font-size:24px; font-weight:normal; }
+.bb button,.bb a { font:inherit; }
+.bb-close,.bb-archive { min-height:42px; padding:7px 13px; border:1px solid var(--line); border-radius:6px; background:#2a1a0c; color:var(--hi); }
+.bb-stage { min-height:0; overflow:auto; border-radius:10px; padding:clamp(14px,3vw,30px); box-shadow:inset 0 0 0 6px #5a3415,inset 0 0 24px 8px #0008;
+  background:radial-gradient(circle at 20% 30%,#0000 0 2px,#8a5a2b33 3px,#0000 4px) 0 0/23px 19px,
+  radial-gradient(circle at 70% 60%,#3a210c44 0 1.5px,#0000 2.5px) 0 0/17px 13px,
+  radial-gradient(circle at 40% 80%,#d9a46a22 0 1px,#0000 2px) 0 0/11px 9px,
+  linear-gradient(135deg,#b98149,#a06a36 45%,#b47b43); }
+.bb-intro { margin:0 0 18px; color:#2b1a0c; text-align:center; font-size:clamp(16px,2vw,20px); }
+.bb-papers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:18px; align-items:start; max-width:1050px; margin:0 auto; }
+.bb-paper { position:relative; display:block; min-height:150px; padding:24px 20px 18px; color:#2b1a0c; text-decoration:none; background:#f6efe2;
+  border:1px solid #0002; box-shadow:0 5px 9px #0007; transform:rotate(-1deg); }
+.bb-paper:nth-child(even) { transform:rotate(1.2deg); background:#fff6dc; }
+.bb-paper:focus-visible,.bb-close:focus-visible,.bb-archive:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.bb-pin { position:absolute; top:8px; left:calc(50% - 7px); width:14px; height:14px; border-radius:50%; background:#b8862f; border:1px solid #0005; box-shadow:0 2px 3px #0007; }
+.bb-paper:nth-child(3n) .bb-pin { background:#2f9e4f; }
+.bb-paper time { display:block; margin:3px 0 10px; color:#6b5844; font-size:14px; }
+.bb-paper h3 { margin:0 0 10px; font-size:clamp(19px,2.2vw,24px); line-height:1.2; font-weight:600; }
+.bb-paper p { margin:0; font-size:15px; line-height:1.45; }
+.bb-paper-feature { grid-column:span 2; min-height:210px; }
+.bb-paper-feature h3 { font-size:clamp(23px,3vw,32px); }
+.bb-empty { color:#2b1a0c; text-align:center; padding:28px; }
+.bb-foot { display:flex; justify-content:center; gap:12px; align-items:center; flex-wrap:wrap; color:var(--dim); font-size:15px; }
+.bb-status { margin:0; color:var(--dim); text-align:center; }
+@media(max-width:640px) { .bb-paper-feature { grid-column:span 1; } .bb-head h2 { font-size:20px; } .bb-stage { padding:18px 14px; } }
