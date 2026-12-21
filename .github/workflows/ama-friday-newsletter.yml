@@ -1,0 +1,57 @@
+name: Ama Friday newsletter
+on:
+  schedule:
+    - cron: '0 13 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ama-friday-newsletter
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test newsletter publication helpers
+        run: node --test tests/newsletter-weekly.test.mjs
+      - name: Generate this week's issue
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NEWSLETTER_GEMINI_MODEL: ${{ vars.NEWSLETTER_GEMINI_MODEL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/newsletter-weekly.mjs
+      - name: Open a draft publication PR
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_DATE: ${{ steps.date.outputs.issue_date }}
+        run: |
+          if ! git diff --quiet -- newsletter-archive.html; then
+            issue_date=$(TZ=America/New_York date +%F)
+            branch="newsletter/weekly-$issue_date"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B "$branch"
+            git add newsletter-archive.html
+            git commit -m "Prepare Ama newsletter for $issue_date"
+            git push --force-with-lease origin "$branch"
+            if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -q '^0$'; then
+              gh pr create --draft --base main --head "$branch" \
+                --title "Review Ama's Friday newsletter · $issue_date" \
+                --body-file .newsletter-pr-body.md
+            fi
+          else
+            echo "No new issue was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
