@@ -574,7 +574,7 @@ test('the desk in index.html lists every service with its real link, without fra
     else if (s.place) assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
   }
   for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
-  assert.ok(d.includes('data-auth="google"') && d.includes('data-auth="github"') && d.includes('id="deskSignout"'));
+  assert.doesNotMatch(d, /data-auth="google"|data-auth="github"|id="deskSignout"/, 'account controls live outside the Member Desk');
   assert.doesNotMatch(html, /<iframe/);
   assert.match(html, /frame-src 'none'/);
   assert.match(html, /<button id="deskBtn" type="button" class="desk-btn"/);
@@ -724,7 +724,10 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
       return Object.hasOwn(this.dataset, field) ? this : null;
     },
   });
-  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node(['hostNextEvent', 'hostNextEventText', 'hostNeedsText'].includes(id) ? { hidden: true } : {})]));
+  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
+  ids.hostNextEvent.hidden = true;
+  ids.hostNextEventText.hidden = true;
+  ids.hostNeedsText.hidden = true;
   const dialog = ids.desk;
   const answers = intents.map(hostAnswer => node({ hostAnswer }));
   const choices = intents.map(hostIntent => node({ hostIntent }));
