@@ -18,7 +18,6 @@ import { createAccount, PROVIDERS } from './account.js?v=20261221m';
 import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221m';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221m';
 import { desk } from './desk-boot.js?v=20261221m';
-import { hostBriefing } from './desk.js?v=20261221m';
 import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261221m';
 import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221m';
 import { createTheremin } from './theremin.js?v=20261221m';
@@ -250,8 +249,7 @@ function eventConversation() {
 }
 function renderHostGreeting() {
   if (!greetingText || !out.contains(greetingText)) return;
-  const { event, need } = hostBriefing(real.events(), real.needs());
-  const message = [event, need].filter(Boolean).join('\n') || 'Make yourself at home. I can help you find something to do or a way to connect.';
+  const message = 'Make yourself at home. I can help you find something to do or a way to connect.';
   if (greetingText.textContent !== message) greetingText.textContent = message;
 }
 function hostGreeting() {
