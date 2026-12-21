@@ -60,7 +60,7 @@ Design, security review and moderation policy: [social-phase1.md](social-phase1.
 | **Real** | Your sign-in state and your active profile's display name, shown only to you | Existing Supabase session through `assets/js/supabaseClient.js`; `community.name, is_disabled` for your own `user_id`, the same check the BBS uses for posting |
 | **Real** | Community needs on the workshop pegboard | Innovation Engine's public `published_community_needs` view, the same feed as its sign-in preview |
 | **Real** | The BBS, reached through the Lounge terminal; doors to Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
-| **Fictional** | The Sandbox game cabinet's original games (Rainbow Row, Tide Lock). Every character marked ◇, Pixel, Kettle, the duck, Gary the grue, the yarn wall, the benches, drinks, treasures and puzzles | Game content in `clubhouse/engine.js` |
+| **Fictional** | The Sandbox game cabinet's original games (Rainbow Row, Tide Lock). Every character marked ◇, Pixel, Kettle, Gary the grue, the yarn wall, the benches, drinks, treasures and puzzles | Game content in `clubhouse/engine.js` |
 | **Browser-local** | Score, guestbook lines, question-card answers, mural paint and idea cards | `localStorage`. Never sent anywhere |
 | **Not here yet** | Seeing or talking to other visitors, BBS messages inside the Clubhouse, Nearify introductions, creating a project without leaving | See dependencies below |
 
