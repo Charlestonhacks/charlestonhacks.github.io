@@ -72,21 +72,6 @@ export function createDeskUI({
   // A click on the dimmed backdrop (outside the panel) closes it, like Escape.
   dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
 
-  function renderAccount() {
-    const note = $('deskNote');
-    if (note) note.hidden = !failed;
-    if (!hooks) {
-      $('deskWho').textContent = failed ? 'Sign-in isn\'t available here right now, because the Clubhouse couldn\'t start in this browser.' : 'Checking sign-in…';
-      $('deskSignin').hidden = true; $('deskSignoutRow').hidden = true;
-      return;
-    }
-    const id = hooks.identity();
-    const text = { member: `Signed in as ${id.name}.`, checking: 'Checking sign-in…', 'no-profile': 'Signed in. This account has no active member profile yet; finish it in Innovation Engine.', disabled: 'Signed in. Member features are unavailable for this account.', unknown: 'Sign-in couldn\'t be checked right now.', visitor: 'You\'re visiting, not signed in. Sign in with the Google or GitHub account you already use for CharlestonHacks.' }[id.state] || '';
-    $('deskWho').textContent = text;
-    const signedIn = ['member', 'no-profile', 'disabled'].includes(id.state);
-    $('deskSignin').hidden = !['visitor', 'unknown'].includes(id.state);
-    $('deskSignoutRow').hidden = !signedIn;
-  }
 
   function followUp(e) {
     const ctx = eventContext(e);
@@ -154,7 +139,6 @@ export function createDeskUI({
 
   }
   function render() {
-    renderAccount();
     renderEvents();
     renderGuide();
   }
@@ -199,7 +183,6 @@ export function createDeskUI({
     }
   });
   const closeBtn = $('deskClose'); if (closeBtn) closeBtn.addEventListener('click', close);
-  const so = $('deskSignout'); if (so) so.addEventListener('click', () => { if (hooks) hooks.onSignOut(); });
   const btn = $('deskBtn'); if (btn) btn.addEventListener('click', () => open());
 
   /** /clubhouse/#desk opens the desk once, then tidies the address. */
