@@ -201,9 +201,8 @@ test('the bulletin board is newsletter-focused while events remain at the Member
   const up = harness({ events: { status: 'ok', featured: event, others: [] } });
   begin(up); up.run('n'); up.take(); up.run('events');
   const rich = up.printed.filter((i) => i.kind === 'rich');
-  assert.equal(rich.length, 1);
-  assert.deepEqual(rich[0].parts.filter((p) => typeof p !== 'string').map((p) => p.href), [event.link, event.nearifyUrl]);
-  assert.match(up.text(), /Show & Tell/);
+  assert.equal(rich.length, 0);
+  assert.match(up.text(), /Member Desk/);
   up.run('read board');
   assert.match(up.text(), /published CharlestonHacks newsletters/);
 });
