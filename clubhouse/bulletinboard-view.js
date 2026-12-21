@@ -55,7 +55,7 @@ export function createBulletinBoardView({ doc = document, win = window, onOpen =
     const title = issue.querySelector('h2')?.textContent?.trim() || 'CharlestonHacks newsletter';
     const summary = issue.querySelector('.newsletter-body p, p:not(.date)')?.textContent?.trim() || 'Read this edition in the newsletter archive.';
     const week = issue.getAttribute('data-week') || '';
-    const safeWeek = /^\\d{4}-\\d{2}-\\d{2}$/.test(week) ? week : '';
+    const safeWeek = /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : '';
     const link = el('a', { className: 'bb-paper' + (index === 0 ? ' bb-paper-feature' : ''), href: archiveUrl + (safeWeek ? '#issue-' + safeWeek : '') });
     const pin = el('span', { className: 'bb-pin' });
     pin.setAttribute('aria-hidden', 'true');
