@@ -158,10 +158,14 @@ async function generateDraft(items, date) {
 async function main() {
   const now = new Date();
   const { week, label } = localIssueDate(now);
+  const archive = await readFile('newsletter-archive.html', 'utf8');
+  if (archive.includes('data-week="' + week + '"')) {
+    console.log('An issue for ' + week + ' is already in the archive; no duplicate draft was generated.');
+    return;
+  }
   const { curated, status } = await gatherSources(now.getTime());
   if (!curated.length) throw new Error('No sufficiently current public sources were found. No empty or invented issue was created.');
   const draft = await generateDraft(curated.map(({ type, title, detail, url }) => ({ type, title, detail, url })), label);
-  const archive = await readFile('newsletter-archive.html', 'utf8');
   const updated = insertNewsletterIssue(archive, { week, dateLabel: label, subject: draft.subject, body: draft.body });
   if (updated === archive) {
     console.log('An issue for ' + week + ' is already present; nothing to do.');
