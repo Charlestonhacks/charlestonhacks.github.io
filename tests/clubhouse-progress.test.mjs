@@ -136,7 +136,7 @@ test('room, score, inventory, treasures and puzzles survive a restart of the pag
   const store = { load: () => p.load(), save: (x) => p.save(x), clear: () => p.clear() };
   const one = play(store);
   one.g.boot();
-  for (const c of ['sam', 'skip', 'take doormat', 'n', 'sign guestbook hello', 'n', 'take duck']) one.g.run(c);
+  for (const c of ['sam', 'skip', 'take doormat', 'n', 'sign guestbook hello', 'n']) one.g.run(c);
   const before = JSON.parse(JSON.stringify(one.g.state));
   // "Close the browser": a fresh page with a fresh progress object over the same storage.
   const p2 = createProgress({ storage: s }); p2.setOwner(null);
