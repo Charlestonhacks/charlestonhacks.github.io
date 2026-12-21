@@ -16,7 +16,7 @@ function safeMarkdownUrl(value) {
 }
 function inlineMarkdown(value) {
   let text = escapeHtml(value);
-  text = text.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (all, label, raw) => {
+  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, label, raw) => {
     const href = safeMarkdownUrl(raw.replace(/&amp;/g, '&'));
     return href ? '<a href="' + escapeHtml(href) + '">' + label + '</a>' : label;
   });
