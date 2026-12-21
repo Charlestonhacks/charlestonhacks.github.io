@@ -224,10 +224,7 @@ def main():
                 page.goto(base)
             page.wait_for_timeout(1200)
             if label == 'after':
-                briefing = page.locator('#out .host-briefing')
-                briefing.wait_for()
-                briefing.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
-                assert briefing.count() == 1, 'The welcome briefing should not be repeated as feeds load'
+                assert page.locator('#out .host-briefing').count() == 0, 'HOST should direct visitors without duplicating live event details'
                 conversation = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
                 conversation.wait_for(timeout=10000)
                 assert pending.count() == 0 and page.locator('#eventReturnCard').count() == 1
@@ -244,11 +241,11 @@ def main():
                 assert conversation.locator('#eventReturnBody').is_hidden()
                 assert conversation.get_by_role('button', name='Expand event card').get_attribute('aria-expanded') == 'false'
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
-                assert page.locator('#nextEvent').get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
-                briefing.locator('button').click()
-                page.locator('#deskGuide').wait_for()
-                assert 'Synthetic Community Coffee' in page.locator('#hostNextEventText').text_content()
-                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-guide.png'), full_page=True)
+                assert page.locator('#nextEvent').count() == 0, 'The side panel must not duplicate the Member Desk calendar'
+                page.locator('#deskBtn').click()
+                page.locator('#desk').wait_for(state='visible')
+                page.locator('#deskEvents').get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-member-desk-calendar.png'), full_page=True)
                 page.locator('#deskClose').click()
                 # The dialog's close event restores focus asynchronously. Wait for
                 # that cleanup before typing a name, so Enter cannot reopen HOST.
