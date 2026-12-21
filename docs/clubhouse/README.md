@@ -56,7 +56,7 @@ Design, security review and moderation policy: [social-phase1.md](social-phase1.
 
 | | What | Source |
 | --- | --- | --- |
-| **Real** | Upcoming events on the lobby bulletin board, HOST's "next event" and the panel | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
+| **Real** | Upcoming events on the Member Desk calendar only | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
 | **Real** | Your sign-in state and your active profile's display name, shown only to you | Existing Supabase session through `assets/js/supabaseClient.js`; `community.name, is_disabled` for your own `user_id`, the same check the BBS uses for posting |
 | **Real** | Community needs on the workshop pegboard | Innovation Engine's public `published_community_needs` view, the same feed as its sign-in preview |
 | **Real** | The BBS, reached through the Lounge terminal; doors to Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
@@ -142,7 +142,7 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 
 **Checks to run on the live site (not reachable from the build environment)**
 
-1. The lobby board shows the same next event as the homepage.
+1. The Member Desk calendar is the single in-Clubhouse event listing.
 2. Signed in on charlestonhacks.com, the panel shows your name; after signing out, it shows "Visiting".
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.

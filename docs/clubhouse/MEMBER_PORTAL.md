@@ -4,7 +4,7 @@ Status: draft for review, not deployed. Multiplayer and room conversation stay o
 
 The swipeable card portal at `/hub.html` is replaced by the Clubhouse (`/clubhouse/`). Members reach
 every service from the **Member Desk**, which opens from the status bar, the panel, the `DESK` command and
-the lobby's member desk, so nothing requires puzzles or exploring. Each service also has a place in the
+the lobby's member desk, so nothing requires puzzles or exploring. Most services also have a place in the
 building, so the adventure stays a living environment rather than a menu of cards.
 
 ## 1. Audit of the former portal (`hub.html` at `226c733`)
@@ -40,7 +40,7 @@ The machine-checked version is `HUB_MAP` in `clubhouse/desk.js` (tests fail if a
 
 | Former | Now: on the Member Desk | Now: in the building | Command |
 |---|---|---|---|
-| Events & Posters | Next events with RSVP, Nearify check-in and **Follow up in Innovation Engine**; poster archive; Meetup | Lobby bulletin board | `EVENTS`, `POSTERS` |
+| Events & Posters | Next events with RSVP, Nearify check-in and **Follow up in Innovation Engine**; poster archive; Meetup | Member Desk only (HOST links here) | `EVENTS`, `POSTERS` |
 | Innovation Engine | `/clubhouse/innovation-engine.html`: same frame, same session handoff, same sign-in | Workshop pneumatic tube (plus the Workshop's live project tools) | `ENGINE` |
 | Community Chat | `/bbs.html`, and the Guestbook in place | Lounge terminal | `BBS`, `GUESTBOOK` |
 | Discord | WidgetBot channel, new tab | Lounge wall speaker | `DISCORD` |
@@ -52,8 +52,8 @@ The machine-checked version is `HUB_MAP` in `clubhouse/desk.js` (tests fail if a
 | Swag Vote | `/swag.html` | Lobby swag rack | `SWAG` |
 | Avatar Matching Game | `/cardmatchgame.html` | Sandbox card table | `AVATAR GAME` |
 | Quick Access rail | Support and follow | Porch mailbox | `NEWSLETTER`, `DONATE` |
-| Next-event ticker | Desk "Happening" (countdown badge) and the panel | — | — |
-| Account controls | Desk "Your account" and the panel | HOST | `SIGN IN`, `SIGN OUT` |
+| Next-event ticker | Desk "Happening" (calendar badges) | — | — |
+| Account controls | Not repeated on the Desk | Members & community panel | `SIGN IN`, `SIGN OUT` |
 
 Same-site pages open in the same tab with `?returnTo=clubhouse`, so their home link comes back to the
 Clubhouse (`assets/js/portal-return.js`, which still honours `?returnTo=hub`). Outside sites open in a new tab.
@@ -76,7 +76,7 @@ Nothing in Supabase Auth changes: no new redirect URLs, providers, tokens or dat
 
 | Flow | Path |
 |---|---|
-| Sign in from the Clubhouse (desk, panel, `SIGN IN`) | `clubhouse/account.js` → provider → `/clubhouse/` (already allow-listed). Unchanged. |
+| Sign in from the Clubhouse (panel, `SIGN IN`) | `clubhouse/account.js` → provider → `/clubhouse/` (already allow-listed). Unchanged. |
 | Sign in from the Innovation Engine workspace | unchanged `portal-auth-bridge.js` → provider → `/bbs.html` (allow-listed) → `/hub.html` → `/clubhouse/innovation-engine.html` |
 | Sign-in cancelled from the workspace | `/bbs.html` → `/hub.html` → workspace, with the same "Sign-in was cancelled" note |
 | Old bookmark `/hub.html` | → `/clubhouse/` with query string kept. Both entrances show the adventure. Explicit `#desk` opens the desk once at either entrance. |

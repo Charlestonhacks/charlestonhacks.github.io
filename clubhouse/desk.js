@@ -36,7 +36,7 @@ export const SERVICE_DOORS = {
  * examine there); `cmd` opens it inside the Clubhouse when it lives here (no new page).
  */
 export const SERVICES = [
-  { id: 'events', group: 'happening', name: 'Events & posters', door: 'posters', blurb: 'Upcoming community events on this desk, the dated poster archive, and every event on Meetup.', place: { room: 'lobby', thing: 'bulletin board' } },
+  { id: 'events', group: 'happening', name: 'Events & posters', door: 'posters', blurb: 'The Clubhouse calendar, dated poster archive, and every event on Meetup.' },
   { id: 'innovation', group: 'build', name: 'Innovation Engine', door: 'ieWorkspace', blurb: 'Projects, connections and collaboration, signed in with your member account.', place: { room: 'workshop', thing: 'pneumatic tube' } },
   { id: 'sandbox', group: 'build', name: 'Sandbox experiments', door: 'lab', blurb: 'Experimental projects and prototypes.', place: { room: 'sandbox', thing: 'lab shelf' } },
   // Community discussion: the Guestbook, in place, is the one primary place to talk. It is the BBS's general
@@ -76,10 +76,10 @@ export const HUB_MAP = {
   'quick:donations': 'service:donations', 'quick:newsletter': 'service:newsletter', 'quick:linkedin': 'follow:linkedin',
   'quick:instagram': 'follow:instagram', 'quick:email': 'follow:email', 'quick:facebook': 'follow:facebook',
   // controls
-  'next-event-countdown': 'desk:next event, with a countdown (also in the panel)',
-  'sign-in': 'desk:account (and the panel): Google or GitHub, the same accounts',
-  'sign-out': 'desk:account (and the panel)',
-  'account-name': 'desk:account (and the status line in the panel)',
+  'next-event-countdown': 'desk:upcoming events and their calendar badges',
+  'sign-in': 'kept: account controls in the panel, Google or GitHub, the same accounts',
+  'sign-out': 'kept: account controls in the panel',
+  'account-name': 'kept: account status in the panel',
   'event-follow-up': 'desk:next event → Follow up in Innovation Engine (carries the event into the workspace)',
   'innovation-sign-in-return': 'kept: sign-in from the workspace returns to the workspace',
   'neuron-redirect': 'kept: /hub.html?source=neuron still goes to /neural.html',
@@ -100,7 +100,8 @@ export const DESK_WORDS = /^(desk|member desk|the desk|open desk|open the desk|p
 /** HOST's optional guide, from anywhere; DESK still goes directly to member services. */
 export const HOST_WORDS = /^(host|guide me|ask host for help|open host)$/;
 
-/** A short greeting from the already-loaded public feeds, not from account,
+/** Legacy briefing helper, retained for compatibility with cached releases.
+ * A short greeting from the already-loaded public feeds, not from account,
  * presence or message history. Loading, failed and empty feeds supply no claims.
  * The featured event is not necessarily the first in chronological order. */
 export function hostBriefing(events, needs) {

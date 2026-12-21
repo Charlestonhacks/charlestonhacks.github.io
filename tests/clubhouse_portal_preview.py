@@ -20,7 +20,7 @@ VISITOR = {'session': None, 'tables': {'published_community_needs': [NEED]}}
 MEMBER = {'session': {'user': {'id': '00000000-0000-4000-8000-000000000001', 'email': 'synthetic@example.test'}, 'access_token': 'fake-a', 'refresh_token': 'fake-r'},
           'tables': {'community': {'name': 'Ada Test', 'is_disabled': False}, 'published_community_needs': [NEED]}}
 SERVICES = ['events', 'chat', 'discord', 'nearify', 'innovation', 'sandbox', 'news', 'swag', 'game', 'newsletter', 'donations', 'ie-hackathon', 'hacker-theater']
-PROMOTED = 11  # the last two are under the collapsed "From past events"
+PROMOTED = 9  # events and newsletter signup have no room-walk button; two past events are collapsed
 
 
 def context(browser, fake, mobile=None, storage=None):
@@ -81,8 +81,9 @@ def main():
         check(page.locator('#desk').is_visible(), 'Desk opens immediately without a name')
         check(page.locator('#desk li[data-service]').count() == len(SERVICES), 'the desk lists all 13 services')
         check([page.locator('#desk li[data-service]').nth(i).get_attribute('data-service') for i in range(len(SERVICES))] == SERVICES, 'in the audited order')
-        check('visiting' in page.inner_text('#deskWho'), 'the desk says you are visiting')
-        check(page.locator('#deskSignin [data-auth="google"]').is_visible() and page.locator('#deskSignin [data-auth="github"]').is_visible(), 'Google and GitHub sign-in on the desk')
+        check(page.locator('#desk #deskWho, #desk [data-auth], #desk #deskSignout').count() == 0, 'the desk does not duplicate account controls')
+        check('Visiting' in page.locator('#who').text_content(), 'the panel says you are visiting')
+        check(page.locator('#signinBox [data-auth="google"]').count() == 1 and page.locator('#signinBox [data-auth="github"]').count() == 1, 'Google and GitHub sign-in belong to the panel')
         check('Show & Tell' in page.inner_text('#deskEvents') and 'Community Coffee' in page.inner_text('#deskEvents'), 'upcoming events on the desk, no walking needed')
         check(page.locator('#deskEvents button', has_text='Follow up in Innovation Engine').count() == 2, 'each event offers a follow-up in Innovation Engine')
         check(page.locator('#desk .desk-place:visible').count() == 0, 'no "find it" walks while the game still needs a name')
@@ -186,7 +187,7 @@ def main():
             d = page.locator('#desk').bounding_box()
             check(d and d['width'] >= width - 1 and d['x'] <= 1, f'{width}px: the desk fills the screen')
             check(page.evaluate('document.getElementById("desk").scrollWidth <= document.getElementById("desk").clientWidth + 1'), f'{width}px: no sideways scrolling in the desk')
-            check('Signed in as Ada Test' in page.inner_text('#deskWho') and page.locator('#deskSignout').is_visible(), f'{width}px: account and Sign out on the desk')
+            check(page.locator('#desk #deskWho, #desk [data-auth], #desk #deskSignout').count() == 0, f'{width}px: no duplicate account controls on the desk')
             small = page.evaluate('''[...document.querySelectorAll('#desk a, #desk button')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 30).map((e) => e.textContent.trim()).slice(0, 5)''')
             check(not small, f'{width}px: tap targets at least 30px tall {small}')
             if shots:
@@ -194,6 +195,9 @@ def main():
             page.click('#deskClose')
             page.wait_for_timeout(150)
             check(not page.evaluate('document.getElementById("desk").open'), f'{width}px: Close closes the desk')
+            page.click('#panelBtn')
+            check('Signed in as Ada Test' in page.inner_text('#who') and page.locator('#signoutBtn').is_visible(), f'{width}px: account and sign-out are accessible in the panel')
+            page.keyboard.press('Escape')
             check(not [e for e in errors if 'ERR_' not in e], f'{width}px: no page errors: ' + '; '.join(errors[:3]))
             ctx.close()
 
