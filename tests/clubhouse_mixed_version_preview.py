@@ -673,7 +673,7 @@ def main():
         page.locator('#guestbook').get_by_role('button', name='Sign in', exact=True).click()
         page.locator('#signinBox [data-auth="google"]').click()
         page.locator('#authNote', has_text='Sign-in was cancelled.').wait_for(state='attached')
-        page.locator('#who', has_text='Visiting · not signed in').wait_for()
+        page.locator('#who', has_text='Visiting · not signed in').wait_for(state='attached')
         assert page.locator('#guestbook:not([hidden])').count() == 0
         assert 'bbs_messages' not in page.evaluate('window.__tables')
         cancel_guestbook_auth = False
