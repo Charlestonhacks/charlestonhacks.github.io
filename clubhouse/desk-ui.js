@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext, hostBriefing } from './desk.js?v=20261221m';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261221m';
 
 export function createDeskUI({
   doc = document,
@@ -151,19 +151,7 @@ export function createDeskUI({
     dialog.querySelectorAll('[data-go], [data-guide-run]').forEach((b) => { b.hidden = !walk; });
     const note = $('hostWalkNote');
     if (note) note.hidden = walk;
-    // The same public briefing that greets visitors in the adventure, regardless of intent.
-    const briefing = hostBriefing(hooks?.events(), hooks?.needs?.());
-    const event = $('hostNextEvent');
-    if (event) {
-      event.hidden = !briefing.event;
-      const text = $('hostNextEventText');
-      if (text && text.textContent !== briefing.event) text.textContent = briefing.event;
-    }
-    const need = $('hostNeedsText');
-    if (need) {
-      need.hidden = !briefing.need;
-      if (need.textContent !== briefing.need) need.textContent = briefing.need;
-    }
+
   }
   function render() {
     renderAccount();
