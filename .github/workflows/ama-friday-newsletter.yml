@@ -26,14 +26,25 @@ jobs:
           node-version: '24'
       - name: Test newsletter publication helpers
         run: node --test tests/newsletter-weekly.test.mjs
+      - id: guard
+        name: Avoid duplicate generation for an open weekly PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue_date=$(TZ=America/New_York date +%F)
+          branch="newsletter/weekly-$issue_date"
+          existing=$(gh pr list --head "$branch" --state open --json number --jq 'length')
+          echo "skip=$([[ "$existing" != "0" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Generate this week's issue
+        if: steps.guard.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NEWSLETTER_GEMINI_MODEL: ${{ vars.NEWSLETTER_GEMINI_MODEL }}
+          NEWSLETTER_GEMINI_FREE_TIER_CONFIRMED: ${{ vars.NEWSLETTER_GEMINI_FREE_TIER_CONFIRMED }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/newsletter-weekly.mjs
-      - name: Open a draft publication PR
-        if: success()
+      - name: Open a publication review PR
+        if: success() && steps.guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.NEWSLETTER_PUBLISH_TOKEN }}
         run: |
@@ -52,7 +63,7 @@ jobs:
               exit 0
             fi
             git push --force-with-lease origin "$branch"
-            gh pr create --draft --base main --head "$branch" \
+            gh pr create --base main --head "$branch" \
               --title "Review Ama's Friday newsletter · $issue_date" \
               --body-file .newsletter-pr-body.md
           else
