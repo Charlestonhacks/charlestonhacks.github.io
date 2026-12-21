@@ -312,20 +312,6 @@ function renderSide() {
   $('#signinTop').hidden = $('#signinBox').hidden;
   $('#signoutRow').hidden = !signedIn;
 
-  const ev = real.events();
-  const evBox = $('#nextEvent'); evBox.replaceChildren();
-  if (ev.status === 'loading') evBox.textContent = 'Loading the calendar…';
-  else if (ev.featured) {
-    const t = document.createElement('div'); t.className = 'evt'; t.textContent = ev.featured.title;
-    const w = document.createElement('div'); w.className = 'dim'; w.textContent = ev.featured.when + ' · ' + ev.featured.badge;
-    evBox.append(t, w);
-    if (ev.featured.link) evBox.appendChild(linkNode({ text: ev.featured.linkLabel + ' ↗', href: ev.featured.link }));
-    if (ev.featured.nearifyUrl && ev.featured.nearifyLabel) {
-      const n = document.createElement('div');
-      n.appendChild(linkNode({ text: ev.featured.nearifyLabel + ' ↗', href: ev.featured.nearifyUrl }));
-      evBox.appendChild(n);
-    }
-  } else evBox.textContent = ev.status === 'unavailable' ? 'Calendar unreachable right now.' : 'No CharlestonHacks event scheduled.';
 
   presenceUI.setRoom(s.room);
   const pres = presenceUI.snapshot();
