@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createAccount, CALLBACK_PATH } from '../clubhouse/account.js';
+import { createAccount, CALLBACK_PATH, rememberGuestbookReturn, takeGuestbookReturn } from '../clubhouse/account.js';
 import { createGame } from '../clubhouse/engine.js';
 
 function fakeWin(href = 'https://charlestonhacks.com/clubhouse/') {
@@ -81,6 +81,28 @@ test('failed, cancelled and ordinary loads', async () => {
   const mixed = fakeWin('https://charlestonhacks.com/clubhouse/?utm=x&code=abc#top');
   await createAccount({ win: mixed.w, loadClient: async () => fakeClient() }).completeFromUrl();
   assert.equal(mixed.w.history.replaced, '/clubhouse/?utm=x#top', 'only sign-in parameters are removed');
+});
+
+test('Guestbook return is explicit, one-time, short-lived and only after successful OAuth', () => {
+  const { w, ls } = fakeWin();
+  const storage = w.localStorage;
+  const now = 1_000_000;
+  assert.equal(takeGuestbookReturn(storage, 'signed-in', now), false);
+  rememberGuestbookReturn(storage, true, now);
+  assert.deepEqual([...ls.values()], [String(now)], 'only a time is stored');
+  assert.equal(takeGuestbookReturn(storage, 'signed-in', now + 100), true);
+  assert.equal(takeGuestbookReturn(storage, 'signed-in', now + 200), false);
+  for (const result of ['cancelled', 'failed', null]) {
+    rememberGuestbookReturn(storage, true, now);
+    assert.equal(takeGuestbookReturn(storage, result, now + 100), false);
+    assert.equal(ls.size, 0);
+  }
+  rememberGuestbookReturn(storage, true, now);
+  assert.equal(takeGuestbookReturn(storage, 'signed-in', now + 15 * 60_000 + 1), false);
+  rememberGuestbookReturn(storage, true, now);
+  rememberGuestbookReturn(storage, false, now);
+  assert.equal(takeGuestbookReturn(storage, 'signed-in', now), false);
+  assert.equal(takeGuestbookReturn({ getItem() { throw new Error('storage blocked'); } }, 'signed-in', now), false);
 });
 
 test('sign-out lets presence leave first, then ends only this browser session', async () => {

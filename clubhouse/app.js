@@ -3,29 +3,29 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221n';
-import { createReal, safeHttps } from './real.js?v=20261221n';
-import { createPresenceUI } from './presence-ui.js?v=20261221n';
-import { createPresenceStory } from './presence-story.js?v=20261221n';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221n';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261221n';
-import { createWorkshopUI } from './workshop-ui.js?v=20261221n';
-import { createYarnWall } from './yarnwall-view.js?v=20261221n';
-import { createBulletinBoardView } from './bulletinboard-view.js?v=20261221n';
-import { createGuestbook } from './guestbook-view.js?v=20261221n';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261221n';
-import { createAccount, PROVIDERS } from './account.js?v=20261221n';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221n';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221n';
-import { desk } from './desk-boot.js?v=20261221n';
-import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261221n';
-import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221n';
-import { createTheremin } from './theremin.js?v=20261221n';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221n';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221n';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221n';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261221n';
-import { createTrophyCase } from './trophies.js?v=20261221n';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261221o';
+import { createReal, safeHttps } from './real.js?v=20261221o';
+import { createPresenceUI } from './presence-ui.js?v=20261221o';
+import { createPresenceStory } from './presence-story.js?v=20261221o';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221o';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261221o';
+import { createWorkshopUI } from './workshop-ui.js?v=20261221o';
+import { createYarnWall } from './yarnwall-view.js?v=20261221o';
+import { createBulletinBoardView } from './bulletinboard-view.js?v=20261221o';
+import { createGuestbook } from './guestbook-view.js?v=20261221o';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261221o';
+import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261221o';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261221o';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261221o';
+import { desk } from './desk-boot.js?v=20261221o';
+import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261221o';
+import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261221o';
+import { createTheremin } from './theremin.js?v=20261221o';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261221o';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261221o';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261221o';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261221o';
+import { createTrophyCase } from './trophies.js?v=20261221o';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -559,7 +559,7 @@ function switchSlot(next) {
 let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity-checking') { yarnWall.suspend(); }
-  if (what === 'identity') { trophies.identityChanged(); followAccount(); yarnWall.identityChanged(); resumeContinuationIfReady(); }
+  if (what === 'identity') { trophies.identityChanged(); followAccount(); guestbook.identityChanged(); yarnWall.identityChanged(); resumeContinuationIfReady(); }
   renderSide();
   if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
@@ -571,13 +571,13 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -659,7 +659,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -670,7 +670,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -679,8 +679,9 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221n')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
   run: (c) => run(c),
+  onSignIn: () => showSignIn(true),
   onEvent: count,
 });
 function narrate() {
@@ -708,15 +709,16 @@ const presenceUI = createPresenceUI({
 });
 /* ---------------- account: sign in, sign out, return (account.js) */
 const account = createAccount();
+let guestbookSignIn = false;
 function authNote(text) { const n = $('#authNote'); n.textContent = text || ''; n.hidden = !text; }
 async function startSignIn(provider) {
   if (!PROVIDERS[provider]) return;
   document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = true; });
   authNote(`Opening ${PROVIDERS[provider]} sign-in… Your adventure is saved and you'll come straight back here.`);
-  try { rememberEventHandoff(window.sessionStorage, eventHandoff); } catch (_) {}
+  try { rememberEventHandoff(window.sessionStorage, eventHandoff); rememberGuestbookReturn(window.sessionStorage, guestbookSignIn); } catch (_) {}
   const r = await account.signIn(provider);
   if (!r.ok) {
-    try { rememberEventHandoff(window.sessionStorage, null); } catch (_) {}
+    try { rememberEventHandoff(window.sessionStorage, null); rememberGuestbookReturn(window.sessionStorage, false); } catch (_) {}
     document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = false; });
     authNote('Sign-in could not start. Please try again.');
   }
@@ -731,7 +733,8 @@ async function signOut() {
   authNote(r === 'signed-out' ? 'Signed out. Your adventure is still saved in this browser.' : 'Sign-out failed. Please try again.');
   if (r === 'signed-out') note('You\'re signed out. Your adventure is still saved in this browser.');
 }
-function showSignIn() {
+function showSignIn(fromGuestbook = false) {
+  guestbookSignIn = fromGuestbook === true;
   if (window.matchMedia('(max-width: 860px)').matches) togglePanel(true);
   const first = document.querySelector('[data-auth]');
   if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
@@ -807,7 +810,7 @@ document.addEventListener('click', (e) => {
   if (b.closest('#side') && window.matchMedia('(max-width: 860px)').matches) togglePanel(false);
   if (b.closest('#out') || b.closest('#chips')) run(b.dataset.c);
   else { sound('key'); game.meta(b.dataset.c); renderSide(); }
-  if (finePointer && !theremin.isOpen() && !mural.isOpen()) cmd.focus();
+  if (finePointer && !theremin.isOpen() && !mural.isOpen() && !guestbook.isOpen()) cmd.focus();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { togglePanel(false); $('#panelBtn').focus(); return; }
@@ -855,11 +858,14 @@ renderSide();
 (async () => {
   // Finish a sign-in that returned here, then start the live parts.
   const result = await account.completeFromUrl();
+  let returnToGuestbook = false;
+  try { returnToGuestbook = takeGuestbookReturn(window.sessionStorage, result); } catch (_) {}
   if (result === 'signed-in') { authNote('Signed in. Welcome back.'); note('You\'re signed in. Welcome back to the Clubhouse.'); }
   if (result === 'failed') authNote('Sign-in could not be completed. Please try again.');
   if (result === 'cancelled') authNote('Sign-in was cancelled.');
   await real.start();
   presenceUI.start();
   resumeContinuationIfReady();
+  if (returnToGuestbook) guestbook.open({ via: 'panel' });
 })();
 if (finePointer) cmd.focus();

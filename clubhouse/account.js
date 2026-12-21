@@ -20,8 +20,28 @@
 export const CALLBACK_PATH = '/clubhouse/';
 export const PROVIDERS = Object.freeze({ google: 'Google', github: 'GitHub' });
 
+// An explicit Guestbook sign-in may return to the book in this tab. Store only
+// a time, never a name, message, token, provider or arbitrary redirect URL.
+const GUESTBOOK_RETURN = 'ch:clubhouse:guestbook-return';
+const RETURN_TTL = 15 * 60_000;
+export function rememberGuestbookReturn(storage, requested, now = Date.now()) {
+  try {
+    if (requested) storage.setItem(GUESTBOOK_RETURN, String(now));
+    else storage.removeItem(GUESTBOOK_RETURN);
+  } catch (_) { /* sign-in still works if storage is unavailable */ }
+}
+export function takeGuestbookReturn(storage, result, now = Date.now()) {
+  try {
+    const raw = storage.getItem(GUESTBOOK_RETURN);
+    storage.removeItem(GUESTBOOK_RETURN);
+    if (result !== 'signed-in' || !raw) return false;
+    const age = now - Number(raw);
+    return Number.isFinite(age) && age >= 0 && age <= RETURN_TTL;
+  } catch (_) { return false; }
+}
+
 export function createAccount({
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261221n'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261221o'),
   win = window,
 } = {}) {
   let client = null;

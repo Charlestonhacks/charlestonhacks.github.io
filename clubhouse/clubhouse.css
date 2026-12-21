@@ -263,19 +263,19 @@ body.yw-open { overflow: hidden; }
 
 /* The Guestbook (guestbook-view.js): cream paper, kept entries. Room talk stays green in the transcript. */
 body.gb-open { overflow: hidden; }
-.gb { position: fixed; inset: 0; z-index: 41; display: grid; grid-template-rows: auto 1fr auto auto; gap: 8px; max-width: 860px; margin: 0 auto;
+.gb { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; gap: 8px; width: 100%; height: 100%; max-width: 860px; max-height: none; margin: 0 auto; border: 0; color: var(--ink); overflow: auto;
   padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: #140c05; }
 .gb[hidden] { display: none; }
 .gb button { font: inherit; min-height: 40px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: #2a1a0c; color: var(--hi); cursor: pointer; }
 .gb button.link { border: 0; background: none; padding: 0; min-height: 32px; text-decoration: underline dotted; }
-.gb button:disabled { opacity: .5; cursor: default; }
+.gb button[aria-disabled='true'], .gb button:disabled { opacity: .5; cursor: default; }
 .gb :focus-visible { outline: 2px solid var(--real); outline-offset: 2px; }
 .gb-head { display: flex; gap: 8px; align-items: flex-start; }
 .gb-head > div { margin-right: auto; }
 .gb-head h2 { margin: 0; color: var(--hi); font-size: 24px; }
 .gb-sub { margin: 2px 0 0; color: var(--dim); }
 .gb-close { min-width: 44px; }
-.gb-page { overflow: auto; min-height: 0; border-radius: 8px; padding: 10px 14px; color: #2b1a0c;
+.gb-page { overflow: auto; overflow-anchor: none; min-height: 0; border-radius: 8px; padding: 10px 14px; color: #2b1a0c;
   background: repeating-linear-gradient(#f7efdc 0 27px, #e8d9b8 27px 28px), #f7efdc; box-shadow: inset 0 0 0 1px #c9a46a, inset 36px 0 0 -34px #d77; }
 .gb-older { display: block; margin: 0 auto 8px; background: #ead9b6 !important; color: #2b1a0c !important; border-color: #b58b4c !important; }
 .gb-list { list-style: none; margin: 0; padding: 0 0 0 10px; }
@@ -287,27 +287,33 @@ body.gb-open { overflow: hidden; }
 .gb-text { margin: 2px 0 0; white-space: pre-wrap; font-size: 18px; color: #2b1a0c; }
 .gb-legacy .gb-text, .gb-legacy strong { color: #5d4a35; }
 .gb-mine { box-shadow: inset 3px 0 0 #b58b4c; padding-left: 8px; }
-.gb-status { margin: 10px 0 0; color: #5d3a14; }
+.gb-date { margin: 12px 0 2px; padding: 4px 8px; border-bottom: 1px solid #b58b4c; font-weight: bold; font-size: 16px; color: #5d3a14; }
+.gb-date:first-child { margin-top: 0; }
+.gb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.gb-tools:has(.gb-status[hidden]):has(.gb-latest[hidden]) { display: none; }
+.gb-status { margin: 0; color: var(--hi); flex: 1 1 160px; }
+.gb-latest { margin-left: auto; }
+.gb-latest[hidden], .gb-form[hidden] { display: none; }
+.gb-prompt { margin: 0; font-size: 15px; color: var(--dim); }
 .gb-status[hidden] { display: none; }
-.gb-form { display: grid; gap: 6px; }
+.gb-form { grid-row: 4; display: grid; gap: 6px; }
 .gb-who { margin: 0; color: var(--hi); }
 .gb-form textarea { font-family: inherit; font-size: 18px; line-height: 1.35; width: 100%; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: #000; color: var(--hi); }
 .gb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .gb-count { color: var(--dim); } .gb-count.over { color: #ff8a65; }
 .gb-note { margin: 0; color: var(--dim); font-size: 15px; }
 .gb-mod { color: var(--dim, #9a9); font-size: 13px; margin-left: auto; }
-.gb-foot { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; font-size: 15px; }
+.gb-foot { grid-row: 5; display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; font-size: 15px; }
 #out .gb-preview, #out .gb-done { border-left: 2px solid #d9b77a; padding-left: 10px; color: var(--hi); }
 .gb-openrow { margin: 6px 0 0; }
-.gb { box-shadow: 0 0 0 100vmax #140c05f2; }
+.gb::backdrop { background: #140c05f2; }
 .gb-older[hidden] { display: none; }
 #gbTitle:focus { outline: none; }
 .gb-head { flex-wrap: wrap; }
 @media (max-width: 860px) {
   .gb-head h2 { font-size: 21px; }
   .gb-sub { font-size: 15px; }
-  .gb-head > div { flex: 1 1 100%; order: 2; }
-  .gb-head > button { order: 1; }
+  .gb-head > div { flex: 1 1 100%; }
   .gb-head > button:first-of-type { margin-left: auto; }
 }
 

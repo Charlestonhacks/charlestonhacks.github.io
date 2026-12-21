@@ -526,9 +526,38 @@ def main():
                 'tables': {'bbs_messages': [{'id': 1, 'user_id': user_id, 'username': 'Ada Test',
                                              'text': 'A synthetic community entry.', 'created_at': '2026-11-18T00:00:00Z'}],
                            'published_community_needs': []}}
+        fake['tables']['bbs_messages'] += [
+            {'id': i, 'user_id': user_id, 'username': 'Ada Test',
+             'text': f'Synthetic page entry {i}.', 'created_at': f'2026-11-{18 + i // 25:02d}T12:{i % 25:02d}:00Z'}
+            for i in range(2, 76)]
         ctx.add_init_script('window.__fake = ' + json.dumps(fake))
-        mock_client = FAKE_SUPABASE.replace('gt: () => q,', 'is: () => q, gt: () => q,')
+        # Fixture-only cursor and a single deliberately delayed read.
+        mock_client = FAKE_SUPABASE.replace("window.__tables.push(table);", r"""window.__tables.push(table);
+          if (table === 'bbs_messages') {
+            let ascending = true, cursor = null;
+            const q = { select: () => q, is: () => q,
+              order: (_key, opts) => { ascending = opts.ascending; return q; },
+              or: (value) => { cursor = value; return q; },
+              limit: (n) => {
+                let rows = F.tables.bbs_messages.slice().sort((a,b) => a.created_at.localeCompare(b.created_at) || a.id-b.id);
+                if (cursor) {
+                  const id = Number(cursor.match(/id\.(?:lt|gt|gte)\.(\d+)\)/)[1]);
+                  const entry = F.tables.bbs_messages.find(row => row.id === id);
+                  const cmp = row => row.created_at.localeCompare(entry.created_at) || row.id-id;
+                  rows = rows.filter(row => cursor.includes('id.lt.') ? cmp(row)<0 : cursor.includes('id.gte.') ? cmp(row)>=0 : cmp(row)>0);
+                }
+                if (!ascending) rows.reverse();
+                const result = { data: rows.slice(0,n), error: null };
+                if (window.__holdGuestbook) {
+                  window.__holdGuestbook = false;
+                  return new Promise(resolve => { window.__releaseGuestbook = () => resolve(result); });
+                }
+                return Promise.resolve(result);
+              },
+            }; return q;
+          }""")
         cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, accept', 'Access-Control-Allow-Methods': 'GET, OPTIONS'}
+        cancel_guestbook_auth = False
         def auth_route(route):
             url = route.request.url
             if url.startswith(base.rsplit('/clubhouse/', 1)[0] + '/'):
@@ -540,7 +569,7 @@ def main():
             if url.startswith('https://provider.test/authorize?'):
                 query = parse_qs(urlparse(url).query)
                 assert query['provider'] == ['google'] and query['redirect_to'] == [base]
-                return route.fulfill(status=302, headers={'Location': base + '?code=code-google'})
+                return route.fulfill(status=302, headers={'Location': base + ('?error=access_denied' if cancel_guestbook_auth else '?code=code-google')})
             if url.startswith('https://charlestonhacks-events.dmhamilton1.workers.dev'):
                 return route.fulfill(json={'events': []}, headers=cors)
             if url.startswith('https://unndeygygkgodmmdnlup.supabase.co/rest/v1/events?'):
@@ -557,18 +586,60 @@ def main():
         page.locator('#who', has_text='Visiting · not signed in').wait_for()
         event_line = page.locator('#eventReturnCard', has_text='Synthetic Show & Tell')
         event_line.wait_for(timeout=15000)
+        event_line.get_by_role('button', name='Open the Guestbook').click()
+        page.get_by_text('The Guestbook is for CharlestonHacks members.', exact=False).wait_for()
+        assert page.locator('#gbText').is_hidden()
+        assert 'bbs_messages' not in page.evaluate('window.__tables')
+        page.locator('#guestbook').get_by_role('button', name='Sign in', exact=True).click()
         page.locator('#signinBox [data-auth="google"]').click()
         page.locator('#who', has_text='Signed in as Ada Test').wait_for(timeout=15000)
         event_line.wait_for(timeout=15000)
         assert page.url == handoff_url, 'OAuth code removed and exact public event restored'
         assert event_line.count() == 1 and page.locator('#out .event-conversation').count() == 0
         assert event_line.get_by_text('Reconnect in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + auth_id + '&web=1'
+        book = page.locator('#guestbook')
+        page.get_by_text('Signing as Ada Test', exact=True).wait_for()
+        assert book.is_visible(), 'Guestbook reopens after successful sign-in'
+        assert book.locator('.gb-entry').count() == 50
+        assert book.locator('.gb-date').count() >= 2
+        assert book.locator('.gb-entry').last.get_by_text('Synthetic page entry 75.', exact=True).count() == 1
+        assert book.get_by_text('Introduce yourself, share what you’re making', exact=False).is_visible()
+        assert page.input_value('#gbText') == ''
+        refresh = book.get_by_role('button', name='Refresh', exact=True)
+        refresh.focus()
+        page.keyboard.press('Shift+Tab')
+        assert page.evaluate("document.activeElement === document.querySelector('#guestbook .gb-mod')")
+        page.keyboard.press('Tab')
+        assert page.evaluate("document.activeElement === document.querySelector('#guestbook .gb-head button')")
+        page.evaluate("document.querySelector('#cmd').focus()")
+        assert page.evaluate("document.querySelector('#guestbook').contains(document.activeElement)")
+        pane = book.locator('.gb-page')
+        pane.evaluate('(p) => p.scrollTop = 0')
+        book.get_by_role('button', name='Earlier pages').click()
+        book.locator('.gb-entry').first.get_by_text('A synthetic community entry.', exact=True).wait_for(state='attached')
+        assert book.locator('.gb-entry').count() == 75
+        assert pane.evaluate('(p) => p.scrollTop > 0'), 'earlier pages preserves reading position'
+        before_reads = page.evaluate("window.__tables.filter(t => t === 'bbs_messages').length")
+        book.get_by_role('button', name='Latest entries').click()
+        assert pane.evaluate('(p) => p.scrollHeight - p.scrollTop - p.clientHeight < 3')
+        assert page.evaluate("window.__tables.filter(t => t === 'bbs_messages').length") == before_reads
+        page.evaluate('window.__holdGuestbook = true')
+        refresh.click()
+        wait_for_page_state(page, "typeof window.__releaseGuestbook === 'function'")
+        page.keyboard.press('Escape')
+        assert book.is_hidden()
         event_line.get_by_role('button', name='Open the Guestbook').click()
         page.get_by_text('Signing as Ada Test', exact=True).wait_for()
-        assert page.get_by_text('A synthetic community entry.', exact=True).is_visible()
+        assert page.evaluate("document.activeElement.id === 'gbTitle'")
+        page.evaluate("window.__releaseGuestbook()")
+        refresh.click()
+        book.get_by_text('Up to date.', exact=True).wait_for()
+        assert book.locator('.gb-entry').count() == 50
+        print('PASS Guestbook: modal focus, dates, pagination, latest jump, writing prompt and refresh recovery')
         page.locator('#gbText').fill('Fixture only — do not submit')
         assert page.get_by_role('button', name='Sign the Guestbook').is_enabled()
         page.get_by_role('button', name='Close the Guestbook').click()
+        assert page.evaluate("document.activeElement.textContent === 'Open the Guestbook'")
         assert not errors, errors
         print('PASS synthetic OAuth round trip: exact archived event and member Guestbook restored, nothing posted')
         # A real signed-in portal navigation keeps the visit's event reference
@@ -582,8 +653,47 @@ def main():
         page.get_by_role('link', name='← Back to the Clubhouse').click()
         page.locator('#eventReturnCard', has_text='Synthetic Show & Tell').wait_for(timeout=15000)
         assert page.url == handoff_url and page.locator('#eventReturnCard').count() == 1
+        assert page.locator('#guestbook:not([hidden])').count() == 0, 'ordinary navigation does not open Guestbook'
         assert not errors, errors
         print('PASS Innovation Engine workspace round trip: event preserved on wrapper and return, not sent to iframe')
+        ctx.close()
+
+        # Phone viewport: cancellation, successful return, touch and focus.
+        cancel_guestbook_auth = True
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        ctx.add_init_script('window.__fake = ' + json.dumps(fake))
+        ctx.route('**/*', auth_route)
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base)
+        page.locator('#who', has_text='Visiting · not signed in').wait_for(state='attached')
+        page.locator('#panelBtn').click()
+        page.locator('#guestbookOpen').click()
+        page.locator('#guestbook').get_by_role('button', name='Sign in', exact=True).click()
+        page.locator('#signinBox [data-auth="google"]').click()
+        page.locator('#authNote', has_text='Sign-in was cancelled.').wait_for(state='attached')
+        page.locator('#who', has_text='Visiting · not signed in').wait_for()
+        assert page.locator('#guestbook:not([hidden])').count() == 0
+        assert 'bbs_messages' not in page.evaluate('window.__tables')
+        cancel_guestbook_auth = False
+        page.locator('#panelBtn').click()
+        page.locator('#guestbookOpen').click()
+        page.locator('#guestbook').get_by_role('button', name='Sign in', exact=True).click()
+        page.locator('#signinBox [data-auth="google"]').click()
+        page.get_by_text('Signing as Ada Test', exact=True).wait_for()
+        assert page.locator('#gbText').is_visible()
+        assert page.locator('.gb-page').evaluate('(p) => p.clientHeight > 80')
+        assert page.locator('#guestbook').evaluate('(p) => p.scrollWidth <= p.clientWidth')
+        assert page.locator('#guestbook button').evaluate_all("(buttons) => buttons.filter(b => b.getClientRects().length && !b.classList.contains('link')).every(b => b.getBoundingClientRect().height >= 40)")
+        page.keyboard.press('Escape')
+        page.locator('#panelBtn').click()
+        page.locator('#guestbookOpen').click()
+        page.get_by_text('Signing as Ada Test', exact=True).wait_for()
+        page.keyboard.press('Escape')
+        assert page.evaluate("document.activeElement.id === 'panelBtn'")
+        assert not errors, errors
+        print('PASS mobile Guestbook: cancelled sign-in, explicit return, scroll area, touch targets and focus restoration')
         ctx.close()
 
         # 1. Control: the old scheme reproduces the blank page seen in production.
