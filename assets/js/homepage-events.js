@@ -27,7 +27,7 @@ function nearifyLinkLabel(isCharlestonHacks, startMs, now) {
     : null;
 }
 
-const LIST_PREVIEW_COUNT = 6;
+const LIST_PREVIEW_COUNT = 5;
 const DESCRIPTION_LENGTH = 130;
 
 const heroEvent = document.getElementById('hero-event');
@@ -175,7 +175,7 @@ function renderList(featured, others, now) {
 
   const hiddenCount = others.length - visible.length;
   if (hiddenCount > 0) {
-    const more = el('button', 'btn-secondary events-show-more', 'Show ' + hiddenCount + ' more');
+    const more = el('button', 'btn-secondary events-show-more', 'More');
     more.type = 'button';
     more.addEventListener('click', function () {
       listExpanded = true;
