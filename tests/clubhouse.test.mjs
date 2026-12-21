@@ -1618,3 +1618,13 @@ test('event context survives an explicit OAuth round trip, but never becomes a v
   assert.equal(takeEventHandoff(storage, '?code=synthetic', 31 * 60 * 1000), null);
   assert.equal(map.size, 0);
 });
+
+
+test('Member Desk does not duplicate account controls or event previews from the side panel', () => {
+ const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+ const ui = readFileSync(new URL('../clubhouse/desk-ui.js', import.meta.url), 'utf8');
+ const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
+ assert.doesNotMatch(html, /deskAcctH|deskWho|deskSignin|deskSignoutRow|id="nextEvent"/);
+ assert.doesNotMatch(ui, /renderAccount\(|deskSignout/);
+ assert.doesNotMatch(app, /\$\('#nextEvent'\)|hostBriefing\(/);
+});
