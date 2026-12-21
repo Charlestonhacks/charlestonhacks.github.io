@@ -139,6 +139,8 @@ export function createDeskUI({
 
   }
   function render() {
+    const note = $('deskNote');
+    if (note) note.hidden = !failed;
     renderEvents();
     renderGuide();
   }
