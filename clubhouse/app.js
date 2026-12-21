@@ -10,7 +10,8 @@ import { createPresenceStory } from './presence-story.js?v=20261221l';
 import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261221l';
 import { createCoop, COOP_ENABLED } from './coop.js?v=20261221l';
 import { createWorkshopUI } from './workshop-ui.js?v=20261221l';
-import { createYarnWall } from './yarnwall-view.js?v=20261221l';
+import { createYarnWall } from './yarnwall-view.js?v=20261221m';
+import { createBulletinBoardView } from './bulletinboard-view.js?v=20261221m';
 import { createGuestbook } from './guestbook-view.js?v=20261221l';
 import { createAnalytics, identityExcluded } from './analytics.js?v=20261221l';
 import { createAccount, PROVIDERS } from './account.js?v=20261221l';
@@ -755,8 +756,9 @@ document.querySelectorAll('[data-auth]').forEach((b) => b.addEventListener('clic
 $('#signoutBtn').addEventListener('click', signOut);
 $('#signinTop').addEventListener('click', showSignIn);
 
+const bulletinBoard = createBulletinBoardView({ onOpen: () => count('bulletin_board_open') });
 const game = createGame({
-  io: { print, sound, effect, hostGreeting, eventConversation, trophies: { open: openTrophies }, social: socialUI, workshop: workshopUI, coop, desk, theremin, mural,
+  io: { print, sound, effect, hostGreeting, eventConversation, trophies: { open: openTrophies }, social: socialUI, workshop: workshopUI, coop, desk, theremin, mural, bulletinboard: bulletinBoard,
     yarnwall: { ...yarnWall, open: (via = 'command') => { const listOnly = via === 'text'; if (listOnly) via = 'command'; count('yarn_wall_open', { via }); return yarnWall.open({ listOnly }); } },
     guestbook, activity: (activity, step) => count('coop_activity', { activity, step }),
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
