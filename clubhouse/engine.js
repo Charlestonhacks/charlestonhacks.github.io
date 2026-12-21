@@ -627,7 +627,8 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'map') return mapText();
     if (['who', 'who is here', 'whos here'].includes(t)) return who();
     if (['real', 'status', 'whats real', 'what is real', 'about'].includes(t)) return realStatus();
-    if (['events', 'calendar', 'read board', 'read bulletin board'].includes(t)) { if (S.room !== 'lobby') { out('The calendar is on the lobby bulletin board. Or open the [[MEMBER DESK|desk]]: it lists the events from anywhere.'); return false; } return readEvents(); }
+    if (['events', 'calendar'].includes(t)) { out('Events are listed at the [[MEMBER DESK|desk]]. Ask HOST for help finding one.'); return false; }
+    if (['read board', 'read bulletin board', 'read newsletters'].includes(t)) return readBulletinBoard();
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
     if (['feedback', 'early access', 'report', 'bug', 'report bug'].includes(t)) return feedback();
@@ -866,7 +867,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`You wave at ${N(p)}, who ${pick(['waves back and grins.', 'does a little salute.', 'waves back with both hands.'])}`); yarn(p.id, 1, 'waved'); award('wave'); return undefined;
   }
   function ask(who, topic) {
-    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) return readEvents(); return host(hostIntent(topic)); }
+    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) { openDesk(); return false; } return host(hostIntent(topic)); }
     if (/grue|gary/.test(who) && S.room === 'cellar' && lit()) return grue(topic);
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
@@ -1234,7 +1235,7 @@ Five fictional souvenirs belong on the lobby shelf. Real accomplishments appear 
   function hint() {
     const h = [];
     if (!S.pts.host) h.push('Talk to HOST at the lobby desk.');
-    if (!S.pts.board) h.push('The lobby bulletin board has the real event calendar.');
+    if (!S.pts.board) h.push('The lobby bulletin board carries published CharlestonHacks newsletters.');
     if (!S.flags.mat) h.push('The doormat on the porch has a lumpy corner.');
     if (!S.pts.coffee) h.push('Kettle, in the lounge, makes free (imaginary) drinks. Drinks make good gifts.');
     if (!S.flags.rug) h.push('The lounge rug has been lifted many times.');
