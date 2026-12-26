@@ -71,8 +71,10 @@ function tab(srv, id, name, { enabled = true, session = null, now = () => 0 } = 
 }
 const settle = () => new Promise((r) => setImmediate(r));
 
-test('multiplayer is enabled by default; explicitly disabled, the controller ignores the server and offers nothing', async () => {
-  assert.equal(COOP_ENABLED, true);
+test('multiplayer is off by default; explicitly enabled visits can opt in', async () => {
+  assert.equal(COOP_ENABLED, false);
+  const defaults = createCoop({ call: async () => { throw new Error('default-off controller must not call multiplayer'); } });
+  assert.equal(defaults.enabled(), false);
   const srv = fakeServer(); srv.invite = { round: 'r1', host: 'Ada', status: 'forming', lanterns: 1 };
   const t = tab(srv, 'b', 'Ben', { enabled: false });
   await t.sync();
