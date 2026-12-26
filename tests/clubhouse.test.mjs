@@ -369,7 +369,7 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.equal((ui.match(/\.rpc\(/g) || []).length, 1);
   assert.match(ui, /const ALLOWED = new Set\(\[SYNC, LEAVE, SOCIAL_SYNC, \.\.\.SOCIAL_CALLS, COOP_SYNC, \.\.\.COOP_CALLS\]\);/);
   const co = readFileSync(new URL('coop.js', dir), 'utf8');
-  assert.match(co, /export const COOP_ENABLED = true;/, 'multiplayer ships enabled');
+  assert.match(co, /export const COOP_ENABLED = false;/, 'multiplayer stays opt-in');
   const app = readFileSync(new URL('app.js', dir), 'utf8');
   assert.match(app, /const COOP_OPT_IN = new URLSearchParams\(location\.search\)\.get\('coop'\) === '1';/, 'pilot opt-in remains supported');
   assert.match(app, /enabled: COOP_ENABLED \|\| COOP_OPT_IN,/);

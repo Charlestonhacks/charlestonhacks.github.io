@@ -1,8 +1,8 @@
 /**
  * clubhouse/coop.js
  * The Lantern Hour with other members (multiplayer). DOM-free; app.js wires it to the page and
- * presence-ui.js carries its sync. Enabled by default (COOP_ENABLED), and the server has its own
- * switch, which also starts off.
+ * presence-ui.js carries its sync. Off by default; the page can opt in with ?coop=1.
+ * The server has its own switch and still decides who may participate.
  *
  * The server (innovation-engine 20261217_clubhouse_coop.sql) keeps who is in a round and one
  * ordered log of fixed actions; it decides who may join, act or read, and when a round is
@@ -24,8 +24,8 @@ import { RULES_VERSION, CORNERS, CORNER_NAMES, findThing, parse, apply, act, fre
 import { cleanName } from './presence.js?v=20261221o';
 import { REAL_MARK } from './presence-story.js?v=20261221o';
 
-/** Multiplayer is enabled in the client; server eligibility and shutdown controls still apply. */
-export const COOP_ENABLED = true;
+/** Ordinary Clubhouse visits stay solo; ?coop=1 opts this page into multiplayer. */
+export const COOP_ENABLED = false;
 export const COOP_SYNC = 'clubhouse_coop_sync';
 export const COOP_CALLS = Object.freeze(['clubhouse_coop_invite', 'clubhouse_coop_accept', 'clubhouse_coop_start', 'clubhouse_coop_act', 'clubhouse_coop_leave', 'clubhouse_coop_away']);
 /** How long a seat is held while its tab is in the background (the server decides; this is only for the words). */
