@@ -1269,7 +1269,7 @@ test('newsletter event candidates stay within a 90-day editorial window', () => 
 test('newsletter editor supports a repeatable weekly one-button workflow with optional overrides', () => {
  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
  const editor = readFileSync(new URL('../clubhouse/newsletter-editor.js', import.meta.url), 'utf8');
- assert.match(html, /Create this week.s issue with Ama/);
+ assert.match(html, /Generate a new issue with Ama/);
  assert.match(html, /Review sources \(optional\)/);
  assert.match(html, /Add a project manually \(optional\)/);
  assert.match(html, /Editorial and privacy notes/);
@@ -1390,7 +1390,7 @@ test('regional newsletter discovery keeps only dated, described tech stories and
  const result=await collectRegionalNews(fetchPage,now);
  const items=result.items;
  assert.equal(items.length,5);
- assert.equal(result.sources.length,9);
+ assert.equal(result.sources.length,11);
  assert.deepEqual(items.slice(0,2).map(x=>x.publisher),['Charleston Business Report','Charleston Digital']);
  assert.equal(items[2].region,'South Carolina');
  assert.ok(items.every(x=>x.type==='News'&&x.summary.length>=120&&x.dateTime&&x.url.startsWith('https://')));
@@ -1409,8 +1409,8 @@ test('regional newsletter discovery rejects stale, undated, thin, and non-tech p
  const fetchPage=async(url)=>new Response(html[url]||'',{status:200});
  const result=await collectRegionalNews(fetchPage,now);
  assert.deepEqual(result.items,[]);
- assert.equal(result.sources.length,9);
- assert.equal(result.sources.filter(x=>x.status==='ok').length,9);
+ assert.equal(result.sources.length,11);
+ assert.equal(result.sources.filter(x=>x.status==='ok').length,11);
 });
 
 test('regional source endpoint requires an authenticated CharlestonHacks administrator and makes no AI calls', async () => {
@@ -1426,8 +1426,8 @@ test('regional source endpoint requires an authenticated CharlestonHacks adminis
  assert.equal(response.status,200);
  const payload=await response.json();
  assert.deepEqual(payload.items,[]);
- assert.equal(sourceCalls,9,'four RSS discovery feeds and five publisher pages are fetched');
- assert.equal(payload.sources.length,9);
+ assert.equal(sourceCalls,11,'six RSS discovery feeds and five publisher pages are fetched');
+ assert.equal(payload.sources.length,11);
  assert.equal(payload.items.length,0);
 });
 
