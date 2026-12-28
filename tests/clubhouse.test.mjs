@@ -1421,9 +1421,9 @@ test('regional source endpoint requires an authenticated CharlestonHacks adminis
  const handler=createRegionalNewsHandler(deps);
  const response=await handler(request());
  assert.equal(response.status,200);
- assert.deepEqual((await response.json()).items,[]);
- assert.equal(sourceCalls,9,'four RSS discovery feeds and five publisher pages are fetched');
  const payload=await response.json();
+ assert.deepEqual(payload.items,[]);
+ assert.equal(sourceCalls,9,'four RSS discovery feeds and five publisher pages are fetched');
  assert.equal(payload.sources.length,9);
  assert.equal(payload.items.length,0);
 });
