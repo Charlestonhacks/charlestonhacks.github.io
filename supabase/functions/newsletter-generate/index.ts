@@ -14,6 +14,11 @@ Deno.serve(createNewsletterHandler({
     if (error) return null;
     return !!data && data.is_disabled !== true && (String(data.role || '').toLowerCase() === 'admin' || String(data.user_role || '').toLowerCase() === 'admin');
   },
+  async listPublishedHistory(url, service) {
+    const { data, error } = await createClient(url, service, { auth })
+      .from("newsletter_story_history").select("canonical_url,title").order("last_published_at", { ascending: false }).limit(500);
+    return error ? null : data;
+  },
   async reserve(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
       .rpc("discover_reserve_ai", { p_actor: actor });
