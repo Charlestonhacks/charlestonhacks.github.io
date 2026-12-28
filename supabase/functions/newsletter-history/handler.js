@@ -1,8 +1,8 @@
 const ALLOWED_ORIGINS = new Set(["https://charlestonhacks.com","https://www.charlestonhacks.com"]);
 const headersFor = (origin) => ({ "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" });
 const reply = (origin,status,body) => new Response(JSON.stringify(body),{status,headers:{...headersFor(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
-function canonicalUrl(value){try{const u=new URL(String(value||""));if(u.protocol!=="https:"||u.username||u.password||u.href.length>600)return null;for(const key of [...u.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key))u.searchParams.delete(key);u.hash="";u.pathname=u.pathname.replace(/\\/$/,"")||"/";return u.href;}catch{return null;}}
-function clean(value,max){return typeof value==="string"?value.replace(/[\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim().slice(0,max):"";}
+function canonicalUrl(value){try{const u=new URL(String(value||""));if(u.protocol!=="https:"||u.username||u.password||u.href.length>600)return null;for(const key of [...u.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key))u.searchParams.delete(key);u.hash="";u.pathname=u.pathname.replace(/\/$/,"")||"/";return u.href;}catch{return null;}}
+function clean(value,max){return typeof value==="string"?value.replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim().slice(0,max):"";}
 export function createNewsletterHistoryHandler(deps){
  return async(req)=>{
   const origin=req.headers.get("Origin")||"";
@@ -12,7 +12,7 @@ export function createNewsletterHistoryHandler(deps){
   try{
    const url=deps.env("SUPABASE_URL"),anon=deps.env("SUPABASE_ANON_KEY"),service=deps.env("SUPABASE_SERVICE_ROLE_KEY");
    if(!url||!anon||!service)return reply(origin,503,{error:"Published-story history is unavailable."});
-   const token=req.headers.get("Authorization")?.match(/^Bearer (\\S+)$/i)?.[1];
+   const token=req.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
    if(!token)return reply(origin,401,{error:"Sign in required."});
    const actor=await deps.authenticate(url,anon,token);
    if(!actor)return reply(origin,401,{error:"Sign in required."});
