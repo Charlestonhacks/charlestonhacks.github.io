@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml, markdownToHtml, insertNewsletterIssue } from '../scripts/newsletter-weekly.mjs';
+import { filterPublished } from '../supabase/functions/newsletter-generate/handler.js';
 
 test('escapes unsafe HTML and only renders HTTPS Markdown links', () => {
   const html = markdownToHtml('<script>alert(1)</script> [safe](https://example.org/story) [bad](javascript:alert(1))');
@@ -27,4 +28,25 @@ test('inserts a new issue before older issues and is idempotent', () => {
 
 test('escapes issue metadata', () => {
   assert.equal(escapeHtml('<b>title</b>'), '&lt;b&gt;title&lt;/b&gt;');
+});
+
+test('server-side generation excludes Serval and AithELITE repeats across publishers', () => {
+  const history = [
+    { canonical_url: 'https://www.serval.com/blog/new-york-austin-charleston', title: "We're opening offices in New York, Austin, and Charleston." },
+    { canonical_url: 'https://www.governor.sc.gov/news/2026-12/aithelite-selects-charleston-county-us-headquarters', title: 'AithELITE selects Charleston County for US headquarters' }
+  ];
+  const incoming = [
+    { type: 'News', title: 'San Francisco software maker Serval opens a Charleston office', detail: 'Serval is establishing a new office at Morrison Yard in Charleston.', url: 'https://chsbusinessreport.com/stories/serval-morrison-yard-office' },
+    { type: 'News', title: 'AithELITE establishes first U.S. headquarters in Charleston', detail: 'The college athletics data firm plans an operations center in Charleston County.', url: 'https://chsbusinessreport.com/stories/aithelite-charleston-headquarters' },
+    { type: 'News', title: 'MUSC announces a new biomedical research program', detail: 'A new research initiative is opening in Charleston.', url: 'https://example.org/musc-research' }
+  ];
+  assert.deepEqual(filterPublished(incoming, history).map(x => x.title), ['MUSC announces a new biomedical research program']);
+});
+
+test('server-side generation rejects ambiguous Microsoft Mount Pleasant data-center claims', () => {
+  const incoming = [
+    { type: 'News', title: 'Microsoft activates hyperscale data center in Mount Pleasant', detail: 'The new data center is now operating in Mount Pleasant.', url: 'https://example.org/microsoft-mount-pleasant' },
+    { type: 'News', title: 'Microsoft expands South Carolina research operations', detail: 'A new research office is opening in South Carolina.', url: 'https://example.org/microsoft-sc' }
+  ];
+  assert.deepEqual(filterPublished(incoming, []).map(x => x.title), ['Microsoft expands South Carolina research operations']);
 });

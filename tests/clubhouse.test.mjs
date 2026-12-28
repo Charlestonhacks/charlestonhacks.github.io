@@ -1204,6 +1204,7 @@ test('newsletter Gemini handler enforces free-tier and administrator gates, then
     env: (name) => baseEnv[name],
     authenticate: async () => 'member-id',
     isEditor: async () => true,
+    listPublishedHistory: async () => [],
     reserve: async () => { reserveCalls++; return true; },
     fetch: async (url, init) => {
       providerCalls++;
@@ -1243,7 +1244,7 @@ test('newsletter Gemini handler stops when the shared free-tier quota is exhaust
   let providerCalls = 0;
   const handler = createNewsletterHandler({
     env: (name) => env[name], authenticate: async () => 'member-id',
-    isEditor: async () => true, reserve: async () => false,
+    isEditor: async () => true, listPublishedHistory: async () => [], reserve: async () => false,
     fetch: async () => { providerCalls++; return new Response('{}'); },
   });
   const response = await handler(new Request('https://project.supabase.co/functions/v1/newsletter-generate', {
