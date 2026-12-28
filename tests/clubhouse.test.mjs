@@ -666,6 +666,10 @@ test('HOST and DESK share one dialog but enter separate modes; HOST topics prese
   assert.deepEqual(calls.pop(), ['guide', 'contribution']);
   h.run('ask host about connection');
   assert.deepEqual(calls.pop(), ['guide', 'connection']);
+  h.run('ask host about events');
+  assert.deepEqual(calls.pop(), ['events', null]);
+  h.run('calendar');
+  assert.deepEqual(calls.pop(), ['events', null]);
   h.run('ask host about something else');
   assert.deepEqual(calls.pop(), ['guide', null]);
   h.run('w'); h.run('talk to host');
@@ -676,10 +680,16 @@ test('HOST and DESK share one dialog but enter separate modes; HOST topics prese
   assert.ok(HOST_WORDS.test('open host'));
 });
 
-test('the combined desk defaults to direct services and offers five optional, actionable intentions', () => {
+test('HOST has three separate views and retains five optional, actionable intentions', () => {
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   assert.match(html, /data-desk-mode="services" aria-pressed="true"/);
   assert.match(html, /data-desk-mode="guide" aria-pressed="false"/);
+  assert.match(html, /data-desk-mode="events" aria-pressed="false" aria-controls="deskCalendar"/);
+  assert.match(html, /data-desk-mode="services" aria-pressed="true" aria-controls="deskDirectory"/);
+  assert.match(html, /id="deskCalendar"/);
+  assert.match(html, /id="deskDirectory"/);
+  assert.equal((html.match(/<details class="desk-sec desk-category">/g) || []).length, 4);
+  assert.equal((html.match(/id="deskEvents"/g) || []).length, 1, 'one calendar, no duplicate feed');
   assert.match(html, /id="deskGuide"[^>]+ hidden/);
   assert.match(html, /<div id="deskServices">/);
   const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
@@ -725,14 +735,14 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
       return Object.hasOwn(this.dataset, field) ? this : null;
     },
   });
-  const ids = Object.fromEntries('desk deskGuide deskServices deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
+  const ids = Object.fromEntries('desk deskBtn deskGuide deskServices deskCalendar deskDirectory deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
   ids.hostNextEvent.hidden = true;
   ids.hostNextEventText.hidden = true;
   ids.hostNeedsText.hidden = true;
   const dialog = ids.desk;
   const answers = intents.map(hostAnswer => node({ hostAnswer }));
   const choices = intents.map(hostIntent => node({ hostIntent }));
-  const modes = ['guide', 'services'].map(deskMode => node({ deskMode }));
+  const modes = ['guide', 'services', 'events'].map(deskMode => node({ deskMode }));
   const actions = [node({ go: 'workshop', thing: 'pegboard' }), node({ guideRun: 'unclaimed' })];
   dialog.querySelectorAll = sel => ({ '[data-host-answer]': answers, '[data-host-intent]': choices, '[data-desk-mode]': modes, '[data-go], [data-guide-run]': actions })[sel] || [];
   dialog.addEventListener = (k, cb) => (events[k] ||= []).push(cb);
@@ -747,6 +757,8 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   assert.equal(desk.openFromAddress(), true);
   assert.equal(ids.deskServices.hidden, false);
   assert.equal(ids.deskGuide.hidden, true);
+  assert.equal(ids.deskCalendar.hidden, true);
+  assert.equal(ids.deskDirectory.hidden, false);
   assert.ok(classes.has('desk-open'));
   desk.fail();
   assert.equal(ids.deskNote.hidden, false);
@@ -755,6 +767,8 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   click(modes[0]); click(choices[3]);
   assert.equal(ids.deskGuide.hidden, false);
   assert.equal(ids.deskServices.hidden, true);
+  assert.equal(ids.deskCalendar.hidden, true);
+  assert.equal(ids.deskDirectory.hidden, true);
   assert.equal(answers[3].hidden, false);
   assert.equal(answers[0].hidden, true);
   assert.equal(choices[3].attrs['aria-pressed'], 'true');
@@ -764,9 +778,17 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   click(modes[1]);
   assert.equal(ids.deskServices.hidden, false);
   assert.ok(answers.every(a => a.hidden));
+  click(modes[2]);
+  assert.equal(ids.deskServices.hidden, false);
+  assert.equal(ids.deskCalendar.hidden, false);
+  assert.equal(ids.deskDirectory.hidden, true);
+  assert.equal(modes[2].attrs['aria-pressed'], 'true');
   let walk = false;
   let needs = { status: 'loading', items: [] };
   desk.connect({ identity: () => ({ state: 'visitor' }), events: () => ({ status: 'ok', featured: { title: 'Hack Night', when: 'Thursday', isCharlestonHacks: true } }), needs: () => needs, canWalk: () => walk, run: c => calls.push(c), onSignOut() {} });
+  desk.close();
+  ids.deskBtn.listeners.click();
+  assert.equal(ids.deskGuide.hidden, false, 'top HOST opens guidance');
   desk.open('guide', 'connection');
   assert.equal(ids.deskNote.hidden, true);
   assert.equal(ids.hostNextEvent.hidden, true);
@@ -777,9 +799,14 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   needs = { status: 'unavailable', items: [] };
   desk.render();
   assert.equal(ids.hostNeedsText.hidden, true);
-  click(node({ hostEvents: '' }));
+  click(node({ hostEvents: '' })); // older cached guide's button
   assert.equal(ids.deskServices.hidden, false);
+  assert.equal(ids.deskCalendar.hidden, false);
+  assert.equal(ids.deskDirectory.hidden, true);
   assert.ok(ids['deskH-happening'].focused);
+  desk.open('events');
+  assert.equal(ids.deskCalendar.hidden, false);
+  assert.equal(ids.deskDirectory.hidden, true);
   walk = true;
   desk.open('guide', 'contribution');
   assert.ok(actions.every(a => !a.hidden));
@@ -791,6 +818,12 @@ test('desk UI switches views, keeps static access on failure, and acts only on e
   click(actions[0]); assert.deepEqual(calls, ['unclaimed', 'go to workshop', 'examine pegboard']);
   assert.deepEqual(nav, []);
   assert.deepEqual(writes, [], 'intentions are never persisted or handed off');
+  // Cached old HTML has a combined services view; requesting events must not hide it.
+  delete ids.deskCalendar; delete ids.deskDirectory;
+  desk.open('events');
+  assert.equal(ids.deskServices.hidden, false);
+  assert.equal(ids.deskGuide.hidden, true);
+  assert.equal(modes[1].attrs['aria-pressed'], 'true');
 });
 
 test('HELP is brief and ALL COMMANDS preserves the complete reference', () => {

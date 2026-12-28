@@ -12,7 +12,7 @@
  * sign-in state come from real.js, which the panel already uses.
  */
 
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261228f';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261228h';
 
 export function createDeskUI({
   doc = document,
@@ -41,12 +41,20 @@ export function createDeskUI({
     dialog.querySelectorAll('[data-host-intent]').forEach((b) => b.setAttribute('aria-pressed', String(!!selected && b.dataset.hostIntent === intent)));
     if (focus && selected) selected.querySelector('h4')?.focus();
   }
+  // Keep the calendar and directory inside the old services container so cached
+  // two-mode scripts still show every link. New scripts split them only when both exist.
+  const splitDesk = () => !!($('deskCalendar') && $('deskDirectory'));
   function showView(next, intent = null) {
     const guide = $('deskGuide'), services = $('deskServices');
     if (!guide || !services) { view = 'services'; return; } // older cached HTML still opens its plain desk
-    view = next === 'guide' ? 'guide' : 'services';
+    const split = splitDesk();
+    view = next === 'guide' ? 'guide' : next === 'events' && split ? 'events' : 'services';
     guide.hidden = view !== 'guide';
-    services.hidden = view !== 'services';
+    services.hidden = view === 'guide';
+    if (split) {
+      $('deskCalendar').hidden = view !== 'events';
+      $('deskDirectory').hidden = view !== 'services';
+    }
     dialog.querySelectorAll('[data-desk-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deskMode === view)));
     selectIntent(view === 'guide' ? intent : null);
     dialog.scrollTop = 0;
@@ -151,7 +159,7 @@ export function createDeskUI({
     const intent = e.target.closest('[data-host-intent]');
     if (intent && view === 'guide') { selectIntent(intent.dataset.hostIntent, true); return; }
     if (e.target.closest('[data-host-events]')) {
-      showView('services');
+      showView('events');
       const heading = $('deskH-happening');
       if (heading) { heading.focus(); heading.scrollIntoView({ block: 'start' }); }
       return;
@@ -185,7 +193,9 @@ export function createDeskUI({
     }
   });
   const closeBtn = $('deskClose'); if (closeBtn) closeBtn.addEventListener('click', close);
-  const btn = $('deskBtn'); if (btn) btn.addEventListener('click', () => open());
+  // HOST is the guide; direct DESK commands and #desk keep their service entry.
+  // If the adventure hasn't started, the status button opens the static directory.
+  const btn = $('deskBtn'); if (btn) btn.addEventListener('click', () => open(hooks && splitDesk() ? 'guide' : 'services'));
 
   /** /clubhouse/#desk opens the desk once, then tidies the address. */
   function openFromAddress() {

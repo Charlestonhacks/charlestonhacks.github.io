@@ -269,12 +269,24 @@ def main():
                 assert 'Synthetic Community Coffee' not in guide.inner_text()
                 assert guide.locator('#hostNextEvent').is_hidden() and guide.locator('#hostNeedsText').is_hidden()
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-guide.png'), full_page=True)
-                guide.get_by_role('button', name='Discover community events').click()
+                page.locator('[data-desk-mode="events"]').click()
+                assert page.locator('#deskGuide').is_hidden()
+                assert page.locator('#deskDirectory').is_hidden()
+                assert page.locator('#deskCalendar').is_visible()
                 event_list = page.locator('#deskEvents')
                 event_list.get_by_text('Synthetic Community Coffee', exact=False).wait_for(timeout=10000)
                 assert event_list.get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
                 assert page.locator('#desk [data-auth], #desk #deskWho, #desk #deskSignout').count() == 0
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-member-desk-calendar.png'), full_page=True)
+                page.locator('[data-desk-mode="services"]').click()
+                assert page.locator('#deskCalendar').is_hidden()
+                directory = page.locator('#deskDirectory')
+                assert directory.is_visible()
+                assert directory.locator('details.desk-category[open]').count() == 0
+                directory.locator('summary', has_text='Build').click()
+                assert directory.get_by_role('link', name='Innovation Engine', exact=True).is_visible()
+                assert directory.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-host-services.png'), full_page=True)
                 page.locator('#deskClose').click()
                 # The dialog's close event restores focus asynchronously. Wait for
                 # that cleanup before typing a name, so Enter cannot reopen HOST.
@@ -354,6 +366,28 @@ def main():
         assert page.locator('#out .event-conversation').count() == 1
         assert page.locator('#eventReturnCard').count() == 0 and not archive_attempts
         print('PASS ordinary Lounge visit: existing transcript, no pinned Nearify card or archive lookup')
+        # Exercise real first-action destinations without signing in or writing anything.
+        page.fill('#cmd', 'EAST')
+        page.press('#cmd', 'Enter')
+        rail = page.locator('#arrivalRail')
+        rail.wait_for(state='visible')
+        assert 'Join in' in rail.locator('summary').inner_text()
+        assert rail.locator('button[data-arrival-action]:visible').count() == 4
+        assert rail.locator('[data-arrival-action="build"]').inner_text().find('Browse public community needs') >= 0
+        rail.locator('[data-arrival-action="guestbook"]').click()
+        guestbook = page.locator('#guestbook')
+        guestbook.wait_for(state='visible')
+        assert guestbook.locator('#gbText').is_hidden()
+        guestbook.get_by_role('button', name='Close the Guestbook').click()
+        rail.locator('[data-arrival-action="events"]').click()
+        page.locator('#deskCalendar').wait_for(state='visible')
+        page.locator('#deskClose').click()
+        page.locator('body.desk-open').wait_for(state='detached')
+        rail.locator('[data-arrival-action="build"]').click()
+        page.locator('#out', has_text='THE PEGBOARD · real community problems looking for help').wait_for()
+        assert_location(page, 'The Workshop', 'Workshop')
+        print('PASS first meaningful action: guestbook access gate, calendar, and public needs from Lobby')
+
         ctx.close()
 
         # Both tabs use the same real localStorage, with genuine storage events.
@@ -484,6 +518,7 @@ def main():
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(base)
         page.locator('#deskBtn').click()
+        page.locator('[data-desk-mode="events"]').click()
         page.locator('#deskEvents', has_text="The calendar couldn't be reached just now.").wait_for(timeout=10000)
         page.locator('#deskEvents', has_text='Recovery Coffee').wait_for(timeout=15000)
         assert len(requests) == 2, 'one bounded retry recovers the feed'
