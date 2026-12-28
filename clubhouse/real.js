@@ -243,6 +243,13 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     return needs;
   }
 
+  async function refreshNewsletterSources() {
+    // The Editor's Desk must be able to request a fresh snapshot instead of
+    // repeatedly rendering the one captured when the Clubhouse first opened.
+    await Promise.all([refreshEvents(), refreshNews(), refreshGithub(), refreshNeeds()]);
+    return { events, news, needs, github };
+  }
+
   async function start() {
     refreshEvents();
     refreshNews();
@@ -277,6 +284,7 @@ export function createReal({ onChange = () => {}, now = () => Date.now(), loadCl
     identity: () => identity,
     needs: () => needs,
     refreshNeeds,
+    refreshNewsletterSources,
     news: () => news,
     github: () => github,
   };
