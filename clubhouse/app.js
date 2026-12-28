@@ -26,6 +26,7 @@ import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=2026
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228d';
 import { createNewsletterDesk } from './newsletter-editor.js?v=20261228d';
 import { createTrophyCase } from './trophies.js?v=20261228d';
+import { createArrivalUI } from './arrival-ui.js?v=20261228e';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -301,6 +302,7 @@ function renderSide() {
   const rank = $('#stRank'); if (rank) rank.textContent = `Rank: ${s.rank}`;
   renderHostGreeting();
   renderEventConversation();
+  arrivalUI.render();
 
   const id = real.identity();
   const idText = { member: `Signed in as ${id.name}`, checking: 'Checking sign-in…', 'no-profile': 'Signed in · no active member profile', disabled: 'Signed in · member features unavailable', unknown: 'Sign-in couldn\'t be checked', visitor: 'Visiting · not signed in' }[id.state];
@@ -752,6 +754,17 @@ const game = createGame({
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
+});
+const arrivalUI = createArrivalUI({
+  root: $('#arrivalRail'),
+  read: () => ({ room: game.state.room, mode: game.mode, eventHandoff: !!eventHandoff, events: real.events() }),
+  actions: {
+    events: () => desk.open('services'),
+    guide: (intent) => desk.open('guide', intent),
+    newsletters: () => bulletinBoard.open(),
+    guestbook: () => guestbook.open({ via: 'panel' }),
+    run,
+  },
 });
 // The desk itself started first (desk-boot.js), so it works even if the adventure doesn't; this connects it.
 desk.connect({
