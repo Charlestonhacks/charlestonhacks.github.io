@@ -665,3 +665,15 @@ body.bb-open { overflow: hidden; }
   .arrival-actions button { min-height: 44px; padding: 4px 6px; font-size: 18px; }
 }
 @media (max-height: 480px) { .arrival-rail { max-height: 36dvh; overflow-y: auto; } }
+
+/* Room-first wayfinding: labels explain destinations without changing the map geometry. */
+#map .rm { min-height: 68px; gap: 3px; }
+#map .room-purpose { font-size: 15px; color: var(--dim); line-height: 1; overflow-wrap: anywhere; }
+#map .rm.here .room-purpose { color: var(--hi); }
+#side details.box > summary { cursor: pointer; color: var(--hi); min-height: 32px; line-height: 1.5; }
+#side details.box.real > summary { color: var(--real); }
+@media (max-width: 860px) {
+  .arrival-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .arrival-actions button { font-size: 17px; overflow-wrap: anywhere; }
+}
+@media (max-width: 340px) { .arrival-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

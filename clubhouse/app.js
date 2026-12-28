@@ -3,30 +3,30 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261228e';
-import { createReal, safeHttps } from './real.js?v=20261228e';
-import { createPresenceUI } from './presence-ui.js?v=20261228e';
-import { createPresenceStory } from './presence-story.js?v=20261228e';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261228e';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261228e';
-import { createWorkshopUI } from './workshop-ui.js?v=20261228e';
-import { createYarnWall } from './yarnwall-view.js?v=20261228e';
-import { createBulletinBoardView } from './bulletinboard-view.js?v=20261228e';
-import { createGuestbook } from './guestbook-view.js?v=20261228e';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261228e';
-import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228e';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228e';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228e';
-import { desk } from './desk-boot.js?v=20261228e';
-import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228e';
-import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228e';
-import { createTheremin } from './theremin.js?v=20261228e';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261228e';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261228e';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228e';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261228e';
-import { createTrophyCase } from './trophies.js?v=20261228e';
-import { createArrivalUI } from './arrival-ui.js?v=20261228e';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261228f';
+import { createReal, safeHttps } from './real.js?v=20261228f';
+import { createPresenceUI } from './presence-ui.js?v=20261228f';
+import { createPresenceStory } from './presence-story.js?v=20261228f';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261228f';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261228f';
+import { createWorkshopUI } from './workshop-ui.js?v=20261228f';
+import { createYarnWall } from './yarnwall-view.js?v=20261228f';
+import { createBulletinBoardView } from './bulletinboard-view.js?v=20261228f';
+import { createGuestbook } from './guestbook-view.js?v=20261228f';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261228f';
+import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228f';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228f';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228f';
+import { desk } from './desk-boot.js?v=20261228f';
+import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228f';
+import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228f';
+import { createTheremin } from './theremin.js?v=20261228f';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261228f';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261228f';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228f';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261228f';
+import { createTrophyCase } from './trophies.js?v=20261228f';
+import { createArrivalUI } from './arrival-ui.js?v=20261228f';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -318,6 +318,7 @@ function renderSide() {
   const live = pres.available && pres.status === 'visible';
   $('#realLegend').hidden = !live;
   const map = $('#map'); map.replaceChildren();
+  const roomPurpose = { porch: 'Welcome', lobby: 'News & events', lounge: 'Connect', workshop: 'Build', sandbox: 'Experiment', roof: 'Discover' };
   s.rooms.forEach((r) => {
     // Real members who chose to be visible: a head count per room (names only in the panel, for your own room).
     const others = live && r.known ? (pres.counts[r.id] || 0) - (r.id === pres.shown ? 1 : 0) : 0;
@@ -326,6 +327,12 @@ function renderSide() {
     b.disabled = !r.known; b.dataset.c = 'go to ' + (r.id === 'cellar' ? 'archive' : r.id);
     b.setAttribute('aria-label', (r.known ? r.name : 'Unknown room') + (here ? ', you are here' : '') + (others > 0 ? `, ${others} other ${others === 1 ? 'member' : 'members'} (real)` : '') + (r.chars.length ? ', characters: ' + r.chars.map((c) => c.name).join(', ') : ''));
     const n = document.createElement('span'); n.textContent = r.known ? r.name : '???'; b.appendChild(n);
+    if (r.known && roomPurpose[r.id]) {
+      const purpose = document.createElement('span');
+      purpose.className = 'room-purpose'; purpose.textContent = roomPurpose[r.id];
+      b.appendChild(purpose);
+      b.setAttribute('aria-label', b.getAttribute('aria-label') + ', ' + roomPurpose[r.id]);
+    }
     const line = document.createElement('span'); line.className = 'occ';
     if (here) { const me = document.createElement('i'); me.className = 'me'; me.textContent = '@'; line.appendChild(me); }
     r.chars.forEach((c) => { const i = document.createElement('i'); i.className = 'c-' + c.id; i.textContent = c.name[0]; i.title = c.name + ' (character)'; line.appendChild(i); });
@@ -375,7 +382,7 @@ function chips(s) {
   const list = game.mode === 'normal' ? [...ws, ...(talk ? ['WAVE', 'SAY…'] : []), ...(s.room === 'lounge' ? ['LANTERN HOUR'] : []), ...(s.room === 'sandbox' ? ['MURAL STUDIO'] : []), ...(invitation ? ['JOIN LANTERN'] : []), 'LOOK', 'I', ...s.exits.map((k) => DN[k]), 'REAL', 'HINT', 'HELP'] : game.mode === 'cabinet' ? ['LOOK', 'HELP', 'QUIT'] : game.mode === 'lantern' ? ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'READY', 'HELP', 'QUIT'] : game.mode === 'lantern-shared' ? (coop.phase() === 'forming' ? ['START', 'QUIT'] : ['LOOK', 'PANEL', 'OOH', 'YOUR CALL', 'TRY IT', 'WAIT', 'READY', 'HELP', 'QUIT']) : [];
   const root = $('#chips');
   const wasExpanded = !!root.querySelector('details')?.open;
-  const progressive = game.mode === 'normal' && ['porch', 'lounge'].includes(s.room);
+  const progressive = game.mode === 'normal' && ['porch', 'lobby', 'lounge'].includes(s.room);
   let primary = list;
   let secondary = [];
   if (progressive) {
@@ -385,7 +392,7 @@ function chips(s) {
     else if (s.room === 'lounge') preferred.push('LANTERN HOUR');
     const direction = s.exits.length ? DN[s.exits[0]] : null;
     if (direction) preferred.push(direction);
-    if (s.room === 'porch' && preferred.length < 3) preferred.push('HELP');
+    if (['porch', 'lobby'].includes(s.room) && preferred.length < 3) preferred.push('HELP');
     const selected = new Set(preferred.slice(0, 3));
     primary = list.filter((c) => typeof c !== 'object' && selected.has(c));
     secondary = list.filter((c) => typeof c === 'object' || !selected.has(c));
@@ -574,13 +581,13 @@ newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
   refreshPublicSources: () => real.refreshNewsletterSources(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228f')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228f')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -617,6 +624,7 @@ function renderTrophies() {
 }
 function openTrophies() {
   if (window.matchMedia('(max-width: 860px)').matches) togglePanel(true);
+  $('#trophyBox').open = true;
   $('#trophyBox').scrollIntoView({ block: 'nearest' });
   $('#trophyTitle').focus({ preventScroll: true });
 }
@@ -662,7 +670,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228f')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -673,7 +681,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228f')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -682,7 +690,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228f')).supabase,
   run: (c) => run(c),
   onSignIn: () => showSignIn(true),
   onEvent: count,

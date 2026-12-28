@@ -956,7 +956,12 @@ test('progressive discovery: arrival is brief, LOOK restores the full room, VERB
   assert.match(porch, /harbor breeze stirs/);
   assert.doesNotMatch(porch, /HI, HACKER/);
   h.run('look'); assert.match(h.take(), /HI, HACKER/);
-  h.run('n'); h.take(); h.run('w');
+  h.run('n');
+  const lobby = h.take();
+  assert.match(lobby, /red runner leads/);
+  assert.doesNotMatch(lobby, /LOST \+ FOUND/);
+  h.run('look'); assert.match(h.take(), /LOST \+ FOUND/);
+  h.run('w');
   const lounge = h.take();
   assert.match(lounge, /Steam sighs/);
   assert.doesNotMatch(lounge, /question card sits/);

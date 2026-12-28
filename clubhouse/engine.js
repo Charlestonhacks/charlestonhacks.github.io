@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261228e';
-import { createSolo } from './lantern.js?v=20261228e';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261228e';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261228e';
+import { lookLines, others, nameList } from './presence-story.js?v=20261228f';
+import { createSolo } from './lantern.js?v=20261228f';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261228f';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261228f';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -500,10 +500,13 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   /* ---- describing */
   // Arrival is a short invitation; explicit LOOK remains the complete room inventory.
   function arrival() {
-    if (!['porch', 'lounge'].includes(S.room) || S.flags.discoveryVerbose) { look(true); if (S.room === 'lounge') io.eventConversation?.(); return; }
+    if (!['porch', 'lobby', 'lounge'].includes(S.room) || S.flags.discoveryVerbose) { look(true); if (S.room === 'lounge') io.eventConversation?.(); return; }
     out(ROOMS[S.room].name, 'room');
     if (S.room === 'porch') {
       out('A harbor breeze stirs the {swing} beneath a haint-blue ceiling. The {door} is propped open.');
+    } else if (S.room === 'lobby') {
+      out('A red runner leads to the {member desk}, the {guestbook} and the cork {bulletin board}.');
+      here().forEach((p) => out(`[[${N(p)}|talk to ${p.id}]] is here, ${p.now}.`));
     } else {
       out('Steam sighs from the espresso machine. Two teal {couches} face each other. Behind the {bookshelf}, a narrow doorway leads into the Back Room.');
       if (S.flags.rug) out(S.flags.trap ? 'The rolled-back rug reveals an open {trap door}.' : 'The rolled-back rug reveals a closed {trap door}.');
@@ -719,7 +722,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function enter(to) {
     S.room = to; S.flags.dark = 0;
-    if (['porch', 'lounge'].includes(to)) arrival(); else look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
+    if (['porch', 'lobby', 'lounge'].includes(to)) arrival(); else look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
     if (to === 'roof') award('roof');
     if (to === 'cellar' && lit()) award('cellar');
     return true;
@@ -1361,10 +1364,9 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('A gathering place for Charleston’s curious minds, makers and creatives. · Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
-    out('Characters are fictional; community services are real. [[REAL|real]] explains the difference.', 'amb');
-    out('Explore without signing in. The Member Desk is in the lobby: [[DESK|desk]] for services, [[HOST|host]] for guidance.', 'amb');
-    out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]] (or the panel). You don\'t need to play to use it.' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
+    out('Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
+    out('Explore as a guest. Characters are fictional; community services are real. [[REAL|real]]. Member Desk is in the lobby: [[DESK|desk]].', 'amb');
+    out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]].' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) out(`Welcome back, ${S.name}.`);
     io.hostGreeting?.();
     if (S.name) { arrival(); }
