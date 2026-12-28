@@ -123,11 +123,11 @@ export function createNewsletterHandler(deps) {
       const items = filterPublished(normalized, history);
       if (!items.length) return reply(origin, 409, { error: "All selected stories were previously published or failed geographic verification. Refresh sources and select different material." });
 
-      // Shared with the existing Discover AI quota: max 8 requests/member/day,
-      // 150 total/day, and a 15-second per-member interval.
+      // Dedicated newsletter quota: max 8 requests/member/day, 150 total/day,
+      // and a 15-second per-member interval. Discover usage is independent.
       const reserved = await deps.reserve(url, service, actor);
       if (reserved === null) return reply(origin, 503, { error: "AI usage limit is unavailable." });
-      if (!reserved) return reply(origin, 429, { code: "APP_AI_QUOTA_EXHAUSTED", error: "CharlestonHacks’ shared AI allowance has been reached. This is separate from Google’s Gemini quota; try again after the daily limit resets." });
+      if (!reserved) return reply(origin, 429, { code: "APP_AI_QUOTA_EXHAUSTED", error: "The newsletter-specific daily AI allowance has been reached. Discover has its own separate allowance; try again after the daily reset." });
 
       let result;
       try {
