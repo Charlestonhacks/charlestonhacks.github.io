@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228e">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228f">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -30,19 +30,19 @@
         <span id="stRoom">The Clubhouse</span>
         <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk" aria-label="HOST — Member Desk" title="HOST — Member Desk">HOST</button>
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
-        <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
+        <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Rooms</button>
       </div>
       <details id="arrivalRail" class="arrival-rail" open hidden>
         <summary><span data-arrival-title>HOST · Welcome to the Clubhouse</span></summary>
         <div class="arrival-body">
-          <p class="arrival-prompt" data-arrival-prompt>What brings you here today?</p>
+          <p class="arrival-prompt" data-arrival-prompt hidden></p>
           <div class="arrival-actions" role="group" aria-label="Clubhouse shortcuts">
-            <button type="button" data-arrival-action="meet">Meet people</button>
-            <button type="button" data-arrival-action="events">Find events</button>
-            <button type="button" data-arrival-action="build">Build something</button>
-            <button type="button" data-arrival-action="newsletters">Read newsletters</button>
-            <button type="button" data-arrival-action="guestbook" hidden>Guestbook</button>
             <button type="button" data-arrival-action="explore" class="arrival-explore">Enter as guest</button>
+            <button type="button" data-arrival-action="meet">Connect</button>
+            <button type="button" data-arrival-action="events">What's happening</button>
+            <button type="button" data-arrival-action="build" hidden>Build something</button>
+            <button type="button" data-arrival-action="newsletters" hidden>Read newsletters</button>
+            <button type="button" data-arrival-action="guestbook" hidden>Guestbook</button>
           </div>
           <p class="arrival-event" data-arrival-event hidden></p>
         </div>
@@ -59,7 +59,7 @@
 
     <aside id="side" tabindex="-1" aria-label="Clubhouse panel">
       <section class="box">
-        <h2>The building</h2>
+        <h2>Explore the Clubhouse</h2>
         <div id="map"></div>
         <p class="legend"><span aria-hidden="true">@</span> you · letters are characters <span aria-hidden="true">◇</span> (fictional)<span id="realLegend" hidden> · <span class="real-n" aria-hidden="true">+2</span> real members</span></p>
       </section>
@@ -68,7 +68,7 @@
         <p id="who" class="line">Checking sign-in…</p>
         <div id="account" class="account">
           <div id="signinBox" hidden>
-            <p class="legend">Use the Google or GitHub account you already use for CharlestonHacks. Nothing new to register; you come straight back to this room.</p>
+            <p class="legend">Your existing CharlestonHacks account works here.</p>
             <p class="auth-row"><button type="button" class="auth-btn" data-auth="google">Sign in with Google</button><button type="button" class="auth-btn" data-auth="github">Sign in with GitHub</button></p>
           </div>
           <p id="signoutRow" hidden><button type="button" id="signoutBtn" class="link">Sign out</button></p>
@@ -82,7 +82,7 @@
           <p class="legend"><label><input id="presenceRemember" type="checkbox"> <span id="presenceRememberText">Remember my choice in this browser</span></label></p>
           <p><button type="button" class="link" data-c="talk rules">How talking works</button></p>
         </div>
-        <p class="gb-openrow"><button id="guestbookOpen" type="button" class="link">Open the Guestbook</button> <span class="dim">community messages, kept</span></p>
+        <p class="gb-openrow"><button id="guestbookOpen" type="button" class="link">Open the Guestbook</button> </p>
         <nav class="doors" aria-label="Real CharlestonHacks destinations">
           <button id="deskOpenPanel" type="button" class="link">HOST · Member Desk</button>
           <a href="/clubhouse/innovation-engine.html">Innovation Engine</a>
@@ -90,12 +90,12 @@
         </nav>
         <p><button type="button" class="link" data-c="real">What's real here?</button></p>
       </section>
-      <section class="box real" id="trophyBox" aria-labelledby="trophyTitle">
-        <h2 id="trophyTitle" tabindex="-1">Trophy case</h2>
+      <details class="box real" id="trophyBox">
+        <summary id="trophyTitle">Trophy case</summary>
         <p id="trophyNote" class="legend">Real milestones from building, connecting and contributing. Only you can see them.</p>
         <div id="case"></div>
         <p id="trophyControls"><button id="trophyShow" type="button" class="link" hidden>Show my trophies</button> <button id="trophyRefresh" type="button" class="link" hidden>Refresh</button> <button id="trophyHide" type="button" class="link" hidden>Hide</button> <button id="trophySignin" type="button" class="link" data-c="sign in" hidden>Sign in to see your trophies</button></p>
-      </section>
+      </details>
       <details class="box"><summary>Yarn Wall</summary><div id="yarn"></div><p class="yw-openbtn"><button id="yarnOpen" type="button" class="link">Open the Yarn Wall</button></p></details>
       <details class="box" id="adventureProgress">
         <summary>Adventure progress</summary>
@@ -129,7 +129,7 @@
       </div>
       <p id="hostNextEvent" class="line" hidden><span id="hostNextEventText"></span></p>
       <p id="hostNeedsText" class="line" hidden></p>
-      <p class="legend">New here? You do not need to be a CharlestonHacks member to explore. Choose what interests you, or browse real community events. Some ways to participate require sign-in.</p>
+      <p class="legend">Explore as a guest. Some community activities require sign-in.</p>
       <p><button type="button" class="link" data-host-events>Discover community events</button></p>
       <details class="desk-sec">
         <summary>Discover Charleston · beyond the Clubhouse</summary>
@@ -366,7 +366,7 @@
     <details class="newsletter-footnote-details"><summary>Editorial and privacy notes</summary><p class="newsletter-footnote">Only selected public source items are sent to Gemini. Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Member stories and project spotlights require opt-in. Drafts stay in this browser. Published-story history is shared securely across editors. There is no Mailchimp connection, automatic publication or sending.</p></details>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261228e"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261228e"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261228f"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261228f"></script>
 </body>
 </html>
