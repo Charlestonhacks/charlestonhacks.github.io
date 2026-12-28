@@ -15,10 +15,10 @@
  * The engine never invents real events, people, messages or relationships.
  */
 
-import { lookLines, others, nameList } from './presence-story.js?v=20261228f';
-import { createSolo } from './lantern.js?v=20261228f';
-import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261228f';
-import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261228f';
+import { lookLines, others, nameList } from './presence-story.js?v=20261228g';
+import { createSolo } from './lantern.js?v=20261228g';
+import { DESK_WORDS, HOST_WORDS, hostIntent, SERVICE_DOORS } from './desk.js?v=20261228g';
+import { MURAL_SEED, MURAL_WIDTH, MURAL_HEIGHT, MURAL_SIZE, MURAL_PALETTE, normalizeMural, migrateTouches, validMural, sameMural, changedPixels, validIndex, ink, setPixel, pixel } from './mural.js?v=20261228g';
 
 export const STORAGE_KEY = 'ch:clubhouse:v1';
 export const CHARACTER_MARK = '◇';
@@ -384,7 +384,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function openDesk(view = 'services', intent = null) {
     if (io.desk) {
       io.desk.open(view, intent);
-      out(view === 'guide' ? 'HOST’s pixel face brightens. "What brings you to the Clubhouse today?"' : 'You ring the brass bell. HOST slides the member desk across: every member service, one tap each. (Close it to come back here.)', 'amb');
+      out(view === 'guide' ? 'HOST’s pixel face brightens. "What brings you here?"' : view === 'events' ? 'HOST turns the screen toward the community calendar.' : 'You ring the brass bell. HOST opens the member services directory. (Close it to come back here.)', 'amb');
     }
     else out(`Member services: ${door('ieWorkspace', 'Innovation Engine')} · ${door('bbs', 'Community Chat')} · ${door('discord', 'Discord')} · ${door('nearify', 'Nearify')} · ${door('news', 'News')} · ${door('posters', 'Posters')}`);
   }
@@ -630,7 +630,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     if (t === 'map') return mapText();
     if (['who', 'who is here', 'whos here'].includes(t)) return who();
     if (['real', 'status', 'whats real', 'what is real', 'about'].includes(t)) return realStatus();
-    if (['events', 'calendar'].includes(t)) { out('Events are listed at the [[MEMBER DESK|desk]]. Ask HOST for help finding one.'); return false; }
+    if (['events', 'calendar'].includes(t)) { if (io.desk) openDesk('events'); else out('Events are listed at the [[MEMBER DESK|desk]]. Ask HOST for help finding one.'); return false; }
     if (['read board', 'read bulletin board', 'read newsletters'].includes(t)) return readBulletinBoard();
     if (['needs', 'read pegboard'].includes(t)) { if (S.room !== 'workshop') { out('The pegboard is in the workshop.'); return false; } readNeeds(); return false; }
     if (['bbs', 'log in to bbs', 'use terminal', 'chat'].includes(t)) { bbsDoor(); return undefined; }
@@ -870,7 +870,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     out(`You wave at ${N(p)}, who ${pick(['waves back and grins.', 'does a little salute.', 'waves back with both hands.'])}`); yarn(p.id, 1, 'waved'); award('wave'); return undefined;
   }
   function ask(who, topic) {
-    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) { openDesk(); return false; } return host(hostIntent(topic)); }
+    if (/host/.test(who)) { if (S.room !== 'lobby') { out('HOST is in the lobby.'); return false; } if (/event|calendar|meetup/.test(topic)) { openDesk('events'); return false; } return host(hostIntent(topic)); }
     if (/grue|gary/.test(who) && S.room === 'cellar' && lit()) return grue(topic);
     const p = findChar(who);
     if (!p || rOf(p) !== S.room) { out('They\'re not here.'); return false; }
