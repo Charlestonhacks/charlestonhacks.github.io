@@ -135,17 +135,7 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
  ].join('\n');
 }
 
-export function createNewsletterDesk({doc=document,snapshot,identity,getClient,refreshPublicSources}) {
- const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
- const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),factCheck=$ (doc,'newsletterFactCheck');
- const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],regionalNews=[],regionalSources=[],regionalStatus='idle',regionalPromise=null,publishedHistory=[],historyStatus='idle',historyPromise=null,loaded=false,generationBusy=false,saveTimer=null;
- const weekOf=(date=new Date())=>{const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;};
- const weekLabel=(date=new Date())=>dateLabel(weekOf(date));
-  function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterMarkPublished','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
- function read(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:null;}catch(_){return null;}}
- function save(quiet=false){try{const savedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,weekOf:weekLabel(),savedAt}));if(!quiet)status.textContent='Draft saved on this device. It has not been published or sent.';return true;}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';return false;}}
- function scheduleSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{if(save(true))status.textContent='Saved on this device · '+new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(new Date());},500);}
- export function canonicalNewsletterUrl(value){
+export function canonicalNewsletterUrl(value){
  const safe=safeLink(value);if(!safe)return '';
  try{const url=new URL(safe);for(const key of [...url.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key))url.searchParams.delete(key);url.hash='';url.pathname=url.pathname.replace(/\/$/,'')||'/';return url.href;}catch(_){return '';}
 }
@@ -158,6 +148,18 @@ export function filterPreviouslyPublishedStories(items=[],history=[]){
   return !(url&&urls.has(url))&&!(title&&titles.has(title));
  });
 }
+
+export function createNewsletterDesk({doc=document,snapshot,identity,getClient,refreshPublicSources}) {
+ const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
+ const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),factCheck=$ (doc,'newsletterFactCheck');
+ const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],regionalNews=[],regionalSources=[],regionalStatus='idle',regionalPromise=null,publishedHistory=[],historyStatus='idle',historyPromise=null,loaded=false,generationBusy=false,saveTimer=null;
+ const weekOf=(date=new Date())=>{const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;};
+ const weekLabel=(date=new Date())=>dateLabel(weekOf(date));
+  function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterMarkPublished','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
+ function read(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:null;}catch(_){return null;}}
+ function save(quiet=false){try{const savedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify({subject:subject.value.slice(0,180),body:body.value.slice(0,30000),factCheck:factCheck?.textContent||'',devpostProjects:devpostItems,weekOf:weekLabel(),savedAt}));if(!quiet)status.textContent='Draft saved on this device. It has not been published or sent.';return true;}catch(_){status.textContent='This browser could not save the draft. Copy your work somewhere safe.';return false;}}
+ function scheduleSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{if(save(true))status.textContent='Saved on this device · '+new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(new Date());},500);}
+
 
  async function loadPublishedHistory(){
   if(historyPromise)return historyPromise;
