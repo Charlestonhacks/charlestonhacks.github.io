@@ -18,8 +18,8 @@ export function createRegionalNewsHandler(deps) {
    if(await deps.isEditor(url,service,actor)!==true) return reply(origin,403,{error:"A CharlestonHacks administrator account is required."});
    const raw=await req.text();
    if(raw.length>1000 || (raw.trim() && raw.trim()!=="{}")) return reply(origin,400,{error:"Invalid regional source request."});
-   const items=await collectRegionalNews(deps.fetch);
-   return reply(origin,200,{items,refreshedAt:new Date().toISOString()});
+   const result=await collectRegionalNews(deps.fetch);
+   return reply(origin,200,result);
   } catch {
    return reply(origin,503,{error:"Regional news discovery is temporarily unavailable."});
   }

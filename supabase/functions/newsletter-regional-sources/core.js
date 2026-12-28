@@ -80,28 +80,93 @@ async function readPage(fetchPage, url) {
   if (html.length > 1_500_000) throw new Error('Source too large');
   return html;
 }
-/** Fetch only allowlisted section pages and their article metadata, never full article text. */
+/**
+ * Google News RSS search feeds provide continuously updated regional discovery.
+ * Results remain attributed and link to the publisher through Google's article redirect.
+ * They supplement, rather than replace, the publisher-specific metadata checks above.
+ */
+const DISCOVERY_FEEDS = [
+  { name: "Charleston technology", region: "Charleston / Lowcountry", query: "Charleston South Carolina (technology OR startup OR artificial intelligence OR cybersecurity OR robotics OR software)" },
+  { name: "Lowcountry innovation", region: "Charleston / Lowcountry", query: "(Lowcountry OR \"North Charleston\" OR \"Mount Pleasant\" OR Summerville) (technology OR innovation OR startup OR medtech OR research)" },
+  { name: "South Carolina startups and investment", region: "South Carolina", query: "\"South Carolina\" (startup OR venture OR technology funding OR tech company OR innovation)" },
+  { name: "South Carolina research and health technology", region: "South Carolina", query: "\"South Carolina\" (biomedical OR \"health technology\" OR research OR semiconductor OR robotics OR AI)" },
+];
+function xmlTag(block, tag) {
+  const match = block.match(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i"));
+  return match ? clean(match[1].replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/i, "$1")) : "";
+}
+async function readRss(fetchPage, feed, now) {
+  const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(feed.query + " when:120d") + "&hl=en-US&gl=US&ceid=US:en";
+  const response = await fetchPage(url, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
+  if (!response?.ok) throw new Error("RSS feed unavailable");
+  const finalUrl = new URL(response.url || url);
+  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "news.google.com") throw new Error("Unexpected RSS redirect");
+  const xml = await response.text();
+  if (xml.length > 1_500_000) throw new Error("RSS feed too large");
+  const blocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  const items = [];
+  for (const block of blocks.slice(0, 30)) {
+    const title = xmlTag(block, "title");
+    const link = xmlTag(block, "link");
+    const description = xmlTag(block, "description");
+    const pubDate = xmlTag(block, "pubDate");
+    const sourceName = xmlTag(block, "source");
+    const date = Date.parse(pubDate);
+    let parsed;
+    try { parsed = new URL(link); } catch { continue; }
+    if (!title || title.length < 18 || title.length > 180 || parsed.protocol !== "https:" || parsed.hostname !== "news.google.com") continue;
+    if (!Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) continue;
+    const summary = description.replace(/https?:\/\/\S+/g, "").trim();
+    if (summary.length < 70 || !TOPICS.test(title + " " + summary)) continue;
+    items.push({
+      type: "News", title: title.slice(0,180), summary: summary.slice(0,650),
+      date: new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}),
+      dateTime: new Date(date).toISOString().slice(0,10),
+      publisher: sourceName || "Google News RSS", region: feed.region, url: parsed.href,
+      priority: (feed.region.includes("Charleston") ? 3 : 1) + (LOCAL.test(title + " " + summary) ? 2 : 0),
+    });
+  }
+  return items;
+}
+/** Return both fresh articles and truthful per-source diagnostics. */
 export async function collectRegionalNews(fetchPage, now = Date.now()) {
-  const results = await Promise.all(SOURCES.map(async (source) => {
-    try {
-      const listing = await readPage(fetchPage, source.url);
-      // Some publisher pages pin older features above recent reporting. Inspect
-      // a wider candidate set, then let publication dates determine the result.
-      const links = articleLinks(listing, source).slice(0,12);
-      const articles = await Promise.all(links.map(async (link) => {
-        try { return articleRecord(await readPage(fetchPage, link.url), link, source, now); }
-        catch { return null; }
-      }));
-      return articles.filter(Boolean);
-    } catch { return []; }
-  }));
+  const outcomes = await Promise.all([
+    ...DISCOVERY_FEEDS.map(async feed => {
+      try {
+        const items = await readRss(fetchPage, feed, now);
+        return { name: "Google News: " + feed.name, status: "ok", count: items.length, items };
+      } catch (error) {
+        return { name: "Google News: " + feed.name, status: "unavailable", count: 0, items: [], error: String(error?.message || "Feed unavailable") };
+      }
+    }),
+    ...SOURCES.map(async source => {
+      try {
+        const listing = await readPage(fetchPage, source.url);
+        const links = articleLinks(listing, source).slice(0,12);
+        const articles = await Promise.all(links.map(async link => {
+          try { return articleRecord(await readPage(fetchPage, link.url), link, source, now); }
+          catch { return null; }
+        }));
+        const items = articles.filter(Boolean);
+        return { name: source.publisher, status: "ok", count: items.length, items };
+      } catch (error) {
+        return { name: source.publisher, status: "unavailable", count: 0, items: [], error: String(error?.message || "Source unavailable") };
+      }
+    })
+  ]);
   const unique = new Map();
-  for (const item of results.flat()) {
+  for (const item of outcomes.flatMap(x => x.items)) {
     const key = item.url.toLowerCase();
     if (!unique.has(key) || item.priority > unique.get(key).priority) unique.set(key, item);
   }
-  return [...unique.values()]
+  const items = [...unique.values()]
     .sort((a,b) => b.priority - a.priority || b.dateTime.localeCompare(a.dateTime))
-    .slice(0,12)
+    .slice(0,24)
     .map(({priority, ...item}) => item);
+  return {
+    items,
+    sources: outcomes.map(({name,status,count,error}) => ({name,status,count,...(error?{error}: {})})),
+    refreshedAt: new Date(now).toISOString(),
+    newDiscoveryCount: outcomes.slice(0, DISCOVERY_FEEDS.length).reduce((sum,x)=>sum+x.count,0),
+  };
 }

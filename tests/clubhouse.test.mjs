@@ -1384,8 +1384,10 @@ test('regional newsletter discovery keeps only dated, described tech stories and
   'https://www.sccommerce.com/newsroom/aithelite-selects-charleston-county-us-headquarters':'<meta property="og:description" content="'+summary('Charleston')+'"><script type="application/ld+json">{"datePublished":"2026-12-18"}</script>',
  };
  const fetchPage=async(url)=>new Response(pages[url]||listings[url]||'',{status:200,headers:{'Content-Type':'text/html'}});
- const items=await collectRegionalNews(fetchPage,now);
+ const result=await collectRegionalNews(fetchPage,now);
+ const items=result.items;
  assert.equal(items.length,5);
+ assert.equal(result.sources.length,9);
  assert.deepEqual(items.slice(0,2).map(x=>x.publisher),['Charleston Business Report','Charleston Digital']);
  assert.equal(items[2].region,'South Carolina');
  assert.ok(items.every(x=>x.type==='News'&&x.summary.length>=120&&x.dateTime&&x.url.startsWith('https://')));
@@ -1402,7 +1404,10 @@ test('regional newsletter discovery rejects stale, undated, thin, and non-tech p
   'https://www.charlestondigital.com/story/thin':'<meta property="og:description" content="AI startup."><meta property="article:published_time" content="2026-12-17">',
  };
  const fetchPage=async(url)=>new Response(html[url]||'',{status:200});
- assert.deepEqual(await collectRegionalNews(fetchPage,now),[]);
+ const result=await collectRegionalNews(fetchPage,now);
+ assert.deepEqual(result.items,[]);
+ assert.equal(result.sources.length,9);
+ assert.equal(result.sources.filter(x=>x.status==='ok').length,9);
 });
 
 test('regional source endpoint requires an authenticated CharlestonHacks administrator and makes no AI calls', async () => {
@@ -1416,8 +1421,11 @@ test('regional source endpoint requires an authenticated CharlestonHacks adminis
  const handler=createRegionalNewsHandler(deps);
  const response=await handler(request());
  assert.equal(response.status,200);
- assert.deepEqual((await response.json()).items,[]);
- assert.equal(sourceCalls,5,'only the five fixed source sections are fetched');
+ const payload=await response.json();
+ assert.deepEqual(payload.items,[]);
+ assert.equal(sourceCalls,9,'four RSS discovery feeds and five publisher pages are fetched');
+ assert.equal(payload.sources.length,9);
+ assert.equal(payload.items.length,0);
 });
 
 
@@ -1435,7 +1443,8 @@ test('regional discovery includes SCRA and SC Commerce, parses their dated artic
  };
  const fetched=[];
  const fetchPage=async(url)=>{fetched.push(url);return new Response(pages[url]||listings[url]||'',{status:200});};
- const items=await collectRegionalNews(fetchPage,now);
+ const result=await collectRegionalNews(fetchPage,now);
+ const items=result.items;
  assert.ok(!fetched.includes('https://scra.org/our-strategic-initiatives/'),'navigation links are not treated as article candidates');
  assert.ok(items.some(x=>x.publisher==='South Carolina Research Authority'&&x.dateTime==='2026-12-17'));
  assert.ok(items.some(x=>x.publisher==='South Carolina Department of Commerce'&&x.dateTime==='2026-12-18'));
