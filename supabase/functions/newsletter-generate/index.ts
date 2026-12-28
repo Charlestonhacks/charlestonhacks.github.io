@@ -21,12 +21,12 @@ Deno.serve(createNewsletterHandler({
   },
   async reserve(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
-      .rpc("discover_reserve_ai", { p_actor: actor });
+      .rpc("newsletter_reserve_ai", { p_actor: actor });
     return error ? null : data === true;
   },
   async release(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })
-      .rpc("discover_release_ai", { p_actor: actor });
+      .rpc("newsletter_release_ai", { p_actor: actor });
     return error ? null : data === true;
   },
   fetch,
