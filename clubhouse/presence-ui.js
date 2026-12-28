@@ -10,9 +10,9 @@
  * The only database calls are the two presence functions below.
  */
 
-import { createPresence, ROOMS } from './presence.js?v=20261228a';
-import { readConsent, writeConsent } from './yarnwall.js?v=20261228a';
-import { COOP_SYNC, COOP_CALLS } from './coop.js?v=20261228a';
+import { createPresence, ROOMS } from './presence.js?v=20261228b';
+import { readConsent, writeConsent } from './yarnwall.js?v=20261228b';
+import { COOP_SYNC, COOP_CALLS } from './coop.js?v=20261228b';
 
 // Release switch for the browser side. Set to false (one line, one deploy) to
 // remove presence from the page entirely; gameplay is unaffected. The
@@ -42,7 +42,7 @@ export function createPresenceUI({
   onChange = () => {},
   social = null, // { args: () => ({ p_after }), onData: (data) => void, interval: () => ms }
   coop = null, // { enabled: () => bool, args, onData, interval: () => ms | null, leave: () => Promise, drop: () => void }
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261228a'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261228b'),
   doc = document,
   win = window,
 }) {

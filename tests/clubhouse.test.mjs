@@ -7,11 +7,12 @@ import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } 
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { archivedEventCard, loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff, isCharlestonHacksEvent as archivePartnerEvent } from '../clubhouse/nearify-archive.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, safeNewsletterLink, canonicalNewsletterUrl, filterPreviouslyPublishedStories, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 import { collectRegionalNews } from '../supabase/functions/newsletter-regional-sources/core.js';
 import { createRegionalNewsHandler } from '../supabase/functions/newsletter-regional-sources/handler.js';
+import { createNewsletterHistoryHandler } from '../supabase/functions/newsletter-history/handler.js';
 
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -1168,6 +1169,7 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /Do not repeat the lead headline/);
   assert.match(prompt, /Two outlets repeating one press release are not two independent developments/);
   assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);
+  assert.match(prompt, /Verify geography as carefully as the company name/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
@@ -1639,4 +1641,41 @@ test('Member Desk does not duplicate account controls or event previews from the
  assert.doesNotMatch(html, /deskAcctH|deskWho|deskSignin|deskSignoutRow|id="nextEvent"/);
  assert.doesNotMatch(ui, /renderAccount\(|deskSignout/);
  assert.doesNotMatch(app, /\$\('#nextEvent'\)|hostBriefing\(/);
+});
+
+test('published story history suppresses repeats by canonical URL and title while allowing service notices', () => {
+ const source=[
+  {type:'News',title:'Serval opens Charleston office',url:'https://example.com/serval?utm_source=mail'},
+  {type:'News',title:'Serval opens Charleston office',url:'https://different.example/reprint'},
+  {type:'News',title:'New robotics lab opens',url:'https://example.com/robotics'},
+  {type:'Event',title:'Talks on Tap',url:'https://meetup.com/event/1'},
+  {type:'From the Unclaimed',title:'Need a designer',url:'https://charlestonhacks.com/need/1'},
+ ];
+ const history=[{canonical_url:'https://example.com/serval',title:'Serval opens Charleston office'}];
+ assert.equal(canonicalNewsletterUrl('https://example.com/serval/?utm_campaign=x'),'https://example.com/serval');
+ assert.deepEqual(filterPreviouslyPublishedStories(source,history).map(x=>x.title),['New robotics lab opens','Talks on Tap','Need a designer']);
+});
+
+test('newsletter history is administrator-only and records only canonical public story URLs', async () => {
+ const rows=[];let recordArgs=null;
+ const deps={
+  env:()=> 'configured',authenticate:async()=> 'admin-id',isEditor:async()=>true,
+  list:async()=>rows,
+  record:async(_url,_service,actor,subject,items)=>{recordArgs={actor,subject,items};rows.push(...items.map(x=>({canonical_url:x.canonical_url,title:x.title})));return true;}
+ };
+ const handler=createNewsletterHistoryHandler(deps);
+ const request=(body)=>new Request('https://project.supabase.co/functions/v1/newsletter-history',{
+  method:'POST',headers:{Origin:'https://charlestonhacks.com',Authorization:'Bearer token','Content-Type':'application/json'},body:JSON.stringify(body)
+ });
+ const saved=await handler(request({action:'publish',subject:'A new issue',items:[{title:'A local story',url:'https://example.org/story/?utm_source=email#top'}]}));
+ assert.equal(saved.status,200);
+ assert.equal(recordArgs.items[0].canonical_url,'https://example.org/story');
+ assert.equal(recordArgs.actor,'admin-id');
+ const history=await handler(request({action:'history'}));
+ assert.equal(history.status,200);
+ assert.equal((await history.json()).items.length,1);
+ const blocked=createNewsletterHistoryHandler({...deps,isEditor:async()=>false});
+ assert.equal((await blocked(request({action:'history'}))).status,403);
+ const bad=await handler(request({action:'publish',subject:'Issue',items:[{title:'Unsafe',url:'javascript:alert(1)'}]}));
+ assert.equal(bad.status,400);
 });
