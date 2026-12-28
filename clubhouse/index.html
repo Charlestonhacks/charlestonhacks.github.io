@@ -19,7 +19,7 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228d">
+  <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228e">
 </head>
 <body>
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
@@ -32,6 +32,21 @@
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
         <button id="panelBtn" type="button" aria-expanded="false" aria-controls="side">Panel</button>
       </div>
+      <details id="arrivalRail" class="arrival-rail" open hidden>
+        <summary><span data-arrival-title>HOST · Welcome to the Clubhouse</span></summary>
+        <div class="arrival-body">
+          <p class="arrival-prompt" data-arrival-prompt>What brings you here today?</p>
+          <div class="arrival-actions" role="group" aria-label="Clubhouse shortcuts">
+            <button type="button" data-arrival-action="meet">Meet people</button>
+            <button type="button" data-arrival-action="events">Find events</button>
+            <button type="button" data-arrival-action="build">Build something</button>
+            <button type="button" data-arrival-action="newsletters">Read newsletters</button>
+            <button type="button" data-arrival-action="guestbook" hidden>Guestbook</button>
+            <button type="button" data-arrival-action="explore" class="arrival-explore">Enter as guest</button>
+          </div>
+          <p class="arrival-event" data-arrival-event hidden></p>
+        </div>
+      </details>
       <div id="out" role="log" aria-live="polite" aria-relevant="additions">
         <noscript><p>The Clubhouse welcomes everyone interested in Charleston's technology and creative community. Its adventure needs JavaScript. Meanwhile: <a href="https://deckerd451.github.io/innovation-engine/">Innovation Engine</a>, <a href="/bbs.html">the BBS</a>, <a href="/news.html">News</a>, <a href="/Poster.html">event posters</a>, <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
       </div>
@@ -351,7 +366,7 @@
     <details class="newsletter-footnote-details"><summary>Editorial and privacy notes</summary><p class="newsletter-footnote">Only selected public source items are sent to Gemini. Member profiles, quotes, Guestbook posts, private messages, presence and identifiable activity are excluded. Member stories and project spotlights require opt-in. Drafts stay in this browser. Published-story history is shared securely across editors. There is no Mailchimp connection, automatic publication or sending.</p></details>
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
-  <script type="module" src="/clubhouse/desk-boot.js?v=20261228d"></script>
-  <script type="module" src="/clubhouse/app.js?v=20261228d"></script>
+  <script type="module" src="/clubhouse/desk-boot.js?v=20261228e"></script>
+  <script type="module" src="/clubhouse/app.js?v=20261228e"></script>
 </body>
 </html>
