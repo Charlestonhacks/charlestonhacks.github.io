@@ -58,7 +58,7 @@ async function readBody(req) {
   } catch { return null; }
 }
 
-function filterPublished(items, history) {
+export function filterPublished(items, history) {
  const context = new Set(['office','offices','headquarters','operations','center','facility','charleston','lowcountry','morrison','yard','east','bay','county','selects','opening','opens','first']);
  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const canonical = s => { try { const u=new URL(s); if(u.protocol!=='https:') return ''; for(const k of [...u.searchParams.keys()]) if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(k)) u.searchParams.delete(k); u.hash=''; u.pathname=u.pathname.replace(/\/$/,'')||'/'; return u.href; } catch { return ''; } };
