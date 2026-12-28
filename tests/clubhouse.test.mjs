@@ -1168,7 +1168,8 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /one clear centerpiece/);
   assert.match(prompt, /Do not repeat the lead headline/);
   assert.match(prompt, /Two outlets repeating one press release are not two independent developments/);
-  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);\n  assert.match(prompt, /Verify geography as carefully as the company name/);
+  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);
+  assert.match(prompt, /Verify geography as carefully as the company name/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
