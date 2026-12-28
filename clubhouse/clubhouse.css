@@ -645,3 +645,23 @@ body.bb-open { overflow: hidden; }
 .bb-foot { display:flex; justify-content:center; gap:12px; align-items:center; flex-wrap:wrap; color:var(--dim); font-size:15px; }
 .bb-status { margin:0; color:var(--dim); text-align:center; }
 @media(max-width:640px) { .bb-paper-feature { grid-column:span 1; } .bb-head h2 { font-size:20px; } .bb-stage { padding:18px 14px; } }
+
+/* HOST's optional arrival rail: the same amber phosphor and keyboard/touch controls,
+   kept outside scrollback so real destinations don't drift away with ambient text. */
+.arrival-rail { position: relative; z-index: 4; flex: 0 0 auto; margin: 9px 22px 0; padding: 0 10px; border: 1px solid #ffb34755; border-radius: 7px; background: #21150c; text-shadow: none; }
+.arrival-rail[hidden], .arrival-rail [hidden] { display: none !important; }
+.arrival-rail > summary { cursor: pointer; color: var(--hi); padding: 6px 0; min-height: 34px; font-size: 20px; line-height: 1.2; }
+.arrival-body { padding: 0 0 9px; }
+.arrival-prompt { margin: 0 0 6px; color: var(--dim); font-size: 18px; line-height: 1.15; }
+.arrival-actions { display: flex; flex-wrap: wrap; gap: 5px 7px; }
+.arrival-actions button { min-height: 36px; padding: 4px 11px; color: var(--hi); background: #302014; border: 1px solid #ffb34766; border-radius: 5px; font-size: 19px; line-height: 1.1; }
+.arrival-actions button:hover { background: #50321a; }
+.arrival-actions .arrival-explore { border-color: var(--ink); background: #382411; color: var(--ink); }
+.arrival-event { margin: 7px 0 0; color: var(--real); font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .arrival-rail { margin: 7px 12px 0; max-height: 43dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .arrival-rail > summary { min-height: 38px; font-size: 19px; }
+  .arrival-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .arrival-actions button { min-height: 44px; padding: 4px 6px; font-size: 18px; }
+}
+@media (max-height: 480px) { .arrival-rail { max-height: 36dvh; overflow-y: auto; } }
