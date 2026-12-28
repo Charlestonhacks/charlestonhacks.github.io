@@ -6,7 +6,8 @@ import { arrivalView, createArrivalUI } from '../clubhouse/arrival-ui.js';
 test('welcome shortcuts are limited to the porch name prompt and normal porch/lobby play', () => {
   assert.equal(arrivalView({ room: 'porch', mode: 'name' }).exploration, 'Enter as guest');
   assert.equal(arrivalView({ room: 'porch', mode: 'normal' }).exploration, 'Enter the lobby');
-  assert.equal(arrivalView({ room: 'lobby', mode: 'normal' }).showGuestbook, true);
+  assert.deepEqual(arrivalView({ room: 'porch', mode: 'name' }).visibleActions, ['explore', 'meet', 'events']);
+  assert.deepEqual(arrivalView({ room: 'lobby', mode: 'normal' }).visibleActions, ['events', 'newsletters', 'guestbook']);
   for (const mode of ['tags', 'sign', 'answer', 'restart', 'cabinet', 'lantern', 'lantern-shared']) {
     assert.equal(arrivalView({ room: 'porch', mode }), null);
     assert.equal(arrivalView({ room: 'lobby', mode }), null);
@@ -37,19 +38,23 @@ test('shortcuts use existing public actions without consuming name prompt or for
   ui.render();
   assert.equal(root.hidden, false);
   for (const action of ['meet', 'build', 'events', 'newsletters', 'guestbook']) press(action);
-  assert.deepEqual(calls, ['connection', 'creation', 'events', 'newsletters']);
+  assert.deepEqual(calls, ['connection', 'events']);
+  assert.equal(nodes.get('[data-arrival-action="build"]').hidden, true);
+  assert.equal(nodes.get('[data-arrival-action="newsletters"]').hidden, true);
   assert.equal(state.mode, 'name');
   press('explore');
   ui.render();
   assert.deepEqual(calls.slice(-2), ['enter', 'n']);
   assert.equal(state.room, 'lobby');
-  press('guestbook'); press('explore');
-  assert.deepEqual(calls.slice(-2), ['guestbook', 'exploration']);
+  assert.equal(nodes.get('[data-arrival-action="explore"]').hidden, true);
+  assert.equal(nodes.get('[data-arrival-action="newsletters"]').hidden, false);
+  press('guestbook'); press('newsletters'); press('explore'); press('meet');
+  assert.deepEqual(calls.slice(-2), ['guestbook', 'newsletters']);
   state = { room: 'lobby', mode: 'lantern' };
   ui.render();
   assert.equal(root.hidden, true);
   press('explore');
-  assert.deepEqual(calls.slice(-2), ['guestbook', 'exploration']);
+  assert.deepEqual(calls.slice(-2), ['guestbook', 'newsletters']);
 });
 
 test('arrival rail is initially hidden, collapsible and outside the adventure log', () => {
@@ -58,11 +63,20 @@ test('arrival rail is initially hidden, collapsible and outside the adventure lo
   assert.match(html, /<details id="arrivalRail"[^>]* open hidden>[\s\S]*?<\/details>\s*<div id="out"/);
   assert.match(app, /arrivalUI\.render\(\)/);
   assert.match(app, /newsletters: \(\) => bulletinBoard\.open\(\)/);
-  assert.match(html, /clubhouse\.css\?v=20261228e/);
-  assert.match(html, /app\.js\?v=20261228e/);
+  assert.match(html, /clubhouse\.css\?v=20261228f/);
+  assert.match(html, /app\.js\?v=20261228f/);
 });
 
 test('older cached HTML without arrival rail remains usable', () => {
   const ui = createArrivalUI({ root: null, read: () => { throw Error('not needed'); }, actions: {} });
   assert.doesNotThrow(() => ui.render());
+});
+
+test('room map has purpose labels, secondary trophies expand on request, and mobile exposes Rooms', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
+  assert.match(app, /roomPurpose = .*porch: 'Welcome'.*lobby: 'News & events'.*lounge: 'Connect'.*workshop: 'Build'.*sandbox: 'Experiment'.*roof: 'Discover'/);
+  assert.match(html, /id="panelBtn"[^>]*>Rooms<\/button>/);
+  assert.match(html, /<details class="box real" id="trophyBox">\s*<summary id="trophyTitle">/);
+  assert.match(app, /\$\('#trophyBox'\)\.open = true/);
 });
