@@ -19,6 +19,10 @@ The Supabase publishable key is read from the existing public client configurati
 ## Editorial and publishing safeguards
 
 - Source gathering is read-only and uses public events, allowlisted regional news pages, public GitHub releases/merged build updates, and explicitly published community needs.
+- The scheduled run checks every already-published issue in the repository archive **before** shortlisting. The Editor's Desk and authenticated generation endpoint additionally check the published-story database, combined with the live public archive. If the archive or database needed by a path cannot be checked, that path stops. Keep emailed editions in the archive so scheduled drafts also see them; the scheduled path deliberately has no service-role key.
+- A shared filter recognizes known recurring announcements across publishers, exact canonical URLs, and similar distinctive headlines. It suppresses repeat coverage before source caps so a fresh source can replace it. The filter is conservative and not a semantic fact-checker; editors still review possibly related stories and source quality.
+- The College Today is included among allowlisted regional sources for student projects and research. The weekly script consumes the collector's `items` array, not its diagnostic wrapper.
+- Every reported story should link its selected source nearby. Drafts with an editorial source packet must contain at least one selected story Markdown link and cannot cite unselected HTTPS URLs. This does not establish that every claim is supported; the human review remains required.
 - Thin or missing source categories are omitted. If there are no eligible sources, the workflow fails without generating filler.
 - The model is restricted to the Flash-Lite allowlist, makes one request, and has no paid-model fallback.
 - Every scheduled run creates a review PR, never a direct commit to `main`.

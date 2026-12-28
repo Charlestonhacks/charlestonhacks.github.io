@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { fetchArchiveHistory } from "../newsletter-generate/core.js";
 import { createNewsletterHandler } from "./handler.js";
 
 const auth = { persistSession: false, autoRefreshToken: false };
@@ -17,7 +18,8 @@ Deno.serve(createNewsletterHandler({
   async listPublishedHistory(url, service) {
     const { data, error } = await createClient(url, service, { auth })
       .from("newsletter_story_history").select("canonical_url,title").order("last_published_at", { ascending: false }).limit(500);
-    return error ? null : data;
+    if (error || !Array.isArray(data)) return null;
+    return [...data, ...await fetchArchiveHistory(fetch)];
   },
   async reserve(url, service, actor) {
     const { data, error } = await createClient(url, service, { auth })

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { requestEventFeed, activeEvents, formatEventWhen } from '../assets/js/events-core.js';
 import { curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { collectRegionalNews } from '../supabase/functions/newsletter-regional-sources/core.js';
-import { buildNewsletterPrompt, validateNewsletterDraft } from '../supabase/functions/newsletter-generate/core.js';
+import { buildNewsletterPrompt, validateNewsletterDraft, validateNewsletterSources, extractArchiveHistory } from '../supabase/functions/newsletter-generate/core.js';
 
 const ALLOWED_MODELS = new Set(['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite']);
 const clean = (value) => String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/[\x60*_>#]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -116,10 +116,14 @@ async function publicNeeds() {
     return [];
   }
 }
-async function gatherSources(now = Date.now()) {
+export function curateWeeklyPacket({ events, regional, needs, github }, now, history) {
+  if (!regional || !Array.isArray(regional.items)) throw new Error('Invalid regional discovery response.');
+  return curateNewsletterSources({ events, news: regional.items, needs, github, devpost: [] }, now, 12, history);
+}
+async function gatherSources(now = Date.now(), history = []) {
   const [eventFeed, regional, github, needs] = await Promise.all([
     requestEventFeed({ now }),
-    collectRegionalNews(fetch, now).catch(error => { console.warn('Regional news unavailable: ' + error.message); return []; }),
+    collectRegionalNews(fetch, now).catch(error => { console.warn('Regional news unavailable: ' + error.message); return { items: [], sources: [] }; }),
     githubSources(),
     publicNeeds()
   ]);
@@ -127,10 +131,10 @@ async function gatherSources(now = Date.now()) {
     title: event.title, startDate: new Date(event.startMs).toISOString(), when: formatEventWhen(event),
     location: event.location, link: event.link
   }));
-  const curated = curateNewsletterSources({ events, news: regional, needs, github, devpost: [] }, now, 12);
-  return { curated, status: { events: eventFeed.status, regionalNews: regional.length, github: github.length, publishedNeeds: needs.length } };
+  const curated = curateWeeklyPacket({ events, regional, needs, github }, now, history);
+  return { curated, status: { events: eventFeed.status, regionalNews: regional.items.length, github: github.length, publishedNeeds: needs.length } };
 }
-async function generateDraft(items, date) {
+async function generateDraft(items, date, history) {
   const key = process.env.GEMINI_API_KEY;
   const freeTierConfirmed = process.env.NEWSLETTER_GEMINI_FREE_TIER_CONFIRMED === 'true';
   const model = process.env.NEWSLETTER_GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -154,7 +158,7 @@ async function generateDraft(items, date) {
   if (candidate?.finishReason !== 'STOP') throw new Error('Gemini returned an incomplete issue.');
   const raw = candidate.content.parts.filter(part => !part.thought).map(part => part.text || '').join('');
   const draft = validateNewsletterDraft(JSON.parse(raw));
-  if (!draft) throw new Error('Gemini draft did not pass validation.');
+  if (!draft || !validateNewsletterSources(draft, items, history)) throw new Error('Gemini draft lacks selected story links or did not pass validation.');
   return draft;
 }
 async function main() {
@@ -165,9 +169,10 @@ async function main() {
     console.log('An issue for ' + week + ' is already in the archive; no duplicate draft was generated.');
     return;
   }
-  const { curated, status } = await gatherSources(now.getTime());
+  const history = extractArchiveHistory(archive);
+  const { curated, status } = await gatherSources(now.getTime(), history);
   if (!curated.length) throw new Error('No sufficiently current public sources were found. No empty or invented issue was created.');
-  const draft = await generateDraft(curated.map(({ type, title, detail, url }) => ({ type, title, detail, url })), label);
+  const draft = await generateDraft(curated.map(({ type, title, detail, url }) => ({ type, title, detail, url })), label, history);
   const updated = insertNewsletterIssue(archive, { week, dateLabel: label, subject: draft.subject, body: draft.body });
   if (updated === archive) {
     console.log('An issue for ' + week + ' is already present; nothing to do.');
@@ -178,7 +183,8 @@ async function main() {
   const summary = [
     '## Ama weekly newsletter draft',
     '- Issue date: ' + label,
-    '- Sources selected: ' + curated.length,
+    '- Sources selected after published-story filtering: ' + curated.length,
+    '- Published archive story records checked: ' + history.length,
     '- Event feed: ' + status.events,
     '- Regional news candidates: ' + status.regionalNews,
     '- Public community needs: ' + status.publishedNeeds,

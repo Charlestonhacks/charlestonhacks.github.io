@@ -1,4 +1,6 @@
 import { isSubstantiveCommunityBuild } from './real-core.js?v=20261228d';
+import { canonicalNewsletterUrl, filterPreviouslyPublishedStories } from '../supabase/functions/newsletter-generate/core.js?v=20261228fresh';
+export { canonicalNewsletterUrl, filterPreviouslyPublishedStories };
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
@@ -27,13 +29,13 @@ const DAY = 86400000;
 function sourceDate(value) { const time = Date.parse(String(value || '')); return Number.isFinite(time) ? time : NaN; }
 function newsRegionScore(item) { const text = [item?.region,item?.title,item?.summary,item?.description].join(' '); return /charleston|lowcountry|north charleston|summerville|mount pleasant/i.test(text) ? 2 : /south carolina/i.test(text) ? 1 : 0; }
 /** Curate a story-first packet. Events are useful service information, not a substitute for reporting. */
-export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 10) {
- const recentNews = news.filter(n => {
+export function curateNewsletterSources({ events = [], news = [], needs = [], github = [], devpost = [] } = {}, now = Date.now(), limit = 10, history = []) {
+ const recentNews = filterPreviouslyPublishedStories(news.filter(n => {
   const date = sourceDate(n?.dateTime || n?.date);
   const summary = plain(n?.summary || n?.description);
   return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
- }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,6)
-  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
+ }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date))
+  .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) })),history).slice(0,6);
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
   const url = safeLink(n?.actionUrl);
@@ -42,15 +44,15 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
     && !/^(learn more|read more|view|details)$/i.test(action)
     && url && path !== '/' && path !== '/index.html';
  }).slice(0,2).map(n => ({ id:'need:'+(n.actionUrl||n.title), type:'From the Unclaimed', title:plain(n.title), detail:[n.organization,n.summary,(n.capabilities||[]).join(', '),'Next step: '+plain(n.actionLabel)].filter(Boolean).join(' · '), url:safeLink(n.actionUrl) }));
- const projects = devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && plain(x.detail).length >= 80 && safeLink(x.url)).slice(0,2);
- const recentBuilds = github.filter(x => x?.type === 'Build update' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail, { number: x.number }) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
+ const projects = filterPreviouslyPublishedStories(devpost.filter(x => x?.type === 'Devpost project' && plain(x.title) && plain(x.detail).length >= 80 && safeLink(x.url)),history).slice(0,2);
+ const recentBuilds = filterPreviouslyPublishedStories(github.filter(x => x?.type === 'Build update' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail, { number: x.number }) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_BUILD_WINDOW_DAYS * DAY;
- })()).slice(0,2).map(x => ({ id:'build:'+x.url, type:'Build update', title:plain(x.title), detail:plain(x.detail).slice(0,1000), url:safeLink(x.url) }));
- const recentReleases = github.filter(x => x?.type === 'Release' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
+ })()).map(x => ({ id:'build:'+x.url, type:'Build update', title:plain(x.title), detail:plain(x.detail).slice(0,1000), url:safeLink(x.url) })),history).slice(0,2);
+ const recentReleases = filterPreviouslyPublishedStories(github.filter(x => x?.type === 'Release' && plain(x.title) && isSubstantiveCommunityBuild(x.title, x.detail) && plain(x.detail).length >= 100 && safeLink(x.url) && (() => {
   const match=String(x.detail||'').match(/\b(20\d{2}-\d{2}-\d{2})\b/); const date=match&&sourceDate(match[1]);
   return Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_RELEASE_WINDOW_DAYS * DAY;
- })()).slice(0,1).map(x => ({ id:'github:'+x.url, type:'Release', title:plain(x.title), detail:plain(x.detail), url:safeLink(x.url) }));
+ })()).map(x => ({ id:'github:'+x.url, type:'Release', title:plain(x.title), detail:plain(x.detail), url:safeLink(x.url) })),history).slice(0,1);
  const upcoming = events.filter(e => e && plain(e.title) && isNewsletterEventInWindow(e,now) && safeLink(e.link))
   .sort((a,b) => sourceDate(a.startDate)-sourceDate(b.startDate)).slice(0,3)
   .map(e => ({ id:'event:'+(e.link||e.title), type:'Event', title:plain(e.title), detail:[e.when,e.location].filter(Boolean).join(' · '), url:safeLink(e.link) }));
@@ -71,7 +73,7 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   if(key)seenUrls.add(key);if(title)seenTitles.add(title);
   unique.push(item);
  }
- return unique.slice(0,Math.max(1,Math.min(12,limit)));
+ return filterPreviouslyPublishedStories(unique,history).slice(0,Math.max(1,Math.min(12,limit)));
 }
 
 /** Keep the editorial event list timely; allow a short look-back for ongoing events. */
@@ -126,54 +128,13 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
   'When a source gives a number for a proposed office, investment, or plan, do not imply local hiring, job creation, adoption, or impact unless the source explicitly quantifies it. Keep editorial questions visibly framed as questions, not conclusions.',
   'Use only the facts in the selected source material below. Do not invent events, dates, people, quotes, outcomes, project details, participation, or community sentiment.',
   'You may make clearly framed editorial observations and ask thoughtful questions, but distinguish those from factual claims.',
-  'Preserve links and attribute information to its source. Do not imply Ama personally witnessed events or spoke with people.',
+  'Link every reported story to its selected public source near the factual claims. Do not repeat any previously published announcement, even in background, or invent a link. Do not imply Ama personally witnessed events or spoke with people.',
   'Do not invent member stories or identify members. Do not use private activity, Guestbook posts, messages, presence, contacts, profiles, or analytics.',
   'If the material is thin, write a shorter issue rather than padding it. If a detail is ambiguous or stale, flag it in a short editor fact-check note instead of guessing.',
   'Return exactly three parts: (1) a concise email subject line, (2) the complete newsletter body ready for editing, (3) a clearly separated editor-only fact-check list. Keep editor-only notes out of the newsletter body.',
   'Ama is fictional. Do not present her as a human member or claim she performed real-world actions.',
   'Issue date: ' + dateLabel(date), '', 'SELECTED SOURCE MATERIAL', sourceText
  ].join('\n');
-}
-
-export function canonicalNewsletterUrl(value){
- const safe=safeLink(value);if(!safe)return '';
- try{const url=new URL(safe);for(const key of [...url.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key))url.searchParams.delete(key);url.hash='';url.pathname=url.pathname.replace(/\/$/,'')||'/';return url.href;}catch(_){return '';}
-}
-function newsletterEntityKeys(record){
- const keys=new Set();
- const title=plain(record?.title);
- for(const match of title.matchAll(/\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\b/g)){
-  const key=match[0].toLowerCase().replace(/[^a-z0-9]/g,'');
-  if(key.length>=5)keys.add(key);
- }
- try{
-  const host=new URL(record?.canonical_url||record?.url).hostname.replace(/^www\./,'');
-  const label=host.split('.')[0].toLowerCase();
-  if(label.length>=5&&!['governor','charleston','scbiz','scra','google','meetup'].includes(label))keys.add(label);
- }catch(_){}
- return keys;
-}
-const newsletterContextWords=new Set(['office','offices','headquarters','operations','center','facility','charleston','lowcountry','morrison','yard','east','bay','county','selects','opening','opens','first']);
-function samePreviouslyPublishedStory(item,prior,keys){
- const text=plain([item?.title,item?.detail].join(' ')).toLowerCase().replace(/[^a-z0-9]+/g,' ');
- const priorText=plain(prior?.title).toLowerCase().replace(/[^a-z0-9]+/g,' ');
- const entityMatch=[...keys].some(key=>text.split(' ').includes(key));
- if(!entityMatch)return false;
- const normalizeContext=x=>x==='offices'?'office':x;
- const priorWords=new Set(priorText.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
- const incomingWords=new Set(text.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
- return [...priorWords].some(x=>incomingWords.has(x));
-}
-export function filterPreviouslyPublishedStories(items=[],history=[]){
- const urls=new Set(history.map(x=>canonicalNewsletterUrl(x?.canonical_url)).filter(Boolean));
- const titles=new Set(history.map(x=>plain(x?.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()).filter(Boolean));
- const priorEntities=history.map(record=>({record,keys:newsletterEntityKeys(record)}));
- return items.filter(item=>{
-  if(item.type==='Event'||item.type==='From the Unclaimed')return true;
-  const url=canonicalNewsletterUrl(item.url),title=plain(item.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  if((url&&urls.has(url))||(title&&titles.has(title)))return false;
-  return !priorEntities.some(({record,keys})=>samePreviouslyPublishedStory(item,record,keys));
- });
 }
 
 export function createNewsletterDesk({doc=document,snapshot,identity,getClient,refreshPublicSources}) {
@@ -206,9 +167,8 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient,r
    needs:needs.status==='ok'?(needs.items||[]):[],
    github:['ok','partial'].includes(gh.status)?(gh.items||[]):[],
    devpost:devpostItems,
-  });
-  const editorial=filterPreviouslyPublishedStories(curated,publishedHistory);
-  items=editorial;
+  },Date.now(),10,publishedHistory);
+  items=curated;
   selected.clear();
   curated.forEach(item=>selected.add(item.id));
   const summary=doc.createElement('p');summary.className='newsletter-source-summary';
@@ -222,7 +182,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient,r
   if(needCount)sourceCounts.push(needCount+' published community notice'+(needCount===1?'':'s'));
   if(eventCount)sourceCounts.push(eventCount+' event listing'+(eventCount===1?'':'s'));
   summary.textContent=historyStatus==='unavailable'?'Published-story history could not be checked. Refresh history before generating to avoid accidental repeats.':(curated.length
-   ? 'Ama found '+sourceCounts.join(', ')+'. '+(curated.length-editorial.length)+' previously published story item(s) withheld. Notices stay brief and events stay separate.'
+   ? 'Ama found '+sourceCounts.join(', ')+'. Previously published stories were excluded before choosing the shortlist. Notices stay brief and events stay separate.'
    : 'No sufficiently current public material was found. Nothing has been invented to fill the issue.');
   list.appendChild(summary);
   if(!items.length){const p=doc.createElement('p');p.textContent='Try again later or add a public Devpost project. The desk will not pad the newsletter with stale material.';list.appendChild(p);}
