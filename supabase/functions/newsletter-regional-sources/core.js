@@ -95,6 +95,8 @@ const DISCOVERY_FEEDS = [
   { name: "Lowcountry innovation", region: "Charleston / Lowcountry", query: "(Lowcountry OR \"North Charleston\" OR \"Mount Pleasant\" OR Summerville) (technology OR innovation OR startup OR medtech OR research)" },
   { name: "South Carolina startups and investment", region: "South Carolina", query: "\"South Carolina\" (startup OR venture OR technology funding OR tech company OR innovation)" },
   { name: "South Carolina research and health technology", region: "South Carolina", query: "\"South Carolina\" (biomedical OR \"health technology\" OR research OR semiconductor OR robotics OR AI)" },
+  { name: "South Carolina business and industry expansion", region: "South Carolina", query: "\"South Carolina\" (company expansion OR headquarters OR new jobs OR manufacturing OR aerospace OR clean energy)" },
+  { name: "Charleston and Lowcountry business innovation", region: "Charleston / Lowcountry", query: "(Charleston OR Lowcountry OR Summerville OR \"North Charleston\") (business expansion OR research center OR health technology OR manufacturing OR venture funding)" },
 ];
 function xmlTag(block, tag) {
   const match = block.match(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i"));
@@ -166,7 +168,7 @@ export async function collectRegionalNews(fetchPage, now = Date.now()) {
   }
   const items = [...unique.values()]
     .sort((a,b) => b.priority - a.priority || b.dateTime.localeCompare(a.dateTime))
-    .slice(0,24)
+    .slice(0,40)
     .map(({priority, ...item}) => item);
   return {
     items,

@@ -139,7 +139,7 @@ test('an account switch mid-request drops the result', async () => {
   const c = fakeClient({ delay: 30, tables: { bbs_messages: { data: [], error: null } } });
   const d = createGuestbookData({ getClient: async () => c });
   const p = d.latest(); d.reset();
-  await assert.rejects(p, Stale);
+  await assert.rejects(p, (error) => error?.name === 'Stale');
 });
 
 test('the page draws text only, never deletes, and labels kept vs passing', () => {
@@ -220,5 +220,5 @@ test('posting across an account switch: the result is dropped, never shown to th
   const p = d.post('in flight', OWNER);
   await new Promise((r) => setTimeout(r, 5));
   d.reset();
-  await assert.rejects(p, Stale);
+  await assert.rejects(p, (error) => error?.name === 'Stale');
 });
