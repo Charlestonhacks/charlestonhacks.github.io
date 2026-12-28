@@ -138,7 +138,7 @@ export function buildAmaPrompt({ items = [], date = new Date() } = {}) {
 export function createNewsletterDesk({doc=document,snapshot,identity,getClient,refreshPublicSources}) {
  const dialog=$ (doc,'newsletterDesk'); if(!dialog)return {open(){},close(){},render(){}};
  const list=$ (doc,'newsletterSources'),status=$ (doc,'newsletterStatus'),subject=$ (doc,'newsletterSubject'),body=$ (doc,'newsletterBody'),factCheck=$ (doc,'newsletterFactCheck');
- const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],regionalNews=[],regionalSources=[],regionalStatus='idle',regionalPromise=null,publishedHistory=[],historyStatus='idle',loaded=false,generationBusy=false,saveTimer=null;
+ const KEY='ch:newsletter-editor:v1', selected=new Set(); let items=[],devpostItems=[],regionalNews=[],regionalSources=[],regionalStatus='idle',regionalPromise=null,publishedHistory=[],historyStatus='idle',historyPromise=null,loaded=false,generationBusy=false,saveTimer=null;
  const weekOf=(date=new Date())=>{const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;};
  const weekLabel=(date=new Date())=>dateLabel(weekOf(date));
   function setGenerationBusy(busy){generationBusy=busy;['newsletterRefresh','newsletterMarkPublished','newsletterDevpostOpen','newsletterDevpostTitle','newsletterDevpostUrl','newsletterDevpostDescription','newsletterDevpostAdd','newsletterCopyEmail','newsletterCopyWeb','newsletterSubject','newsletterBody'].forEach(id=>{const el=$(doc,id);if(el)el.disabled=busy;});const generate=$(doc,'newsletterGenerate');if(generate)generate.disabled=busy;const form=$(doc,'newsletterDevpostForm');if(form)form.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=busy);if(list)list.querySelectorAll('input[type=checkbox]').forEach(el=>el.disabled=busy);}
@@ -160,10 +160,14 @@ export function filterPreviouslyPublishedStories(items=[],history=[]){
 }
 
  async function loadPublishedHistory(){
-  if(historyStatus==='loading')return;
+  if(historyPromise)return historyPromise;
   historyStatus='loading';
-  try{const sb=await getClient();const {data,error}=await sb.functions.invoke('newsletter-history',{body:{action:'history'}});if(error||!Array.isArray(data?.items))throw error||new Error('History unavailable');publishedHistory=data.items;historyStatus='ok';}
-  catch(_){historyStatus='unavailable';publishedHistory=[];}
+  historyPromise=(async()=>{
+   try{const sb=await getClient();const {data,error}=await sb.functions.invoke('newsletter-history',{body:{action:'history'}});if(error||!Array.isArray(data?.items))throw error||new Error('History unavailable');publishedHistory=data.items;historyStatus='ok';}
+   catch(_){historyStatus='unavailable';publishedHistory=[];}
+   finally{historyPromise=null;}
+  })();
+  return historyPromise;
  }
  function renderSources(){
   list.replaceChildren(); const data=snapshot(), ev=data.events||{}, news=data.news||{}, needs=data.needs||{}, gh=data.github||{};
