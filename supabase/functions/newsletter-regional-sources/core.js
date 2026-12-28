@@ -7,7 +7,12 @@ const SOURCES = [
   { publisher: 'South Carolina Department of Commerce', region: 'South Carolina', url: 'https://www.sccommerce.com/newsroom/all', host: 'www.sccommerce.com', priority: 1, articlePath: /^\/newsroom\/[a-z0-9-]{20,}\/?$/i },
 ];
 const TOPICS = /\b(ai|artificial intelligence|software|startup|technology|tech company|cybersecurity|cyber|robotics|medtech|health tech|biomedical|research|innovation|engineering|data center|cloud|automation|digital|venture|funding|investment|semiconductor|manufacturing|energy technology|workforce|technology jobs)\b/i;
-const LOCAL = /\b(charleston|lowcountry|north charleston|mount pleasant|summerville|berkeley county|dorchester county|musc|college of charleston|citadel)\b/i;
+const LOCAL = /\b(charleston|lowcountry|north charleston|summerville|berkeley county|dorchester county|musc|college of charleston|citadel)\b/i;
+// Mount Pleasant is ambiguous; require explicit South Carolina context for Microsoft data-center claims.
+function ambiguousMountPleasantDataCenter(title, summary) {
+ const text = title + ' ' + summary;
+ return /\bmicrosoft\b/i.test(text) && /\bdata\s+cent(?:er|re)\b/i.test(text) && /\bmount pleasant\b/i.test(text) && !/\b(?:mount pleasant\s*,?\s*(?:sc|south carolina)|south carolina)\b/i.test(text);
+}
 const DAY = 86400000;
 const clean = (value) => String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;|&#34;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n,16))).replace(/\s+/g, ' ').trim();
 function meta(html, key) {
@@ -54,7 +59,7 @@ function articleRecord(html, link, source, now) {
   const summary = meta(html, 'og:description') || meta(html, 'description') || meta(html, 'twitter:description');
   const date = publishedDate(html);
   if (summary.length < 120 || !Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) return null;
-  if (!TOPICS.test(link.title + ' ' + summary)) return null;
+  if (!TOPICS.test(link.title + ' ' + summary) || ambiguousMountPleasantDataCenter(link.title, summary)) return null;
   return {
     type: 'News',
     title: link.title.slice(0,180),
@@ -117,7 +122,7 @@ async function readRss(fetchPage, feed, now) {
     if (!title || title.length < 18 || title.length > 180 || parsed.protocol !== "https:" || parsed.hostname !== "news.google.com") continue;
     if (!Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) continue;
     const summary = description.replace(/https?:\/\/\S+/g, "").trim();
-    if (summary.length < 70 || !TOPICS.test(title + " " + summary)) continue;
+    if (summary.length < 70 || !TOPICS.test(title + " " + summary) || ambiguousMountPleasantDataCenter(title, summary)) continue;
     items.push({
       type: "News", title: title.slice(0,180), summary: summary.slice(0,650),
       date: new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}),
