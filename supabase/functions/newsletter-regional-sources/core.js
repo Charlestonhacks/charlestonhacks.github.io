@@ -95,7 +95,7 @@ function xmlTag(block, tag) {
   const match = block.match(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i"));
   return match ? clean(match[1].replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/i, "$1")) : "";
 }
-async function readRss(fetchPage, feed) {
+async function readRss(fetchPage, feed, now) {
   const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(feed.query + " when:120d") + "&hl=en-US&gl=US&ceid=US:en";
   const response = await fetchPage(url, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
   if (!response?.ok) throw new Error("RSS feed unavailable");
@@ -115,7 +115,7 @@ async function readRss(fetchPage, feed) {
     let parsed;
     try { parsed = new URL(link); } catch { continue; }
     if (!title || title.length < 18 || title.length > 180 || parsed.protocol !== "https:" || parsed.hostname !== "news.google.com") continue;
-    if (!Number.isFinite(date) || date > nowForRss + DAY || date < nowForRss - 120 * DAY) continue;
+    if (!Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) continue;
     const summary = description.replace(/https?:\/\/\S+/g, "").trim();
     if (summary.length < 70 || !TOPICS.test(title + " " + summary)) continue;
     items.push({
@@ -130,11 +130,10 @@ async function readRss(fetchPage, feed) {
 }
 /** Return both fresh articles and truthful per-source diagnostics. */
 export async function collectRegionalNews(fetchPage, now = Date.now()) {
-  const nowForRss = now;
   const outcomes = await Promise.all([
     ...DISCOVERY_FEEDS.map(async feed => {
       try {
-        const items = await readRss(fetchPage, feed);
+        const items = await readRss(fetchPage, feed, now);
         return { name: "Google News: " + feed.name, status: "ok", count: items.length, items };
       } catch (error) {
         return { name: "Google News: " + feed.name, status: "unavailable", count: 0, items: [], error: String(error?.message || "Feed unavailable") };
