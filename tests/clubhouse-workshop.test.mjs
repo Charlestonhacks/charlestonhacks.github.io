@@ -291,10 +291,10 @@ test('account switch mid-request: the old result is thrown away, never shown or 
   const loading = d.loadBoard();
   await new Promise((r) => setTimeout(r, 10));
   d.reset(); // sign-out / switch while the board is on its way
-  await assert.rejects(loading, Stale);
+  await assert.rejects(loading, (error) => error?.name === 'Stale');
   const people = d.loadPeople();
   d.reset();
-  await assert.rejects(people, Stale);
+  await assert.rejects(people, (error) => error?.name === 'Stale');
 });
 
 test('a partial failure is a failure, not an empty team or "not interested"', async () => {
