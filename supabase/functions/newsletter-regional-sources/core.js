@@ -101,7 +101,7 @@ export async function collectRegionalNews(fetchPage, now = Date.now()) {
     if (!unique.has(key) || item.priority > unique.get(key).priority) unique.set(key, item);
   }
   return [...unique.values()]
-    .sort((a,b) => b.dateTime.localeCompare(a.dateTime) || b.priority - a.priority)
+    .sort((a,b) => b.priority - a.priority || b.dateTime.localeCompare(a.dateTime))
     .slice(0,12)
     .map(({priority, ...item}) => item);
 }
