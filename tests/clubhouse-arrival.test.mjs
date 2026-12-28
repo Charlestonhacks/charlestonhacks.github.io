@@ -7,7 +7,7 @@ test('welcome shortcuts are limited to the porch name prompt and normal porch/lo
   assert.equal(arrivalView({ room: 'porch', mode: 'name' }).exploration, 'Enter as guest');
   assert.equal(arrivalView({ room: 'porch', mode: 'normal' }).exploration, 'Enter the lobby');
   assert.deepEqual(arrivalView({ room: 'porch', mode: 'name' }).visibleActions, ['explore', 'meet', 'events']);
-  assert.deepEqual(arrivalView({ room: 'lobby', mode: 'normal' }).visibleActions, ['events', 'newsletters', 'guestbook']);
+  assert.deepEqual(arrivalView({ room: 'lobby', mode: 'normal' }).visibleActions, ['guestbook', 'build', 'events', 'newsletters']);
   for (const mode of ['tags', 'sign', 'answer', 'restart', 'cabinet', 'lantern', 'lantern-shared']) {
     assert.equal(arrivalView({ room: 'porch', mode }), null);
     assert.equal(arrivalView({ room: 'lobby', mode }), null);
@@ -63,8 +63,8 @@ test('arrival rail is initially hidden, collapsible and outside the adventure lo
   assert.match(html, /<details id="arrivalRail"[^>]* open hidden>[\s\S]*?<\/details>\s*<div id="out"/);
   assert.match(app, /arrivalUI\.render\(\)/);
   assert.match(app, /newsletters: \(\) => bulletinBoard\.open\(\)/);
-  assert.match(html, /clubhouse\.css\?v=20261228g/);
-  assert.match(html, /app\.js\?v=20261228g/);
+  assert.match(html, /clubhouse\.css\?v=20261228h/);
+  assert.match(html, /app\.js\?v=20261228h/);
 });
 
 test('older cached HTML without arrival rail remains usable', () => {
@@ -79,4 +79,32 @@ test('room map has purpose labels, secondary trophies expand on request, and mob
   assert.match(html, /id="panelBtn"[^>]*>Rooms<\/button>/);
   assert.match(html, /<details class="box real" id="trophyBox">\s*<summary id="trophyTitle">/);
   assert.match(app, /\$\('#trophyBox'\)\.open = true/);
+});
+
+test('join-in choices are real, identity-aware and use existing workflows', () => {
+  const visitor = arrivalView({ room: 'lobby', mode: 'normal' });
+  const member = arrivalView({ room: 'lobby', mode: 'normal', member: true });
+  assert.equal(visitor.title, 'HOST · Join in');
+  assert.equal(visitor.labels.guestbook, 'Say hello');
+  assert.equal(visitor.hints.guestbook, 'Guestbook · member sign-in');
+  assert.equal(visitor.hints.build, 'Browse public community needs');
+  assert.equal(member.hints.build, 'Browse real projects');
+  assert.equal(member.hints.guestbook, 'Introduce yourself or ask a question');
+  assert.deepEqual(visitor.visibleActions, member.visibleActions);
+  const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
+  assert.match(app, /guestbook: \(\) => guestbook\.open\(\{ via: 'panel', compose: true \}\)/);
+});
+
+test('build starts with deliberate navigation and opens only the appropriate real list', () => {
+  for (const [member, advance] of [[false, true], [true, true], [false, false]]) {
+    let state = { room: 'lobby', mode: 'normal', member };
+    const calls = [];
+    let click;
+    const root = { querySelector: () => ({}), addEventListener: (_, fn) => { click = fn; } };
+    createArrivalUI({ root, read: () => state, actions: {
+      run: c => { calls.push(c); if (advance && c === 'go to workshop') state = { ...state, room: 'workshop' }; },
+    } });
+    click({ target: { closest: () => ({ dataset: { arrivalAction: 'build' } }) } });
+    assert.deepEqual(calls, advance ? ['go to workshop', member ? 'projects' : 'needs'] : ['go to workshop']);
+  }
 });

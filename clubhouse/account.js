@@ -41,7 +41,7 @@ export function takeGuestbookReturn(storage, result, now = Date.now()) {
 }
 
 export function createAccount({
-  loadClient = () => import('/assets/js/supabaseClient.js?v=20261228g'),
+  loadClient = () => import('/assets/js/supabaseClient.js?v=20261228h'),
   win = window,
 } = {}) {
   let client = null;

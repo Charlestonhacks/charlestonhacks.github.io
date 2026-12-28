@@ -3,7 +3,7 @@
  * No profile, storage, analytics or extra network requests. Public services
  * remain reachable before a visitor answers the game's name prompt.
  */
-export function arrivalView({ room, mode, eventHandoff = false, events = null }) {
+export function arrivalView({ room, mode, eventHandoff = false, events = null, member = false }) {
   if (eventHandoff || !['porch', 'lobby'].includes(room) ||
       !(mode === 'normal' || (room === 'porch' && mode === 'name'))) return null;
   const porch = room === 'porch';
@@ -12,9 +12,17 @@ export function arrivalView({ room, mode, eventHandoff = false, events = null })
   const eligible = upcoming.filter(e => e && !e.recent && e.title && e.when);
   const event = eligible.find(e => e.isCharlestonHacks) || eligible[0];
   return {
-    title: porch ? 'HOST · Welcome to the Clubhouse' : 'HOST · News & events',
+    title: porch ? 'HOST · Welcome to the Clubhouse' : 'HOST · Join in',
     exploration: porch ? (mode === 'name' ? 'Enter as guest' : 'Enter the lobby') : '',
-    visibleActions: porch ? ['explore', 'meet', 'events'] : ['events', 'newsletters', 'guestbook'],
+    visibleActions: porch ? ['explore', 'meet', 'events'] : ['guestbook', 'build', 'events', 'newsletters'],
+    labels: porch ? { explore: mode === 'name' ? 'Enter as guest' : 'Enter the lobby', meet: 'Connect', events: "What's happening" } : {
+      guestbook: 'Say hello', build: 'Find something to build', events: 'Attend an event', newsletters: 'Read newsletters',
+    },
+    hints: porch ? {} : {
+      guestbook: member ? 'Introduce yourself or ask a question' : 'Guestbook · member sign-in',
+      build: member ? 'Browse real projects' : 'Browse public community needs',
+      events: 'See dates and RSVP links',
+    },
     event: !porch && event ? 'On the calendar: ' + event.title + ' · ' + event.when : '',
   };
 }
@@ -25,7 +33,6 @@ export function createArrivalUI({ root, read, actions }) {
   const get = selector => root.querySelector(selector);
   const title = get('[data-arrival-title]');
   const prompt = get('[data-arrival-prompt]');
-  const explore = get('[data-arrival-action="explore"]');
   const buttons = ['explore', 'meet', 'events', 'build', 'newsletters', 'guestbook']
     .map(action => [action, get('[data-arrival-action="' + action + '"]')]);
   const event = get('[data-arrival-event]');
@@ -40,14 +47,24 @@ export function createArrivalUI({ root, read, actions }) {
     if (!view) return;
     title.textContent = view.title;
     if (prompt) prompt.hidden = true;
-    for (const [action, button] of buttons) if (button) button.hidden = !view.visibleActions.includes(action);
-    if (explore && view.exploration) explore.textContent = view.exploration;
-    const eventsButton = get('[data-arrival-action="events"]');
-    if (eventsButton) eventsButton.textContent = view.exploration ? "What's happening" : 'Find events';
-    const meet = get('[data-arrival-action="meet"]');
-    if (meet) meet.textContent = 'Connect';
-    event.hidden = !view.event;
-    event.textContent = view.event;
+    root.setAttribute?.('data-engagement-view', view.exploration ? 'porch' : 'lobby');
+    for (const [action, button] of buttons) {
+      if (!button) continue;
+      button.hidden = !view.visibleActions.includes(action);
+      if (button.hidden) continue;
+      const label = button.querySelector?.('[data-arrival-label]');
+      const hint = button.querySelector?.('[data-arrival-hint]');
+      if (label) label.textContent = view.labels[action];
+      else button.textContent = view.labels[action]; // older cached HTML
+      if (hint) {
+        hint.textContent = view.hints[action] || '';
+        hint.hidden = !view.hints[action];
+      }
+    }
+    if (event) {
+      event.hidden = !view.event;
+      event.textContent = view.event;
+    }
   }
 
   root.addEventListener('click', e => {
@@ -59,6 +76,14 @@ export function createArrivalUI({ root, read, actions }) {
     else if (action === 'meet') actions.guide('connection');
     else if (action === 'newsletters') actions.newsletters();
     else if (action === 'guestbook') actions.guestbook();
+    else if (action === 'build') {
+      // The explicit click opens a real destination, not a fictional task.
+      actions.run('go to workshop');
+      const current = read();
+      if (current.room === 'workshop' && current.mode === 'normal' && !current.eventHandoff) {
+        actions.run(current.member ? 'projects' : 'needs');
+      }
+    }
     else if (action === 'explore') {
       // A deliberate entry uses the existing onboarding path; other shortcuts
       // never answer the name or interests prompt.

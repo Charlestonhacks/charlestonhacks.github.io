@@ -366,6 +366,28 @@ def main():
         assert page.locator('#out .event-conversation').count() == 1
         assert page.locator('#eventReturnCard').count() == 0 and not archive_attempts
         print('PASS ordinary Lounge visit: existing transcript, no pinned Nearify card or archive lookup')
+        # Exercise real first-action destinations without signing in or writing anything.
+        page.fill('#cmd', 'EAST')
+        page.press('#cmd', 'Enter')
+        rail = page.locator('#arrivalRail')
+        rail.wait_for(state='visible')
+        assert 'Join in' in rail.locator('summary').inner_text()
+        assert rail.locator('button[data-arrival-action]:visible').count() == 4
+        assert rail.locator('[data-arrival-action="build"]').inner_text().find('Browse public community needs') >= 0
+        rail.locator('[data-arrival-action="guestbook"]').click()
+        guestbook = page.locator('#guestbook')
+        guestbook.wait_for(state='visible')
+        assert guestbook.locator('#gbText').is_hidden()
+        guestbook.get_by_role('button', name='Close the Guestbook').click()
+        rail.locator('[data-arrival-action="events"]').click()
+        page.locator('#deskCalendar').wait_for(state='visible')
+        page.locator('#deskClose').click()
+        page.locator('body.desk-open').wait_for(state='detached')
+        rail.locator('[data-arrival-action="build"]').click()
+        page.locator('#out', has_text='THE PEGBOARD · real community problems looking for help').wait_for()
+        assert_location(page, 'The Workshop', 'Workshop')
+        print('PASS first meaningful action: guestbook access gate, calendar, and public needs from Lobby')
+
         ctx.close()
 
         # Both tabs use the same real localStorage, with genuine storage events.

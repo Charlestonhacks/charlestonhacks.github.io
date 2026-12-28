@@ -688,3 +688,22 @@ body.bb-open { overflow: hidden; }
 .desk-category[open] > summary { color: var(--ink); }
 #deskGuide > .desk-sec { margin-top: 12px; }
 @media (max-width: 420px) { .host-modes .host-mode { padding: 6px 3px; font-size: 18px; } }
+
+/* Meaningful first action: three real paths, one quiet reading link. */
+.arrival-rail[data-engagement-view="lobby"] .arrival-actions {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 7px;
+}
+.arrival-rail[data-engagement-view="lobby"] .arrival-actions button {
+  min-height: 54px; text-align: left; padding: 6px 9px; overflow-wrap: anywhere;
+}
+.arrival-action-hint { display: block; margin-top: 3px; color: var(--dim); font-size: 16px; line-height: 1.15; }
+.arrival-rail[data-engagement-view="lobby"] .arrival-actions .arrival-secondary {
+  grid-column: 1 / -1; min-height: 44px; justify-self: start; padding: 4px 6px; text-decoration: underline;
+  background: transparent; border-color: transparent; font-size: 17px;
+}
+.arrival-rail summary:focus-visible, .arrival-actions button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+@media (max-width: 540px) {
+  .arrival-rail[data-engagement-view="lobby"] .arrival-actions { grid-template-columns: 1fr; gap: 4px; }
+  .arrival-rail[data-engagement-view="lobby"] .arrival-actions button { min-height: 44px; padding: 4px 8px; }
+  .arrival-action-hint { margin-top: 1px; }
+}
