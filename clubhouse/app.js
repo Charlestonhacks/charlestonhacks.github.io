@@ -3,29 +3,29 @@
  * Renders the Clubhouse game, side panel and sound. Wires real-data adapters.
  */
 
-import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261228d';
-import { createReal, safeHttps } from './real.js?v=20261228d';
-import { createPresenceUI } from './presence-ui.js?v=20261228d';
-import { createPresenceStory } from './presence-story.js?v=20261228d';
-import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261228d';
-import { createCoop, COOP_ENABLED } from './coop.js?v=20261228d';
-import { createWorkshopUI } from './workshop-ui.js?v=20261228d';
-import { createYarnWall } from './yarnwall-view.js?v=20261228d';
-import { createBulletinBoardView } from './bulletinboard-view.js?v=20261228d';
-import { createGuestbook } from './guestbook-view.js?v=20261228d';
-import { createAnalytics, identityExcluded } from './analytics.js?v=20261228d';
-import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228d';
-import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228d';
-import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228d';
-import { desk } from './desk-boot.js?v=20261228d';
-import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228d';
-import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228d';
-import { createTheremin } from './theremin.js?v=20261228d';
-import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261228d';
-import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261228d';
-import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228d';
-import { createNewsletterDesk } from './newsletter-editor.js?v=20261228d';
-import { createTrophyCase } from './trophies.js?v=20261228d';
+import { createGame, DOORS, CHARACTER_MARK, CHARACTERS } from './engine.js?v=20261228e';
+import { createReal, safeHttps } from './real.js?v=20261228e';
+import { createPresenceUI } from './presence-ui.js?v=20261228e';
+import { createPresenceStory } from './presence-story.js?v=20261228e';
+import { createSocialUI, realNode as realNodeFor } from './social-ui.js?v=20261228e';
+import { createCoop, COOP_ENABLED } from './coop.js?v=20261228e';
+import { createWorkshopUI } from './workshop-ui.js?v=20261228e';
+import { createYarnWall } from './yarnwall-view.js?v=20261228e';
+import { createBulletinBoardView } from './bulletinboard-view.js?v=20261228e';
+import { createGuestbook } from './guestbook-view.js?v=20261228e';
+import { createAnalytics, identityExcluded } from './analytics.js?v=20261228e';
+import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228e';
+import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228e';
+import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228e';
+import { desk } from './desk-boot.js?v=20261228e';
+import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228e';
+import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228e';
+import { createTheremin } from './theremin.js?v=20261228e';
+import { createSoundtrack, soundtrackChoice, STYLE_VOICE, VOICES } from './sound-lab.js?v=20261228e';
+import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=20261228e';
+import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228e';
+import { createNewsletterDesk } from './newsletter-editor.js?v=20261228e';
+import { createTrophyCase } from './trophies.js?v=20261228e';
 import { createArrivalUI } from './arrival-ui.js?v=20261228e';
 
 const $ = (s) => document.querySelector(s);
@@ -574,13 +574,13 @@ newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
   refreshPublicSources: () => real.refreshNewsletterSources(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228d')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228d')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
   onChange: () => renderTrophies(),
 });
 let lastTrophyView, lastTrophyIdentity;
@@ -662,7 +662,7 @@ const coop = createCoop({
 const workshopUI = createWorkshopUI({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228d')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
   presence: () => presenceUI,
   social: () => socialUI,
   lastIdea: () => (game.state.flags && game.state.flags.lastIdea) || '',
@@ -673,7 +673,7 @@ const workshopUI = createWorkshopUI({
 });
 // The Yarn Wall: fictional friendships and accepted Innovation Engine connections (yarnwall-view.js).
 const yarnWall = createYarnWall({
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228d')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
   identity: () => real.identity(),
   game: () => ({ characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })), yarn: game.state.yarn || {}, room: game.state.room }),
   run: (c) => run(c),
@@ -682,7 +682,7 @@ const yarnWall = createYarnWall({
 const guestbook = createGuestbook({
   append,
   identity: () => real.identity(),
-  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228d')).supabase,
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228e')).supabase,
   run: (c) => run(c),
   onSignIn: () => showSignIn(true),
   onEvent: count,
