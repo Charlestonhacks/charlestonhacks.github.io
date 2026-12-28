@@ -63,8 +63,8 @@ test('arrival rail is initially hidden, collapsible and outside the adventure lo
   assert.match(html, /<details id="arrivalRail"[^>]* open hidden>[\s\S]*?<\/details>\s*<div id="out"/);
   assert.match(app, /arrivalUI\.render\(\)/);
   assert.match(app, /newsletters: \(\) => bulletinBoard\.open\(\)/);
-  assert.match(html, /clubhouse\.css\?v=20261228f/);
-  assert.match(html, /app\.js\?v=20261228f/);
+  assert.match(html, /clubhouse\.css\?v=20261228g/);
+  assert.match(html, /app\.js\?v=20261228g/);
 });
 
 test('older cached HTML without arrival rail remains usable', () => {
