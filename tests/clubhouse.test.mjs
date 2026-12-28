@@ -7,7 +7,7 @@ import { createGame, CHARACTERS, CHARACTER_MARK, DOORS, MAX_POINTS, TREASURES } 
 import { safeHttps, validNeed, validNews, identityFrom, nearifyLabel, nearifyEventRef, nearifyEventAction, nearifyHandoff, eventHandoffFragment, rememberWorkspaceEvent, takeWorkspaceEvent, eventConversation, isNewsletterInfrastructureUpdate, isSubstantiveCommunityBuild } from '../clubhouse/real-core.js';
 import { archivedEventCard, loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff, isCharlestonHacksEvent as archivePartnerEvent } from '../clubhouse/nearify-archive.js';
 import { parse as parseWorkshop, unclaimedProjects } from '../clubhouse/workshop.js';
-import { buildAmaPrompt, safeNewsletterLink, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
+import { buildAmaPrompt, safeNewsletterLink, canonicalNewsletterUrl, filterPreviouslyPublishedStories, validDevpostProject, isNewsletterEventInWindow, NEWSLETTER_EVENT_WINDOW_DAYS, curateNewsletterSources } from '../clubhouse/newsletter-editor.js';
 import { normalizeNewsletterItems, validateNewsletterDraft, buildNewsletterPrompt } from '../supabase/functions/newsletter-generate/core.js';
 import { createNewsletterHandler } from '../supabase/functions/newsletter-generate/handler.js';
 import { collectRegionalNews } from '../supabase/functions/newsletter-regional-sources/core.js';
@@ -1167,7 +1167,7 @@ test('newsletter Gemini prompt treats source material as data and protects Ama v
   assert.match(prompt, /one clear centerpiece/);
   assert.match(prompt, /Do not repeat the lead headline/);
   assert.match(prompt, /Two outlets repeating one press release are not two independent developments/);
-  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);
+  assert.match(prompt, /do not imply local hiring, job creation, adoption, or impact/);\n  assert.match(prompt, /Verify geography as carefully as the company name/);
   assert.match(prompt, /https:\/\/devpost.com\/software\/project/);
 });
 
@@ -1639,4 +1639,17 @@ test('Member Desk does not duplicate account controls or event previews from the
  assert.doesNotMatch(html, /deskAcctH|deskWho|deskSignin|deskSignoutRow|id="nextEvent"/);
  assert.doesNotMatch(ui, /renderAccount\(|deskSignout/);
  assert.doesNotMatch(app, /\$\('#nextEvent'\)|hostBriefing\(/);
+});
+
+test('published story history suppresses repeats by canonical URL and title while allowing service notices', () => {
+ const source=[
+  {type:'News',title:'Serval opens Charleston office',url:'https://example.com/serval?utm_source=mail'},
+  {type:'News',title:'Serval opens Charleston office',url:'https://different.example/reprint'},
+  {type:'News',title:'New robotics lab opens',url:'https://example.com/robotics'},
+  {type:'Event',title:'Talks on Tap',url:'https://meetup.com/event/1'},
+  {type:'From the Unclaimed',title:'Need a designer',url:'https://charlestonhacks.com/need/1'},
+ ];
+ const history=[{canonical_url:'https://example.com/serval',title:'Serval opens Charleston office'}];
+ assert.equal(canonicalNewsletterUrl('https://example.com/serval/?utm_campaign=x'),'https://example.com/serval');
+ assert.deepEqual(filterPreviouslyPublishedStories(source,history).map(x=>x.title),['New robotics lab opens','Talks on Tap','Need a designer']);
 });
