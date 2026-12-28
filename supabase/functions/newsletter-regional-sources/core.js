@@ -85,7 +85,9 @@ export async function collectRegionalNews(fetchPage, now = Date.now()) {
   const results = await Promise.all(SOURCES.map(async (source) => {
     try {
       const listing = await readPage(fetchPage, source.url);
-      const links = articleLinks(listing, source).slice(0,4);
+      // Some publisher pages pin older features above recent reporting. Inspect
+      // a wider candidate set, then let publication dates determine the result.
+      const links = articleLinks(listing, source).slice(0,12);
       const articles = await Promise.all(links.map(async (link) => {
         try { return articleRecord(await readPage(fetchPage, link.url), link, source, now); }
         catch { return null; }
