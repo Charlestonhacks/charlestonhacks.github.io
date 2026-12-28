@@ -722,7 +722,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   }
   function enter(to) {
     S.room = to; S.flags.dark = 0;
-    if (['porch', 'lounge'].includes(to)) arrival(); else look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
+    if (['porch', 'lobby', 'lounge'].includes(to)) arrival(); else look(!S.flags['seen_' + to] || S.verbose); S.flags['seen_' + to] = 1;
     if (to === 'roof') award('roof');
     if (to === 'cellar' && lit()) award('cellar');
     return true;
