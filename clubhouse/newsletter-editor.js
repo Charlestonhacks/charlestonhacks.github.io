@@ -32,7 +32,7 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
   const date = sourceDate(n?.dateTime || n?.date);
   const summary = plain(n?.summary || n?.description);
   return plain(n?.title) && summary.length >= 120 && Number.isFinite(date) && date <= now + DAY && date >= now - NEWSLETTER_NEWS_WINDOW_DAYS * DAY && safeLink(n?.url);
- }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,4)
+ }).sort((a,b) => (newsRegionScore(b)-newsRegionScore(a)) || sourceDate(b.dateTime || b.date) - sourceDate(a.dateTime || a.date)).slice(0,6)
   .map(n => ({ id:'news:'+(n.url||n.title), type:'News', title:plain(n.title), detail:[n.region,n.publisher,n.date,plain(n.summary || n.description).slice(0,900)].filter(Boolean).join(' · '), url:safeLink(n.url) }));
  const activeNeeds = needs.filter(n => {
   const action = plain(n?.actionLabel);
@@ -58,8 +58,8 @@ export function curateNewsletterSources({ events = [], news = [], needs = [], gi
  // crowd out the others. These are candidate ceilings, not quotas: empty or thin
  // categories simply contribute nothing, and the editor can still deselect items.
  const groups=[
-  [...projects,...recentBuilds,...recentReleases].slice(0,4),
-  activeNeeds.slice(0,2),
+  [...projects,...recentBuilds,...recentReleases].slice(0,3),
+  activeNeeds.slice(0,1),
   recentNews.slice(0,4),
   upcoming.slice(0,2),
  ];
@@ -305,7 +305,7 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient,r
    subject.value=data.draft.subject;body.value=data.draft.body;
    if(factCheck)factCheck.textContent=(data.draft.factCheck||[]).map((x,i)=>(i+1)+'. '+x).join('\n')||'No additional fact-check notes returned.';
    save();
-   status.textContent='This week’s draft is ready. Review the facts and edit as needed. Changes save automatically on this device; nothing is published or sent.';
+   status.textContent='New draft generated from '+chosen.length+' refreshed source items'+(Number.isFinite(data.withheld)&&data.withheld>0?' ('+data.withheld+' previously published or unverifiable items withheld)':'')+'. Review the facts and edit as needed. Changes save automatically on this device; nothing is published or sent.';
   }catch(error){status.textContent=error?.message||'Newsletter generation is unavailable. Your current draft is unchanged.';}
   finally{setGenerationBusy(false);}
  });$(doc,'newsletterBody').addEventListener('input',scheduleSave);$(doc,'newsletterSubject').addEventListener('input',scheduleSave);
