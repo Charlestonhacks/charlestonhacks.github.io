@@ -67,7 +67,7 @@ export function filterPublished(items, history) {
   if(norm(item.title)===norm(prior.title)) return true;
   const incoming=norm(item.title+' '+item.detail).split(' ');
   const title=String(prior.title||'');
-  const names=(title.match(/[A-Z][A-Za-z0-9]{2,}/g)||[]).map(x=>x.toLowerCase()).filter(x=>!['charleston','county','south','carolina','office','headquarters'].includes(x));
+  const names=(title.match(/[A-Z][A-Za-z0-9]{2,}/g)||[]).map(x=>x.toLowerCase()).filter(x=>!['charleston','county','south','carolina','office','headquarters','new','york','austin','we'].includes(x));
   let host=''; try { host=new URL(prior.canonical_url).hostname.replace(/^www\./,'').split('.')[0].toLowerCase(); } catch {}
   const identity=[...names,...(host.length>=5&&!['governor','charleston','scbiz','scra','google','meetup'].includes(host)?[host]:[])];
   if(!identity.some(x=>incoming.includes(x))) return false;
