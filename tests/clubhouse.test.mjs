@@ -1256,6 +1256,34 @@ test('newsletter Gemini handler stops when the shared free-tier quota is exhaust
   assert.equal(providerCalls, 0);
 });
 
+test('newsletter Gemini provider quota returns a distinct error and releases the reserved app allowance', async () => {
+  const env = {
+    SUPABASE_URL: 'https://project.supabase.co', SUPABASE_ANON_KEY: 'public-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key', GEMINI_API_KEY: 'server-only-key',
+    DISCOVER_GEMINI_MODEL: 'gemini-3.5-flash-lite', DISCOVER_AI_ENABLED: 'true',
+    DISCOVER_AI_FREE_TIER_CONFIRMED: 'true',
+  };
+  let released = 0;
+  const handler = createNewsletterHandler({
+    env: (name) => env[name], authenticate: async () => 'member-id',
+    isEditor: async () => true, listPublishedHistory: async () => [],
+    reserve: async () => true, release: async () => { released++; return true; },
+    fetch: async () => new Response(JSON.stringify({
+      error: { message: 'Quota exceeded', details: [{ quotaId: 'requests-per-day', quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests' }] }
+    }), { status: 429, headers: { 'Content-Type': 'application/json' } }),
+  });
+  const response = await handler(new Request('https://project.supabase.co/functions/v1/newsletter-generate', {
+    method: 'POST',
+    headers: { Origin: 'https://charlestonhacks.com', Authorization: 'Bearer token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date: '2026-12-18', items: [{ type: 'News', title: 'A public story', url: 'https://example.org/story' }] }),
+  }));
+  const payload = await response.json();
+  assert.equal(response.status, 429);
+  assert.equal(payload.code, 'GEMINI_FREE_TIER_QUOTA_EXHAUSTED');
+  assert.match(payload.error, /did not use a CharlestonHacks AI request allowance/);
+  assert.equal(released, 1);
+});
+
 test('newsletter event candidates stay within a 90-day editorial window', () => {
  const now = Date.parse('2026-12-18T12:00:00Z');
  const event = (date) => ({ startDate: new Date(date).toISOString() });

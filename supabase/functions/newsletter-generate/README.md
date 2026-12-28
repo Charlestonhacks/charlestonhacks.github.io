@@ -11,7 +11,7 @@ This function generates an editable Ama newsletter draft from source items expli
 - Uses the existing `discover_reserve_ai` quota: up to 8 requests per member per UTC day, 150 requests total per UTC day, with a 15-second per-member interval. Newsletter generation and Discover share this quota.
 - The Google AI Studio project must remain unbilled. The confirmation flag is an owner attestation; it does not independently inspect Google Cloud Billing status.
 
-If Gemini returns a quota response, the editor tells the user to try later. It does not retry.
+The function distinguishes the shared CharlestonHacks AI allowance (APP_AI_QUOTA_EXHAUSTED) from Google's Gemini provider quota (GEMINI_FREE_TIER_QUOTA_EXHAUSTED). Provider quota details are logged in a bounded, structured form (model, provider message, quota IDs/metrics/dimensions) to help diagnose which Google quota is exhausted. The editor displays the server's specific error message. It does not retry or switch models. A provider 429 releases the failed request's shared application quota reservation; the per-member 15-second spacing remains in effect.
 
 ## Security and data boundaries
 

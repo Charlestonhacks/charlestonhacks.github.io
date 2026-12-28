@@ -296,10 +296,12 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient,r
    const {data,error}=await sb.functions.invoke('newsletter-generate',{body:{date:(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');})(),items:chosen.map(x=>({type:x.type,title:x.title,detail:x.detail||'',url:x.url||''}))}});
    if(error){
     const code=error.context?.status;
-    if(code===429)throw new Error('The free-tier daily limit has been reached. Try again later.');
+    let failure=null;
+    try{if(typeof error.context?.clone==='function')failure=await error.context.clone().json();}catch(_){}
+    if(code===429)throw new Error(failure?.error||'An AI request limit has been reached. Your current draft is unchanged.');
     if(code===404)throw new Error('The Gemini newsletter function is not deployed yet. The manual writing brief is still available.');
-    if(code===401||code===403)throw new Error('Please sign in again with an active CharlestonHacks member account.');
-    throw new Error('Gemini could not generate the issue. No paid fallback was attempted; your current draft is unchanged.');
+    if(code===401||code===403)throw new Error('Please sign in again with an active CharlestonHacks administrator account.');
+    throw new Error(failure?.error||'Gemini could not generate the issue. No paid fallback was attempted; your current draft is unchanged.');
    }
    if(!data?.draft?.subject||!data?.draft?.body)throw new Error('Gemini returned an incomplete draft. Your current draft is unchanged.');
    subject.value=data.draft.subject;body.value=data.draft.body;
