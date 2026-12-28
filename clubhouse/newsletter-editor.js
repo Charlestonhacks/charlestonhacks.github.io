@@ -142,7 +142,7 @@ export function canonicalNewsletterUrl(value){
 function newsletterEntityKeys(record){
  const keys=new Set();
  const title=plain(record?.title);
- for(const match of title.matchAll(/\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\\b/g)){
+ for(const match of title.matchAll(/\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\b/g)){
   const key=match[0].toLowerCase().replace(/[^a-z0-9]/g,'');
   if(key.length>=5)keys.add(key);
  }
