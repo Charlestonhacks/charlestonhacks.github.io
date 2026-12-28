@@ -142,12 +142,12 @@ export function canonicalNewsletterUrl(value){
 function newsletterEntityKeys(record){
  const keys=new Set();
  const title=plain(record?.title);
- for(const match of title.matchAll(/\\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\\b/g)){
+ for(const match of title.matchAll(/\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\\b/g)){
   const key=match[0].toLowerCase().replace(/[^a-z0-9]/g,'');
   if(key.length>=5)keys.add(key);
  }
  try{
-  const host=new URL(record?.canonical_url||record?.url).hostname.replace(/^www\\./,'');
+  const host=new URL(record?.canonical_url||record?.url).hostname.replace(/^www\./,'');
   const label=host.split('.')[0].toLowerCase();
   if(label.length>=5&&!['governor','charleston','scbiz','scra','google','meetup'].includes(label))keys.add(label);
  }catch(_){}
@@ -159,8 +159,9 @@ function samePreviouslyPublishedStory(item,prior,keys){
  const priorText=plain(prior?.title).toLowerCase().replace(/[^a-z0-9]+/g,' ');
  const entityMatch=[...keys].some(key=>text.split(' ').includes(key));
  if(!entityMatch)return false;
- const priorWords=new Set(priorText.split(' ').filter(x=>newsletterContextWords.has(x)));
- const incomingWords=new Set(text.split(' ').filter(x=>newsletterContextWords.has(x)));
+ const normalizeContext=x=>x==='offices'?'office':x;
+ const priorWords=new Set(priorText.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
+ const incomingWords=new Set(text.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
  return [...priorWords].some(x=>incomingWords.has(x));
 }
 export function filterPreviouslyPublishedStories(items=[],history=[]){
