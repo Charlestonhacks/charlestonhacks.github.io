@@ -571,6 +571,7 @@ const real = createReal({ onChange: (what) => {
 newsletterDesk = createNewsletterDesk({
   snapshot: () => ({ events: real.events(), news: real.news(), needs: real.needs(), github: real.github() }),
   identity: () => real.identity(),
+  refreshPublicSources: () => real.refreshNewsletterSources(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261221o')).supabase,
 });
 $('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
