@@ -127,7 +127,7 @@ export function createNewsletterHandler(deps) {
       // 150 total/day, and a 15-second per-member interval.
       const reserved = await deps.reserve(url, service, actor);
       if (reserved === null) return reply(origin, 503, { error: "AI usage limit is unavailable." });
-      if (!reserved) return reply(origin, 429, { error: "The shared daily free-tier AI limit has been reached. Try again later." });
+      if (!reserved) return reply(origin, 429, { code: "APP_AI_QUOTA_EXHAUSTED", error: "CharlestonHacks’ shared AI allowance has been reached. This is separate from Google’s Gemini quota; try again after the daily limit resets." });
 
       let result;
       try {
@@ -153,9 +153,35 @@ export function createNewsletterHandler(deps) {
         return reply(origin, 502, { error: "Gemini is temporarily unavailable. Your selected sources and draft are unchanged." });
       }
       if (!result.ok) {
+        if (result.status === 429) {
+          let providerError = null;
+          try { providerError = await result.clone().json(); } catch {}
+          const providerMessage = String(providerError?.error?.message || "").slice(0, 500);
+          const quotaDetails = Array.isArray(providerError?.error?.details)
+            ? providerError.error.details.filter((detail) => detail && typeof detail === "object")
+              .map((detail) => ({
+                quotaId: String(detail.quotaId || "").slice(0, 160),
+                quotaMetric: String(detail.quotaMetric || "").slice(0, 160),
+                quotaDimensions: detail.quotaDimensions && typeof detail.quotaDimensions === "object"
+                  ? detail.quotaDimensions : undefined,
+              })).slice(0, 5)
+            : [];
+          console.warn("Newsletter Gemini quota response", JSON.stringify({
+            model, status: result.status, message: providerMessage, quotaDetails,
+          }));
+          try {
+            const released = await deps.release(url, service, actor);
+            if (released !== true) console.warn("Newsletter Gemini quota reservation release failed");
+          } catch {
+            console.warn("Newsletter Gemini quota reservation release failed");
+          }
+          return reply(origin, 429, {
+            code: "GEMINI_FREE_TIER_QUOTA_EXHAUSTED",
+            error: "Google has temporarily exhausted the Gemini free-tier quota for this project. No draft was generated, and this failed attempt did not use a CharlestonHacks AI request allowance. Try again later.",
+          });
+        }
         console.warn("Newsletter Gemini HTTP status", result.status);
-        if (result.status === 429) return reply(origin, 429, { error: "Gemini's free-tier quota is temporarily exhausted. Try again later." });
-        return reply(origin, 502, { error: "Gemini could not generate this issue. No paid fallback was attempted." });
+        return reply(origin, 502, { code: "GEMINI_GENERATION_FAILED", error: "Gemini could not generate this issue. No paid fallback was attempted." });
       }
 
       try {
