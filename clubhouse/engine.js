@@ -1364,7 +1364,8 @@ Not here yet:
 
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
-    out('Explore as a guest. Characters are fictional; community services are real. [[REAL|real]] · [[FEEDBACK|feedback]]', 'amb');
+    out('Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
+    out('Explore as a guest. Characters are fictional; community services are real. [[REAL|real]]. Member Desk is in the lobby: [[DESK|desk]].', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]].' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) out(`Welcome back, ${S.name}.`);
     io.hostGreeting?.();
