@@ -1,4 +1,4 @@
-import { isSubstantiveCommunityBuild } from './real-core.js?v=20261228b';
+import { isSubstantiveCommunityBuild } from './real-core.js?v=20261228c';
 /**
  * Draft-only Clubhouse newsletter workspace. Reads public snapshots from real.js.
  * Local browser draft only: no publishing, Mailchimp calls, or subscriber access.
@@ -139,13 +139,40 @@ export function canonicalNewsletterUrl(value){
  const safe=safeLink(value);if(!safe)return '';
  try{const url=new URL(safe);for(const key of [...url.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key))url.searchParams.delete(key);url.hash='';url.pathname=url.pathname.replace(/\/$/,'')||'/';return url.href;}catch(_){return '';}
 }
+function newsletterEntityKeys(record){
+ const keys=new Set();
+ const title=plain(record?.title);
+ for(const match of title.matchAll(/\b(?:[A-Z][a-z]{2,}[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Za-z0-9]*)\b/g)){
+  const key=match[0].toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(key.length>=5)keys.add(key);
+ }
+ try{
+  const host=new URL(record?.canonical_url||record?.url).hostname.replace(/^www\./,'');
+  const label=host.split('.')[0].toLowerCase();
+  if(label.length>=5&&!['governor','charleston','scbiz','scra','google','meetup'].includes(label))keys.add(label);
+ }catch(_){}
+ return keys;
+}
+const newsletterContextWords=new Set(['office','offices','headquarters','operations','center','facility','charleston','lowcountry','morrison','yard','east','bay','county','selects','opening','opens','first']);
+function samePreviouslyPublishedStory(item,prior,keys){
+ const text=plain([item?.title,item?.detail].join(' ')).toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ const priorText=plain(prior?.title).toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ const entityMatch=[...keys].some(key=>text.split(' ').includes(key));
+ if(!entityMatch)return false;
+ const normalizeContext=x=>x==='offices'?'office':x;
+ const priorWords=new Set(priorText.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
+ const incomingWords=new Set(text.split(' ').map(normalizeContext).filter(x=>newsletterContextWords.has(x)));
+ return [...priorWords].some(x=>incomingWords.has(x));
+}
 export function filterPreviouslyPublishedStories(items=[],history=[]){
  const urls=new Set(history.map(x=>canonicalNewsletterUrl(x?.canonical_url)).filter(Boolean));
  const titles=new Set(history.map(x=>plain(x?.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()).filter(Boolean));
+ const priorEntities=history.map(record=>({record,keys:newsletterEntityKeys(record)}));
  return items.filter(item=>{
   if(item.type==='Event'||item.type==='From the Unclaimed')return true;
   const url=canonicalNewsletterUrl(item.url),title=plain(item.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  return !(url&&urls.has(url))&&!(title&&titles.has(title));
+  if((url&&urls.has(url))||(title&&titles.has(title)))return false;
+  return !priorEntities.some(({record,keys})=>samePreviouslyPublishedStory(item,record,keys));
  });
 }
 
