@@ -199,7 +199,22 @@ export function createNewsletterDesk({doc=document,snapshot,identity,getClient,r
  $(doc,'newsletterGenerate').addEventListener('click',async()=>{
   const who=identity();
   if(!who||who.state!=='member'||!who.isAdmin){status.textContent='Newsletter generation is limited to CharlestonHacks administrators.';return;}
-  // Rebuild from the latest feed snapshot. The editor can open before the async
+  // Always collect a fresh source snapshot immediately before generating an issue.
+  // This prevents last week's editor snapshot from silently becoming this week's input.
+  setGenerationBusy(true);
+  status.textContent='Ama is refreshing public sources before writing this week’s issue…';
+  try {
+   await Promise.all([
+    typeof refreshPublicSources==='function'?refreshPublicSources():Promise.resolve(),
+    refreshRegionalNews()
+   ]);
+  } catch (_) {
+   // Individual source loaders expose unavailable states; do not block the
+   // editor from using other successfully refreshed public sources.
+  } finally {
+   setGenerationBusy(false);
+  }
+  // Rebuild from the refreshed snapshot. The editor can open before the async
   // public feeds finish loading, so never treat that first empty snapshot as final.
   renderSources();
   const feedsLoading=()=>['events','news','needs','github'].some(key=>snapshot()?.[key]?.status==='loading')||regionalStatus==='loading';
