@@ -1,12 +1,13 @@
 /** Public, allowlisted regional tech-news discovery. No article bodies are retained. */
 const SOURCES = [
+  { publisher: 'The College Today', region: 'Charleston / Lowcountry', url: 'https://today.charleston.edu/all-news/', host: 'today.charleston.edu', priority: 3, articlePath: /^\/20\d{2}\/\d{2}\/\d{2}\/[a-z0-9-]+\/?$/i },
   { publisher: 'Charleston Digital', region: 'Charleston', url: 'https://www.charlestondigital.com/news', host: 'www.charlestondigital.com', priority: 3 },
   { publisher: 'Charleston Business Report', region: 'Charleston / Lowcountry', url: 'https://chsbusinessreport.com/section/technology', host: 'chsbusinessreport.com', priority: 3 },
   { publisher: 'SCBIZ', region: 'South Carolina', url: 'https://scbiz.com/category/technology-innovation/', host: 'scbiz.com', priority: 2 },
   { publisher: 'South Carolina Research Authority', region: 'South Carolina', url: 'https://scra.org/stay-connected/news/', host: 'scra.org', priority: 1, articlePath: /^\/[a-z0-9-]{30,}\/$/i },
   { publisher: 'South Carolina Department of Commerce', region: 'South Carolina', url: 'https://www.sccommerce.com/newsroom/all', host: 'www.sccommerce.com', priority: 1, articlePath: /^\/newsroom\/[a-z0-9-]{20,}\/?$/i },
 ];
-const TOPICS = /\b(ai|artificial intelligence|software|startup|technology|tech company|cybersecurity|cyber|robotics|medtech|health tech|biomedical|research|innovation|engineering|data center|cloud|automation|digital|venture|funding|investment|semiconductor|manufacturing|energy technology|workforce|technology jobs)\b/i;
+const TOPICS = /\b(ai|artificial intelligence|software|startup|technology|tech company|cybersecurity|cyber|robotics|medtech|health tech|biomedical|research|innovation|engineering|data center|cloud|automation|digital|venture|funding|investment|semiconductor|manufacturing|energy technology|workforce|technology jobs|game programming|video game|student entrepreneur|student-entrepreneur|caregiver tool)\b/i;
 const LOCAL = /\b(charleston|lowcountry|north charleston|summerville|berkeley county|dorchester county|musc|college of charleston|citadel)\b/i;
 // Mount Pleasant is ambiguous; require explicit South Carolina context for Microsoft data-center claims.
 function ambiguousMountPleasantDataCenter(title, summary) {
@@ -56,7 +57,15 @@ function publishedDate(html) {
   return textual ? Date.parse(textual) : NaN;
 }
 function articleRecord(html, link, source, now) {
-  const summary = meta(html, 'og:description') || meta(html, 'description') || meta(html, 'twitter:description');
+  let summary = meta(html, 'og:description') || meta(html, 'description') || meta(html, 'twitter:description');
+  // A publisher may use a very short metadata teaser. For the allowlisted
+  // College Today only, take a bounded excerpt from the article itself.
+  if (summary.length < 120 && source.host === 'today.charleston.edu') {
+    const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] || '';
+    const paragraphs = [...article.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map(match => clean(match[1])).filter(p => p.length >= 80).slice(0, 3);
+    if (paragraphs.length) summary = [summary, ...paragraphs].filter(Boolean).join(' ').slice(0, 650);
+  }
   const date = publishedDate(html);
   if (summary.length < 120 || !Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) return null;
   if (!TOPICS.test(link.title + ' ' + summary) || ambiguousMountPleasantDataCenter(link.title, summary)) return null;

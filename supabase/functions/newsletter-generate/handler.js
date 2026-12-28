@@ -2,6 +2,8 @@ import {
   buildNewsletterPrompt,
   normalizeNewsletterItems,
   validateNewsletterDraft,
+  validateNewsletterSources,
+  filterPreviouslyPublishedStories,
 } from "./core.js";
 
 export const FREE_TEXT_MODELS = new Set([
@@ -58,30 +60,7 @@ async function readBody(req) {
   } catch { return null; }
 }
 
-export function filterPublished(items, history) {
- const context = new Set(['office','offices','headquarters','operations','center','facility','charleston','lowcountry','morrison','yard','east','bay','county','selects','opening','opens','first']);
- const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
- const canonical = s => { try { const u=new URL(s); if(u.protocol!=='https:') return ''; for(const k of [...u.searchParams.keys()]) if(/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(k)) u.searchParams.delete(k); u.hash=''; u.pathname=u.pathname.replace(/\/$/,'')||'/'; return u.href; } catch { return ''; } };
- const isRepeat = item => history.some(prior => {
-  if(canonical(item.url) && canonical(item.url)===canonical(prior.canonical_url)) return true;
-  if(norm(item.title)===norm(prior.title)) return true;
-  const incoming=norm(item.title+' '+item.detail).split(' ');
-  const title=String(prior.title||'');
-  const names=(title.match(/[A-Z][A-Za-z0-9]{2,}/g)||[]).map(x=>x.toLowerCase()).filter(x=>!['charleston','county','south','carolina','office','headquarters','new','york','austin','we'].includes(x));
-  let host=''; try { host=new URL(prior.canonical_url).hostname.replace(/^www\./,'').split('.')[0].toLowerCase(); } catch {}
-  const identity=[...names,...(host.length>=5&&!['governor','charleston','scbiz','scra','google','meetup'].includes(host)?[host]:[])];
-  if(!identity.some(x=>incoming.includes(x))) return false;
-  const priorWords=norm(title).split(' ').map(x=>x==='offices'?'office':x).filter(x=>context.has(x));
-  const incomingWords=incoming.map(x=>x==='offices'?'office':x).filter(x=>context.has(x));
-  return priorWords.some(x=>incomingWords.includes(x));
- });
- return items.filter(item => {
-  if(['Event','From the Unclaimed'].includes(item.type)) return true;
-  const text=norm(item.title+' '+item.detail);
-  const ambiguous=/microsoft/.test(text) && /(data center|data centre|hyperscale)/.test(text) && /mount pleasant/.test(text) && !/(south carolina|mount pleasant sc|sc 29\d{3})/.test(text);
-  return !ambiguous && !isRepeat(item);
- });
-}
+export const filterPublished = filterPreviouslyPublishedStories;
 
 export function createNewsletterHandler(deps) {
   return async (req) => {
@@ -191,7 +170,7 @@ export function createNewsletterHandler(deps) {
         const text = candidate.content.parts.filter((part) => !part.thought)
           .map((part) => part.text || "").join("");
         const draft = validateNewsletterDraft(JSON.parse(text));
-        if (!draft) return reply(origin, 502, { error: "Gemini's response did not pass newsletter checks. Your existing draft is unchanged." });
+        if (!draft || !validateNewsletterSources(draft, items, history)) return reply(origin, 502, { error: "Gemini's response lacks selected story links or did not pass newsletter checks. Your existing draft is unchanged." });
         return reply(origin, 200, { source: "gemini-free", draft, withheld: normalized.length - items.length });
       } catch {
         return reply(origin, 502, { error: "Gemini returned an unreadable draft. Your existing draft is unchanged." });
