@@ -12,10 +12,9 @@ export function arrivalView({ room, mode, eventHandoff = false, events = null })
   const eligible = upcoming.filter(e => e && !e.recent && e.title && e.when);
   const event = eligible.find(e => e.isCharlestonHacks) || eligible[0];
   return {
-    title: porch ? 'HOST · Welcome to the Clubhouse' : 'HOST · Around the Clubhouse',
-    prompt: porch ? 'What brings you here today?' : 'What would you like to do next?',
-    exploration: porch ? (mode === 'name' ? 'Enter as guest' : 'Enter the lobby') : 'Explore rooms',
-    showGuestbook: !porch,
+    title: porch ? 'HOST · Welcome to the Clubhouse' : 'HOST · News & events',
+    exploration: porch ? (mode === 'name' ? 'Enter as guest' : 'Enter the lobby') : '',
+    visibleActions: porch ? ['explore', 'meet', 'events'] : ['events', 'newsletters', 'guestbook'],
     event: !porch && event ? 'On the calendar: ' + event.title + ' · ' + event.when : '',
   };
 }
@@ -27,7 +26,8 @@ export function createArrivalUI({ root, read, actions }) {
   const title = get('[data-arrival-title]');
   const prompt = get('[data-arrival-prompt]');
   const explore = get('[data-arrival-action="explore"]');
-  const guestbook = get('[data-arrival-action="guestbook"]');
+  const buttons = ['explore', 'meet', 'events', 'build', 'newsletters', 'guestbook']
+    .map(action => [action, get('[data-arrival-action="' + action + '"]')]);
   const event = get('[data-arrival-event]');
   let key = null;
 
@@ -39,9 +39,13 @@ export function createArrivalUI({ root, read, actions }) {
     root.hidden = !view;
     if (!view) return;
     title.textContent = view.title;
-    prompt.textContent = view.prompt;
-    explore.textContent = view.exploration;
-    guestbook.hidden = !view.showGuestbook;
+    if (prompt) prompt.hidden = true;
+    for (const [action, button] of buttons) if (button) button.hidden = !view.visibleActions.includes(action);
+    if (explore && view.exploration) explore.textContent = view.exploration;
+    const eventsButton = get('[data-arrival-action="events"]');
+    if (eventsButton) eventsButton.textContent = view.exploration ? "What's happening" : 'Find events';
+    const meet = get('[data-arrival-action="meet"]');
+    if (meet) meet.textContent = 'Connect';
     event.hidden = !view.event;
     event.textContent = view.event;
   }
@@ -50,21 +54,17 @@ export function createArrivalUI({ root, read, actions }) {
     const action = e.target.closest('[data-arrival-action]')?.dataset.arrivalAction;
     const state = read();
     const view = arrivalView(state);
-    if (!view) return;
+    if (!view || !view.visibleActions.includes(action)) return;
     if (action === 'events') actions.events();
     else if (action === 'meet') actions.guide('connection');
-    else if (action === 'build') actions.guide('creation');
     else if (action === 'newsletters') actions.newsletters();
-    else if (action === 'guestbook' && view.showGuestbook) actions.guestbook();
+    else if (action === 'guestbook') actions.guestbook();
     else if (action === 'explore') {
-      if (state.room === 'lobby') actions.guide('exploration');
-      else {
-        // A deliberate Enter as guest choice uses the existing onboarding path;
-        // other shortcuts never answer the name or interests prompt.
-        if (state.mode === 'name') actions.run('enter');
-        const current = read();
-        if (current.mode === 'normal' && current.room === 'porch') actions.run('n');
-      }
+      // A deliberate entry uses the existing onboarding path; other shortcuts
+      // never answer the name or interests prompt.
+      if (state.mode === 'name') actions.run('enter');
+      const current = read();
+      if (current.mode === 'normal' && current.room === 'porch') actions.run('n');
     }
   });
   return { render };
