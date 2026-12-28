@@ -57,7 +57,15 @@ function publishedDate(html) {
   return textual ? Date.parse(textual) : NaN;
 }
 function articleRecord(html, link, source, now) {
-  const summary = meta(html, 'og:description') || meta(html, 'description') || meta(html, 'twitter:description');
+  let summary = meta(html, 'og:description') || meta(html, 'description') || meta(html, 'twitter:description');
+  // A publisher may use a very short metadata teaser. For the allowlisted
+  // College Today only, take a bounded excerpt from the article itself.
+  if (summary.length < 120 && source.host === 'today.charleston.edu') {
+    const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] || '';
+    const paragraphs = [...article.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map(match => clean(match[1])).filter(p => p.length >= 80).slice(0, 3);
+    if (paragraphs.length) summary = [summary, ...paragraphs].filter(Boolean).join(' ').slice(0, 650);
+  }
   const date = publishedDate(html);
   if (summary.length < 120 || !Number.isFinite(date) || date > now + DAY || date < now - 120 * DAY) return null;
   if (!TOPICS.test(link.title + ' ' + summary) || ambiguousMountPleasantDataCenter(link.title, summary)) return null;

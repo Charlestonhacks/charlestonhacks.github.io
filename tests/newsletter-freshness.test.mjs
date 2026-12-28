@@ -57,10 +57,11 @@ test('regional discovery includes College Today student projects with dated arti
   const result = await collectRegionalNews(async input => {
     const u = String(input);
     if (u === 'https://today.charleston.edu/all-news/') return new Response('<a href="'+url+'">Students build a cooking video game</a>');
-    if (u === url) return new Response('<meta property="og:description" content="College of Charleston students made a cooking video game as part of a class. They collaborated with a local chef and developed an original controller for the game."><meta property="article:published_time" content="2026-12-14T12:00:00Z">');
+    if (u === url) return new Response('<meta property="og:description" content="Students built a cooking video game."><meta property="article:published_time" content="2026-12-14T12:00:00Z"><article><p>College of Charleston students made a cooking video game as part of a class. They collaborated with a local chef and developed an original controller for the game.</p></article>');
     return new Response('', { status: 404 });
   }, Date.parse('2026-12-28'));
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].publisher, 'The College Today');
   assert.equal(result.items[0].url, url);
+  assert.match(result.items[0].summary, /original controller/);
 });
