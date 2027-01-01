@@ -39,6 +39,8 @@ export function needAction(n) {
   return home ? { label: 'I can help', href: 'mailto:hello@charlestonhacks.com?subject=' + encodeURIComponent('I can help: ' + n.title) } : { label: n.actionLabel, href: n.actionUrl, outside: true };
 }
 
+/** Another page's own styling is never used here, and this page's security policy would only complain about it. */
+const unstyled = (html) => html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/\sstyle=("[^"]*"|'[^']*')/gi, '');
 const words = (node) => (node?.textContent || '').replace(/\s+/g, ' ').trim();
 /** Past events with a poster on this site, newest first, from Poster.html. */
 export function readPosters(page) {
@@ -47,7 +49,9 @@ export function readPosters(page) {
 }
 /** Published newsletters, newest first, from newsletter-archive.html. */
 export function readEditions(page) {
-  return [...page.querySelectorAll('article.issue')].map((a) => ({ title: words(a.querySelector('h2')), date: words(a.querySelector('.date')), blocks: [...(a.querySelector('.newsletter-body')?.children || [])] })).filter((n) => n.title && n.blocks.length);
+  return [...page.querySelectorAll('article.issue')].map((a) => ({ title: words(a.querySelector('h2')), date: words(a.querySelector('.date')), 
+    // The first edition has its text straight inside the article, without the wrapper later ones have.
+    blocks: [...(a.querySelector('.newsletter-body') || a).children].filter((b) => b.tagName !== 'H2' && !b.matches?.('.date')) })).filter((n) => n.title && n.blocks.length);
 }
 /** Copies text, headings, lists, emphasis and https links. Anything else in the source is left behind. */
 export function copyText(doc, nodes) {
@@ -73,7 +77,7 @@ export function createRooms({
   needs, // () => real.needs()
   news = () => ({ status: 'loading', items: [] }), // () => real.news()
   getClient,
-  fetchPage = async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw new Error(path); return new DOMParser().parseFromString(await r.text(), 'text/html'); },
+  fetchPage = async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw new Error(path); return new DOMParser().parseFromString(unstyled(await r.text()), 'text/html'); },
   onFollowUp = () => {}, // (event) => void: carry on with an event that is over
   onEvent = () => {}, // usage counts (analytics.js), never content
   notes = createGuestbookData({ getClient }),

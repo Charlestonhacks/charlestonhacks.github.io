@@ -112,7 +112,11 @@ def main():
                 check('Take a look around' in heading(page), f'{at}: leaving the {room} room returns to the same building')
             press(page, 'Explore Charleston'); press(page, 'Show me another')
             check('Women in Tech' in page.inner_text('#harborPlaces') and page.locator('[data-place]:visible').count() == 1, f'{at}: one local place at a time')
-            page.goto(URL + '#news'); page.locator('#newsEdition h2').wait_for(); before = len(page.inner_text('#newsEdition'))
+            page.goto(URL + '#news'); page.locator('#newsEdition h2').wait_for(); titles = []
+            for _ in range(page.evaluate("fetch('/newsletter-archive.html').then(r => r.text()).then(t => t.split('<article class=\"issue\"').length - 1)")):
+                titles.append(page.inner_text('#newsEdition h2')); page.locator('#newsNext').click()
+            check(len(set(titles)) == len(titles) >= 3 and page.inner_text('#newsEdition h2') == titles[0], f'{at}: every published newsletter can be reached, then the latest again ({len(titles)})')
+            before = len(page.inner_text('#newsEdition'))
             press(page, 'Read it'); page.wait_for_timeout(200); shot(page, 'news-read')
             check(len(page.inner_text('#newsEdition')) > before * 3 and page.locator('#newsEdition h3').count() > 1 and page.locator('dialog[open]').count() == 0 and not page.locator('#bulletinBoardView').is_visible(), f'{at}: a newsletter is read right there, with no window to close')
             page.goto(URL + '#porch'); page.wait_for_timeout(300); press(page, 'Show me a past event'); page.wait_for_timeout(600)
