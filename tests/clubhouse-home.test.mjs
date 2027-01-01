@@ -54,4 +54,6 @@ test('every home button is counted as its own listed event, and the insights pag
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     for (const e of counted) assert.ok(src.includes(e), `${f} reports ${e}`);
   }
+  const report = readFileSync(new URL('../supabase/functions/clubhouse-insights/index.ts', import.meta.url), 'utf8');
+  assert.match(report, /userEngagementDuration[^\n]*eventFilter\(\[\.\.\.activityNames,\.\.\.homeNames\]\)/, 'time spent on home is part of recorded engagement');
 });

@@ -39,7 +39,7 @@ try {
     optional({dimensions:[{name:"customEvent:room"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(["clubhouse_room"]),limit:100}),
     split("visit"),
     split("member"),
-    optional({metrics:[{name:"userEngagementDuration"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames)}),
+    optional({metrics:[{name:"userEngagementDuration"},{name:"sessions"}],dimensionFilter:eventFilter([...activityNames,...homeNames])}),
     optional({dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(homeNames),limit:100})
   ]);
   const homeActions=homeReport?homeNames.map(name=>({name,events:val((homeReport.rows||[]).find((row:any)=>dim(row)===name))})):null;
