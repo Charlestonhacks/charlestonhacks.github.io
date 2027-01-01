@@ -57,6 +57,11 @@ def research():
             print(topic, 'feed unavailable', url)
 
 
+def unstamped(html):
+    """The deploy stamps ?v= on Clubhouse files, so only that may differ from Git."""
+    return re.sub(r'("/clubhouse/[^"?]+\.(?:js|css)\?v=)[0-9a-z]+(?=")', r'\1', html)
+
+
 def audit(html, today, live, lookup=research):
     errors = []
     for token in ["object-src 'none'", "base-uri 'none'", "frame-src 'none'",
@@ -66,8 +71,10 @@ def audit(html, today, live, lookup=research):
     if re.search(r'\son\w+=|javascript:|unsafe-eval|unsafe-inline', html, re.I):
         errors.append('active content')
     print("SHA256 source", hashlib.sha256(html.encode()).hexdigest(), "live", hashlib.sha256(live.encode()).hexdigest())
-    if live != html:
+    if unstamped(live) != unstamped(html):
         errors.append('Pages HTML drift')
+    if len(set(re.findall(r'"/clubhouse/[^"?]+\.(?:js|css)\?v=([0-9a-z]+)"', live))) > 1:
+        errors.append('mixed Clubhouse versions')
     print('Daily security and Pages', errors or 'OK')
     if today.weekday() == 0:
         size = sum(p.stat().st_size for p in Path('clubhouse').glob('*.js'))

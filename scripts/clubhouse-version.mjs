@@ -6,6 +6,8 @@
 //                                    /assets/js/ modules the Clubhouse loads, all ?v=V
 //   clubhouse/moderate/index.html -> moderate.js?v=V, moderate.css?v=V
 // Usage: node scripts/clubhouse-version.mjs [VERSION]   (default: today, e.g. 20261215a, next letter)
+// .github/workflows/deploy-site.yml runs it on every deploy with a version made from the commit,
+// e.g. 20270101d4631c34ab, once Pages is published by GitHub Actions (see CONTRIBUTING.md).
 // tests/clubhouse-versioning.test.mjs fails if anything is left unversioned or out of step.
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +23,7 @@ function next() {
   return day + 'a';
 }
 const V = process.argv[2] || next();
-if (!/^[0-9]{8}[a-z]$/.test(V)) throw new Error(`version must look like 20261215a: ${V}`);
+if (!/^[0-9]{8}[a-z][0-9a-z]*$/.test(V)) throw new Error(`version must look like 20261215a or 20270101d4631c34ab: ${V}`);
 
 const files = [];
 (function walk(d) { for (const f of readdirSync(d)) { const p = path.join(d, f); if (statSync(p).isDirectory()) { if (f !== 'vendor' && f !== 'fonts') walk(p); } else if (/\.(js|html)$/.test(f)) files.push(p); } })(DIR);

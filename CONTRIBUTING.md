@@ -28,6 +28,11 @@ The review posts as a comment on your PR. This requires repository secrets (`CLA
 
 This is a GitHub Pages site. Merging to `main` triggers an automatic deployment — changes go live within 1-2 minutes.
 
+**Clubhouse versions (`?v=`).** Never edit them by hand, and never commit them one file at a time.
+
+- **When Settings > Pages > Source is "GitHub Actions":** don't change them at all. `deploy-site.yml` stamps every Clubhouse file with the commit's version on each deploy. The values in Git stay as they are.
+- **Until then** (source "Deploy from a branch"): run `node scripts/clubhouse-version.mjs` once, and include the result in the same commit as your change.
+
 ## Code Conventions
 
 ### HTML
