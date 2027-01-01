@@ -72,10 +72,10 @@ def main():
             page.locator('#homeAccountText', has_text='Sign in').wait_for(timeout=8000)
             shot(page, 'home')
             choices = page.locator('#home a:visible, #home button:visible').all_inner_texts()
-            check('What brings you in?' in heading(page) and len(choices) == 8 and not page.locator('#app').is_visible(), f'{at}: an ordinary visit opens the building, with 8 things to press ({len(choices)})')
+            check('What brings you in?' in heading(page) and len(choices) == 13 and not page.locator('#app').is_visible(), f'{at}: an ordinary visit opens the first building, one swipe from the second ({len(choices)})')
             check(page.evaluate("(() => { const h = document.getElementById('home'); return h.scrollWidth <= innerWidth && h.scrollHeight <= h.clientHeight })()"), f'{at}: the building fits the screen without scrolling')
             check(page.evaluate("(() => { const s = document.getElementById('homeAccountText'); return s.scrollWidth <= s.clientWidth })()"), f'{at}: Sign in is not cut short')
-            for name, room, says in (('Say hello', 'lounge', 'Sign in to read it'), ('Build something', 'workshop', 'Synthetic need'), ("See what's on", 'porch', 'Show & Tell'), ('Meet people', 'roof', 'Sign in to see'), ('Play', 'sandbox', 'Lantern Hour'), ('Everything else', 'more', 'Support us')):
+            for name, room, says in (('Say hello', 'lounge', 'Sign in to read it'), ('Build something', 'workshop', 'Synthetic need'), ("See what's on", 'porch', 'Show & Tell'), ('Meet people', 'roof', 'Sign in to see'), ('Play', 'sandbox', 'Lantern Hour'), ('Say hello', 'lounge', 'Sign in')):
                 press(page, name); page.wait_for_timeout(150); shot(page, 'guest-' + room)
                 box = page.locator(f'[data-home-page="{room}"]')
                 check(box.is_visible() and says in box.inner_text() and page.evaluate('document.activeElement.tagName') == 'H1' and page.url.endswith('#' + room), f'{at}: {name} goes into the {room}, without a window over it')
@@ -83,14 +83,44 @@ def main():
                 page.go_back(); page.wait_for_timeout(80)
             check('What brings you in?' in heading(page) and page.locator('dialog[open]').count() == 0, f'{at}: Back returns to the building')
             check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads no notes or connections')
-            press(page, 'Everything else'); press(page, 'Newsletters and press'); page.wait_for_timeout(300); shot(page, 'news')
-            check(page.locator('#newsList a').count() >= 3, f'{at}: press stories are read in the News room')
-            press(page, 'Read our newsletters')
-            check(page.locator('#bulletinBoardView').is_visible(), f'{at}: Newsletters opens the bulletin board')
-            page.keyboard.press('Escape'); press(page, 'Everything else'); page.wait_for_timeout(80); press(page, 'Support us'); page.wait_for_timeout(80); shot(page, 'support')
-            check('501(c)(3)' in page.inner_text('#home') and heading(page) == 'Support us', f'{at}: sponsoring and donating are explained here')
-            press(page, 'Everything else'); page.wait_for_timeout(80); press(page, 'Around Charleston'); page.wait_for_timeout(80)
-            check('Reforge' in page.inner_text('#home'), f'{at}: local places are listed')
+            check(page.evaluate("document.querySelector('[data-floor=more]').inert && !document.querySelector('[data-floor=home]').inert"), f'{at}: only the building in view can be reached with the keyboard')
+
+            # Swipe to the second building, and back.
+            floors = page.locator('#floors').bounding_box(); steps = page.evaluate('history.length')
+            def swipe(start, end):
+                touch = lambda kind, x=None: finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if x is None else [{'x': x, 'y': floors['y'] + 200}]})
+                touch('touchStart', start)
+                for k in range(1, 11): touch('touchMove', start + (end - start) * k / 10); page.wait_for_timeout(16)
+                touch('touchEnd')
+            if mobile:
+                finger = ctx.new_cdp_session(page)
+                swipe(300, 90); page.wait_for_timeout(900); swipe(90, 300); page.wait_for_timeout(900)
+                check('What brings you in?' in heading(page) and page.evaluate('history.length') == steps, f'{at}: and a swipe the other way comes back')
+                swipe(300, 90)
+            else:
+                page.locator('[data-floor-dot="more"]').click()
+            page.wait_for_timeout(900); shot(page, 'second')
+            second = page.locator('[data-floor="more"]')
+            check('Take a look around' in heading(page) and page.url.endswith('#more') and abs(second.bounding_box()['x'] + second.bounding_box()['width'] - floors['x'] - floors['width'] + (20 if mobile else 24)) < 3, f'{at}: a swipe (or a dot) lands squarely on the second building')
+            if mobile: check(page.evaluate('history.length') == steps, f'{at}: swiping adds nothing to Back')
+            for name, room, says in (('Explore Charleston', 'charleston', 'Digital Corridor'), ('Catch up', 'news', 'In the press'), ('Pick a favorite', 'swag', 'T-shirt'), ('Help us grow', 'support', '501(c)(3)'), ('Stay in touch', 'follow', 'Write to us')):
+                press(page, name); page.wait_for_timeout(500); shot(page, 'guest-' + room)
+                box = page.locator(f'[data-home-page="{room}"]')
+                check(box.is_visible() and says in box.inner_text(), f'{at}: {name} opens its own room')
+                check(page.evaluate("[...document.querySelectorAll('#home a, #home button')].filter(e => e.getClientRects().length && !e.closest('p')).every(e => e.getBoundingClientRect().height >= 44)"), f'{at}: everything to press in the {room} room is at least 44px tall')
+                press(page, 'Clubhouse'); page.wait_for_timeout(300)
+                check('Take a look around' in heading(page), f'{at}: leaving the {room} room returns to the same building')
+            press(page, 'Explore Charleston'); press(page, 'Show me another')
+            check('Women in Tech' in page.inner_text('#harborPlaces') and page.locator('[data-place]:visible').count() == 1, f'{at}: one local place at a time')
+            page.goto(URL + '#news'); page.locator('#newsEdition h2').wait_for(); titles = []
+            for _ in range(page.evaluate("fetch('/newsletter-archive.html').then(r => r.text()).then(t => t.split('<article class=\"issue\"').length - 1)")):
+                titles.append(page.inner_text('#newsEdition h2')); page.locator('#newsNext').click()
+            check(len(set(titles)) == len(titles) >= 3 and page.inner_text('#newsEdition h2') == titles[0], f'{at}: every published newsletter can be reached, then the latest again ({len(titles)})')
+            before = len(page.inner_text('#newsEdition'))
+            press(page, 'Read it'); page.wait_for_timeout(200); shot(page, 'news-read')
+            check(len(page.inner_text('#newsEdition')) > before * 3 and page.locator('#newsEdition h3').count() > 1 and page.locator('dialog[open]').count() == 0 and not page.locator('#bulletinBoardView').is_visible(), f'{at}: a newsletter is read right there, with no window to close')
+            page.goto(URL + '#porch'); page.wait_for_timeout(300); press(page, 'Show me a past event'); page.wait_for_timeout(600)
+            check(page.evaluate("document.querySelector('#porchPast img')?.naturalWidth > 0"), f'{at}: past events show their posters in the Front Porch')
 
             page.goto(URL + '#porch'); page.wait_for_timeout(300)
             go = page.locator('#porchNext .room-go')
@@ -125,7 +155,7 @@ def main():
             page.goto(URL + '#roof'); page.locator('#roofPeople li').first.wait_for(); shot(page, 'roof')
             people = page.inner_text('#roofPeople')
             check('Grace' in people and page.locator('#roofPeople li').count() == 2 and 'Linus' in people and 'Hidden Person' not in people, f'{at}: the Roof lists your people, not hidden ones')
-            page.goto(URL + '#news'); page.wait_for_timeout(200); press(page, 'Help write the next one'); page.wait_for_timeout(200)
+            page.goto(URL + '#account'); page.wait_for_timeout(200); press(page, 'Help write the newsletter'); page.wait_for_timeout(200)
             check(page.locator('.newsletter-desk').is_visible(), f'{at}: members can open the newsletter desk')
             page.keyboard.press('Escape'); page.goto(URL + '#roof'); page.wait_for_timeout(200)
             press(page, 'See it as a map'); page.wait_for_timeout(200)
@@ -191,7 +221,7 @@ def main():
                 check(page.locator(lands).is_visible() and page.locator('#homeAccountText').text_content() == 'Ada Test' and 'code=' not in page.url, f'{at}: signing in from {start} comes back to {lands}')
                 ctx.close()
 
-            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '.building')):
+            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '[data-floor="home"]')):
                 ctx, page, errors = visit(url=URL + address)
                 check(page.locator(what).is_visible() and page.locator('#home').is_visible() == (address == '#desk'), f'{at}: {address} still opens what it did')
                 ctx.close()
@@ -217,17 +247,23 @@ def main():
                 check(not sent, f'no counts without a yes ({names})')
                 page.goto('https://charlestonhacks.com/clubhouse/#home'); page.locator('#homeAsk button', has_text='No thanks').click()
                 check(not page.locator('#homeAsk').is_visible() and page.evaluate("localStorage.getItem('ch:clubhouse:analytics:v1')") == 'denied', 'the building asks once, quietly, and takes no for an answer')
-                page.evaluate("location.hash = '#settings'"); page.wait_for_timeout(100)
+                page.evaluate("location.hash = '#account'"); page.wait_for_timeout(100)
                 check('counts are off' in page.inner_text('#usageText') and page.locator('#home [data-usage="yes"]:visible').inner_text() == 'Turn on' and not sent, 'and Settings can change it later')
             else:
                 check([n for n in names if n.startswith(('home_', 'play_'))] == ['home_build', 'home_explore', 'play_lantern_hour'], f'after a yes, each press is counted once ({names})')
                 check(all(h['dl'] == 'https://charlestonhacks.com/clubhouse/' and not [k for h_ in [h] for k in h_ if k.startswith('ep.')] for h in sent if h['en'].startswith(('home_', 'play_'))), 'and nothing travels with it')
             ctx.close()
 
+        # A very wide screen: the second building stays reachable.
+        ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS); page.set_viewport_size({'width': 3840, 'height': 1400})
+        page.goto('about:blank'); page.goto(URL); page.wait_for_timeout(600); page.locator('[data-floor-dot="more"]').click(); page.wait_for_timeout(1200)
+        check(page.url.endswith('#more') and not page.evaluate("document.querySelector('[data-floor=more]').inert"), 'the second building stays open on a very wide screen')
+        ctx.close()
+
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
         page.set_viewport_size({'width': 320, 'height': 568})
-        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#news', '#support', '#follow', '#charleston', '#settings', '#account', '#play'):
+        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#news', '#swag', '#support', '#follow', '#charleston', '#account', '#play'):
             page.goto('about:blank'); page.goto(URL + hash_); page.wait_for_timeout(500)
             wide = page.evaluate("['home', 'status'].map(i => document.getElementById(i)).filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.id)")
             hidden = page.evaluate("[...document.querySelectorAll('#status button, #status a')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).length")

@@ -334,8 +334,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8');
-    // Inserts: the Workshop (IE's join request, interest, new project) and the Guestbook (a BBS general-board entry). Checked below.
-    if (!['workshop.js', 'guestbook.js'].includes(f)) assert.ok(!src.includes('.insert('), `${f} inserts rows`);
+    // Inserts: the Workshop (IE's join request, interest, new project), the Guestbook (a BBS general-board entry) and the
+    // public swag tally (how many votes a listed thing has; clubhouse-rooms.test.mjs). Checked below.
+    if (!['workshop.js', 'guestbook.js', 'swag.js'].includes(f)) assert.ok(!src.includes('.insert('), `${f} inserts rows`);
     // BBS messages: only the Guestbook reads or writes them.
     if (f !== 'guestbook.js') assert.ok(!src.includes('bbs_messages'), `${f} touches BBS messages`);
     // Usage counts live in analytics.js alone (consent-first, allow-listed); the page only lists Google in its CSP.
@@ -345,6 +346,7 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     }
     for (const banned of ['bbs_online', 'bbs_presence', 'bbs_channels', 'conversations', '.update(', '.upsert(', 'unndeygygkgodmmdnlup', 'nearify_identity_map', 'realtime', '.channel(', 'signUp(', 'signInWithPassword', 'signInWithOtp', 'updateUser(']) {
       if (f === 'trophies.js' && banned === 'nearify_identity_map') continue; // owner-scoped HEAD only, tested separately
+      if (f === 'swag.js' && banned === '.update(') continue; // the public vote tally only, pinned down below
       // Narrow exception: only the single anonymous public events GET adapter
       // and its exact CSP origin. No cross-project identity/session/attendee queries.
       if (banned === 'unndeygygkgodmmdnlup' && ['nearify-archive.js', 'index.html'].includes(f)) continue;
@@ -357,6 +359,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     // The only database call that writes is the presence pair, from one file, through an allowlist.
     if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
+  const shop = readFileSync(new URL('swag.js', dir), 'utf8');
+  assert.ok([...shop.matchAll(/from\('(\w+)'\)/g)].every((m) => m[1] === 'swag_votes'), 'the shop touches only the tally');
+  assert.deepEqual([...shop.matchAll(/\.(?:insert|update)\((.*?\}\]?)\)/g)].map((m) => m[1]), ['{ votes }', '[{ swag: key, votes }]'], 'and writes only how many votes a listed thing has');
   const gb = readFileSync(new URL('guestbook.js', dir), 'utf8');
   assert.deepEqual([...gb.matchAll(/from\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['bbs_messages', 'bbs_messages', 'bbs_messages', 'bbs_messages', 'community'], 'the Guestbook reads only BBS messages and your own profile');
   assert.equal((gb.match(/from\('bbs_messages'\)/g) || []).length, (gb.match(/from\('bbs_messages'\)\.(select\(FIELDS\)\.is\('channel_id', null\)|insert\(\{ user_id: who\.userId, username: who\.name, text: ck\.text \}\))/g) || []).length, 'every BBS query is the general board (channel_id IS NULL), and the one insert is the BBS page\'s own: you, your active name, your text');
@@ -564,19 +569,17 @@ test('the rooms in index.html reach every member service with its real link, wit
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   const d = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
   const esc = (v) => v.replace(/&/g, '&amp;');
-  // Left to the adventure and their own pages: the old BBS page, and the experiments page with the two old projects on it.
-  const inRooms = SERVICES.filter((v) => !['chat', 'sandbox', 'ie-hackathon', 'hacker-theater', 'newsletter', 'donations'].includes(v.id));
-  // /subscribe.html and /donations.html only forward to the home page, so the rooms go straight to the real thing.
+  // Done inside the rooms, from the same sources as the old pages: notes, news, past events and the swag vote.
+  for (const id of ['loungeNotes', 'newsEdition', 'porchPast', 'swagVote']) assert.ok(d.includes(`id="${id}"`), id);
+  const inRooms = SERVICES.filter((v) => ['innovation', 'discord', 'nearify'].includes(v.id));
   assert.ok(d.includes('href="https://charlestonhacks.us12.list-manage.com/subscribe?u=79363b7a43970f760d61360fd&amp;id=3b95e0177a"'), 'newsletter sign-up');
   for (const subject of ['Corporate%20Sponsorship', 'Donation%20Inquiry']) assert.ok(d.includes('mailto:hello@charlestonhacks.com?subject=' + subject), subject);
-  assert.doesNotMatch(d, /href="\/(subscribe|donations)\.html"/);
   for (const v of inRooms) {
     const at = d.indexOf(`href="${esc(SERVICE_DOORS[v.door].href)}`);
     assert.ok(at > 0, v.id + ' link');
     if (!SERVICE_DOORS[v.door].sameTab) assert.match(d.slice(at, at + 260), /target="_blank" rel="noopener noreferrer"/, v.id + ' new tab');
   }
-  assert.ok(d.includes('id="loungeNotes"'), 'the community board is the Lounge');
-  for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
+  for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}`), f);
   assert.doesNotMatch(html, /id="desk"|deskBtn|arrivalRail/, 'one menu: the building');
   assert.doesNotMatch(html, /<iframe/);
   assert.match(html, /frame-src 'none'/);

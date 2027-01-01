@@ -4,7 +4,9 @@
  *   lounge    read and write Guestbook notes      (guestbook.js: same board, rules and policies)
  *   workshop  one published community need at a time, and open projects for members (workshop.js)
  *   porch     the next event, then all of them    (real.js)
- *   news      press stories from /news.html       (real.js)
+ *   news      our newsletters and press stories   (newsletter-archive.html, real.js)
+ *   swag      one vote at a time                  (swag.js, as on /swag.html)
+ *   charleston one local place at a time
  *   roof      the people you're connected to      (yarnwall.js)
  * No new data, tables or permissions. Everything people wrote is placed with textContent.
  *
@@ -13,6 +15,7 @@
  */
 import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
 import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
+import { SWAG, readVotes, addVote } from './swag.js?v=20261228h';
 import { loadReal, initials } from './yarnwall.js?v=20261228h';
 
 const FIRST_NOTES = 3;
@@ -36,6 +39,37 @@ export function needAction(n) {
   return home ? { label: 'I can help', href: 'mailto:hello@charlestonhacks.com?subject=' + encodeURIComponent('I can help: ' + n.title) } : { label: n.actionLabel, href: n.actionUrl, outside: true };
 }
 
+/** Another page's own styling is never used here, and this page's security policy would only complain about it. */
+const unstyled = (html) => html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/\sstyle=("[^"]*"|'[^']*')/gi, '');
+const words = (node) => (node?.textContent || '').replace(/\s+/g, ' ').trim();
+/** Past events with a poster on this site, newest first, from Poster.html. */
+export function readPosters(page) {
+  return [...page.querySelectorAll('#past-events article.event-card')].map((a) => ({ title: words(a.querySelector('h3')), date: words(a.querySelector('.event-date')), image: a.querySelector('img')?.getAttribute('src') || '' }))
+    .filter((e) => e.title && /^\/?(images|assets)\/[\w./ -]+$/.test(e.image)).map((e) => ({ ...e, image: '/' + e.image.replace(/^\//, '') }));
+}
+/** Published newsletters, newest first, from newsletter-archive.html. */
+export function readEditions(page) {
+  return [...page.querySelectorAll('article.issue')].map((a) => ({ title: words(a.querySelector('h2')), date: words(a.querySelector('.date')), 
+    // The first edition has its text straight inside the article, without the wrapper later ones have.
+    blocks: [...(a.querySelector('.newsletter-body') || a).children].filter((b) => b.tagName !== 'H2' && !b.matches?.('.date')) })).filter((n) => n.title && n.blocks.length);
+}
+/** Copies text, headings, lists, emphasis and https links. Anything else in the source is left behind. */
+export function copyText(doc, nodes) {
+  return [...nodes].flatMap((n) => {
+    if (n.nodeType === 3) return [n.textContent];
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|FORM|TEMPLATE|SVG)$/i.test(n.tagName)) return [];
+    const kids = copyText(doc, n.childNodes); const tag = n.tagName.toLowerCase();
+    if (tag === 'br') return [doc.createElement('br')];
+    if (tag === 'a') {
+      const href = n.getAttribute('href') || '';
+      if (!/^(https:\/\/|mailto:)/.test(href)) return kids;
+      const a = doc.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.append(...kids); return [a];
+    }
+    if (!['p', 'h3', 'h4', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'blockquote'].includes(tag)) return kids;
+    const copy = doc.createElement(tag); copy.append(...kids); return [copy];
+  });
+}
+
 export function createRooms({
   doc = document,
   identity, // () => real.identity()
@@ -43,6 +77,7 @@ export function createRooms({
   needs, // () => real.needs()
   news = () => ({ status: 'loading', items: [] }), // () => real.news()
   getClient,
+  fetchPage = async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw new Error(path); return new DOMParser().parseFromString(unstyled(await r.text()), 'text/html'); },
   onFollowUp = () => {}, // (event) => void: carry on with an event that is over
   onEvent = () => {}, // usage counts (analytics.js), never content
   notes = createGuestbookData({ getClient }),
@@ -249,14 +284,73 @@ export function createRooms({
     say('porchStatus', feed.status === 'partial' ? 'Some calendars couldn\'t be reached, so this list may be incomplete.' : '');
   }
 
-  /* ---------------- News: the press list, from the site's own news page */
+  /* ---------------- looking back: posters of past events, one at a time, from the site's own archive page */
+  let past = null; let pastAt = -1; let looking = false;
+  async function lookBack() {
+    if (looking) return;
+    looking = true; $('porchBack').disabled = true;
+    try {
+      // Only posters kept on this site: the page's security policy blocks pictures from anywhere else.
+      if (!past) past = readPosters(await fetchPage('/Poster.html'));
+      pastAt = (pastAt + 1) % past.length; const e = past[pastAt];
+      $('porchPast').replaceChildren(el('img', { src: e.image, alt: 'Event poster' }), el('h2', { textContent: e.title }), el('p', { textContent: e.date }));
+      $('porchBack').textContent = 'Show me another past event';
+    } catch (_) { past = null; $('porchPast').replaceChildren(el('p', { textContent: 'The posters couldn\'t be reached just now.' })); $('porchBack').textContent = 'Try again'; }
+    $('porchPast').hidden = false; $('porchPast').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); $('porchBack').disabled = false; looking = false;
+  }
+
+  /* ---------------- the Newsstand: one edition at a time, read here */
+  let editions = null; let edition = 0; let fetching = false;
+  async function loadNews() {
+    if (editions || fetching) return;
+    fetching = true; say('newsStatus', 'Fetching the latest edition…');
+    try { editions = readEditions(await fetchPage('/newsletter-archive.html')); say('newsStatus', editions.length ? '' : 'No editions yet.'); drawEdition(); } catch (_) { editions = null; say('newsStatus', 'The newsletters couldn\'t be reached just now.', loadNews); } finally { fetching = false; }
+  }
+  function drawEdition(whole = false) {
+    const n = editions[edition]; $('newsEdition').hidden = !n; $('newsRead').hidden = !n || whole; $('newsNext').hidden = editions.length < 2;
+    if (!n) return;
+    const body = el('div', { className: 'room-read' }); body.append(...copyText(doc, whole ? n.blocks : n.blocks.filter((b) => b.tagName === 'P').slice(0, 1)));
+    $('newsEdition').replaceChildren(el('p', { className: 'room-by', textContent: n.date }), el('h2', { textContent: n.title }), body);
+    $('newsNext').textContent = edition === editions.length - 1 ? 'Back to the latest' : 'An earlier one';
+  }
+
+  /* ---------------- the Swag Shop: one thing at a time, and a vote for it */
+  let swagAt = 0; let votes = null; let voting = false; const voted = new Set();
+  function drawSwag() {
+    const item = SWAG[swagAt]; const n = votes?.[item.key];
+    $('swagItem').replaceChildren(el('img', { src: item.image, alt: item.name }), el('h2', { textContent: item.name }), el('p', { className: 'room-by', textContent: n === undefined ? '' : n === 1 ? '1 vote' : `${n} votes` }));
+    $('swagVote').textContent = voted.has(item.key) ? 'You picked this one' : 'I want this one'; $('swagVote').disabled = voting || voted.has(item.key);
+  }
+  async function loadVotes() {
+    drawSwag();
+    try { votes = await readVotes(await getClient()); } catch (_) { /* the shop works without the tallies */ }
+    drawSwag();
+  }
+  async function vote() {
+    const { key, name } = SWAG[swagAt];
+    if (voting || voted.has(key)) return;
+    voting = true; drawSwag(); say('swagStatus', 'Counting your vote…');
+    try {
+      const next = await addVote(await getClient(), key);
+      voted.add(key); votes = { ...votes, [key]: next }; say('swagStatus', `Thanks! That's ${next === 1 ? 'the first vote' : next + ' votes'} for the ${name.toLowerCase()}.`);
+    } catch (_) { say('swagStatus', 'That vote may not have been counted. Please try again in a moment.'); } finally { voting = false; drawSwag(); }
+  }
+
+  /* ---------------- the Harbor: one place at a time */
+  function nextPlace() {
+    const all = [...$('harborPlaces').querySelectorAll('[data-place]')]; const at = all.findIndex((p) => !p.hidden);
+    all.forEach((p, i) => { p.hidden = i !== (at + 1) % all.length; });
+  }
+
+  /* ---------------- In the press: from the site's own news page */
   let newsKey = '';
   function drawNews() {
     const feed = news(); const key = JSON.stringify(feed);
     if (key === newsKey) return;
     newsKey = key;
-    say('newsStatus', feed.status === 'loading' ? 'Fetching the stories…' : feed.status !== 'ok' ? 'The stories couldn\'t be reached just now.' : feed.items.length ? '' : 'No stories yet.');
-    $('newsList').replaceChildren(...(feed.status === 'ok' ? feed.items : []).map((n) => el('a', { href: n.url, target: '_blank', rel: 'noopener noreferrer' },
+    const stories = feed.status === 'ok' ? feed.items.slice(0, 3) : [];
+    $('newsPress').hidden = !stories.length;
+    $('newsList').replaceChildren(...stories.map((n) => el('a', { href: n.url, target: '_blank', rel: 'noopener noreferrer' },
       el('b', { textContent: n.title + ' ↗' }), [n.publisher, n.date].filter(Boolean).join(', '), el('span', { className: 'sr', textContent: ' (opens in a new tab)' }))));
   }
 
@@ -301,6 +395,7 @@ export function createRooms({
   }
   function load() {
     if (room === 'lounge') lounge.load(); else if (room === 'roof') roof.load(); else if (room === 'workshop') workshop.load();
+    else if (room === 'news') loadNews(); else if (room === 'swag') loadVotes();
   }
 
   $('loungeWrite').addEventListener('click', () => writing(true));
@@ -308,6 +403,12 @@ export function createRooms({
   $('loungeText').addEventListener('input', counter);
   $('loungeForm').addEventListener('submit', (e) => { e.preventDefault(); post(); });
   $('loungeMore').addEventListener('click', moreNotes);
+  $('porchBack').addEventListener('click', lookBack);
+  $('newsRead').addEventListener('click', () => { drawEdition(true); $('newsEdition').querySelector('h2')?.scrollIntoView?.({ block: 'start' }); });
+  $('newsNext').addEventListener('click', () => { edition = (edition + 1) % editions.length; drawEdition(); });
+  $('swagVote').addEventListener('click', vote);
+  $('swagNext').addEventListener('click', () => { swagAt = (swagAt + 1) % SWAG.length; say('swagStatus', ''); drawSwag(); });
+  $('harborNext').addEventListener('click', nextPlace);
   $('workshopNext').addEventListener('click', () => { need += 1; drawNeed(); });
   $('porchAll').addEventListener('click', () => { everyEvent = true; drawEvents(); $('porchList').querySelector('a')?.focus(); });
 

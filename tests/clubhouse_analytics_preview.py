@@ -67,7 +67,7 @@ def only_allowed(google):
 
 def settings(page, button):
     """Settings and privacy, in the building, then back to the adventure."""
-    page.evaluate("location.hash = '#settings'"); page.click(button); page.evaluate("location.hash = '#play'"); page.wait_for_timeout(100)
+    page.evaluate("location.hash = '#account'"); page.click(button); page.evaluate("location.hash = '#play'"); page.wait_for_timeout(100)
 
 
 def main():

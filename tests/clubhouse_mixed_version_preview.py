@@ -270,7 +270,7 @@ def main():
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
                 assert page.locator('#nextEvent').count() == 0, 'The side panel must not duplicate the Front Porch calendar'
                 briefing.locator('button').click()
-                page.locator('.building').wait_for(state='visible')
+                page.locator('[data-floor="home"]').wait_for(state='visible')
                 page.locator('.building a', has_text="See what's on").click()
                 porch = page.locator('[data-home-page="porch"]')
                 porch.get_by_role('heading', name='Synthetic Community Coffee').wait_for(timeout=10000)

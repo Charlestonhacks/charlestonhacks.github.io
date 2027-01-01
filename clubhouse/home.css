@@ -13,8 +13,6 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .home-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-list b { font-size: 26px; line-height: 1; font-weight: 400; color: var(--hi); }
 .home-back svg { flex: none; }
-.home-foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
-.home-foot a { display: flex; align-items: center; min-height: 44px; }
 #home .home-back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 23px; text-decoration: none; }
 .home-list { display: flex; flex-direction: column; }
 #home .home-list a { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 76px; padding: 6px 0; border-top: 1px solid #6b4620; color: var(--ink); text-decoration: none; }
@@ -23,12 +21,12 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .home-problem { padding: 10px 14px; border: 1px solid var(--dim); border-radius: 8px; color: var(--hi); }
 /* The building: each room is a tile, and the way in. */
 #home .home-page:not(.narrow) { gap: 12px; }
-#home .home-page:not(.narrow) h1 { font-size: 34px; }
+#home .home-page:not(.narrow) h1 { font-size: 31px; }
 .building { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; background: #8a4f22; }
 #home .room-tile { display: flex; flex-direction: column; min-width: 0; background: #2a170a; color: #e0a050; text-decoration: none; }
 .room-tile svg { display: block; width: 100%; height: clamp(84px, 16dvh, 136px); }
 .room-tile > span { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 10px; }
-.room-tile b { font-size: 24px; line-height: 1; font-weight: 400; color: var(--hi); }
+.room-tile b { font-size: 23px; letter-spacing: -.2px; line-height: 1; font-weight: 400; color: var(--hi); }
 #home .room-roof { grid-column: 1 / -1; background: #16131f; }
 #home .room-tile.room-roof svg { height: clamp(70px, 12dvh, 100px); }
 #home .room-tile.room-roof .roof-wide { display: none; }
@@ -39,6 +37,16 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .home-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 19px; }
 #home .home-ask p { flex: 1 1 100%; }
 .home-ask button { min-height: 44px; padding: 0 16px; border: 1px solid #6b4620; border-radius: 8px; background: none; color: var(--ink); }
+/* Two buildings side by side: swipe, or press a dot. The edge of the other one shows that it's there. */
+.floors { --side: 20px; flex: none; display: flex; gap: 12px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 var(--side); scrollbar-width: none; }
+.floors::-webkit-scrollbar { display: none; }
+.floors .building { box-sizing: border-box; flex: 0 0 calc(100% - 6px); scroll-snap-align: start; scroll-snap-stop: always; }
+.building.second { background: #2f6f68; }
+.building.second .room-tile { color: #a9cfc4; }
+.floor-dots { margin-top: auto; display: flex; justify-content: center; }
+#home .floor-dots a { display: grid; place-items: center; width: 44px; height: 44px; }
+.floor-dots a::before { content: ''; width: 12px; height: 12px; border: 2px solid var(--ink); }
+.floor-dots a[aria-current]::before { background: var(--ink); }
 /* Inside a room. */
 .room-art { display: block; flex: none; width: 100%; height: clamp(120px, 25dvh, 212px); background: #16131f; }
 [data-room-live], [data-room-member], [data-room-guest], #loungeForm { display: flex; flex-direction: column; gap: 14px; }
@@ -60,6 +68,15 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .room-main:disabled { opacity: .5; cursor: default; }
 #home .room-second { border: 1px solid #c08a4a; background: transparent; color: var(--hi); font-size: 24px; }
 #home .room-second:hover { border-color: var(--hi); color: #fff; }
+.room-games .wide { grid-column: 1 / -1; }
+#home .room-games.quiet a { min-height: 72px; background: none; border: 1px solid #c08a4a; color: var(--hi); text-align: center; }
+#home .room-games.quiet a:hover { border-color: var(--hi); color: #fff; }
+.room-games.quiet b { font-size: 24px; }
+.swag img, .past img { display: block; max-width: 100%; max-height: 30dvh; margin: 0 auto; border-radius: 8px; object-fit: contain; }
+.room-read { display: flex; flex-direction: column; gap: 12px; }
+#home .room-read h3 { margin: 8px 0 0; font-weight: 400; font-size: 26px; line-height: 1.05; color: var(--hi); }
+#home .room-read ul { padding-left: 22px; }
+#newsPress { padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .room-pair { display: flex; gap: 10px; }
 .room-pair > * { flex: 1; }
 #home .room-link, #home .room-list li > a:not(.room-go), #home .room-card > a:not(.room-go) { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
@@ -89,6 +106,7 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
   .home-page { max-width: 1080px; padding: 24px 24px 16px; }
   .home-page.narrow { max-width: 620px; gap: 22px; }
   #home .home-page:not(.narrow) { gap: 18px; }
+  .floors { --side: 24px; }
   #home .home-page:not(.narrow) h1 { font-size: 52px; }
   #home .home-account { min-height: 48px; padding: 0 22px; }
   .room-tile svg { height: clamp(100px, 19.5dvh, 210px); }
@@ -97,5 +115,4 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
   #home .room-tile.room-roof .roof-wide { display: block; }
   .room-tile b { font-size: 34px; }
   .room-art { height: clamp(160px, 30dvh, 300px); }
-  .home-foot { justify-content: flex-start; margin-top: 0; gap: 8px 32px; }
 }

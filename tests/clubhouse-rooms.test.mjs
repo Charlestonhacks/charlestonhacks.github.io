@@ -2,7 +2,9 @@
 // How they look and feel is exercised in a browser by clubhouse_home_preview.py. Run: node --test tests/clubhouse-rooms.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRooms, needAction } from '../clubhouse/rooms.js';
+import { readFileSync } from 'node:fs';
+import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
+import { SWAG } from '../clubhouse/swag.js';
 
 class Node {
   constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; }
@@ -19,13 +21,14 @@ const later = () => { let yes, no; const p = new Promise((a, b) => { yes = a; no
 const note = (id, text, extra = {}) => ({ id, ts: `2026-12-${10 + id}`, at: id * 1000, name: 'Grace', text, verified: true, mine: false, ...extra });
 const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
 
-function setup({ identity = ADA, notes = {}, people, board, events, needs, news } = {}) {
+function setup({ identity = ADA, notes = {}, people, board, events, needs, news, client, pages } = {}) {
   const byId = {}; const counts = []; const page = { id: identity };
   const doc = { createElement: (t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
   const calls = { latest: 0, post: [] };
   const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
   const rooms = createRooms({
-    doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, news: () => news || { status: 'loading', items: [] }, getClient: async () => { throw new Error('no network'); },
+    ...(client ? { getClient: async () => client } : {}), ...(pages ? { fetchPage: pages } : {}),
+    doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, news: () => news || { status: 'loading', items: [] }, ...(client ? {} : { getClient: async () => { throw new Error('no network'); } }),
     onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
     board: board || { loadBoard: async () => null, reset() {} }, people: people || (async () => null),
   });
@@ -105,11 +108,39 @@ test('a sign-in check that fails for a moment does not throw the draft away', as
   assert.equal(a.$('loungeText').value, 'Half a thought');
 });
 
-test('press stories are listed with where and when, and a failed read says so', () => {
+test('press stories are listed with where and when, and a failed read leaves them out', () => {
   const a = setup({ news: { status: 'ok', items: [{ title: 'AI guru', publisher: 'City Paper', date: 'July 9, 2026', url: 'https://example.org/a' }] } });
   a.rooms.render(); const link = a.$('newsList').find('a')[0];
   assert.equal(link.href, 'https://example.org/a'); assert.match(link.textContent, /AI guru ↗ City Paper, July 9, 2026/);
-  const down = setup({ news: { status: 'unavailable', items: [] } }); down.rooms.render(); assert.match(down.$('newsStatus').textContent, /couldn't be reached/);
+  const down = setup({ news: { status: 'unavailable', items: [] } }); down.rooms.render(); assert.equal(down.$('newsPress').hidden, true);
+});
+
+const votesDb = (rows, { fail = false } = {}) => { const log = []; return { log, from: () => ({
+  select: () => ({ then: (ok) => ok({ data: rows, error: null }), eq: (_k, v) => ({ maybeSingle: async () => ({ data: rows.find((r) => r.swag === v) || null, error: null }) }) }),
+  update: (x) => ({ eq: async (_k, v) => { log.push(['update', v, x.votes]); return { error: fail ? new Error('no') : null }; } }), insert: async (x) => { log.push(['insert', x[0].swag, x[0].votes]); return { error: null }; } }) }; };
+
+test('the Swag Shop shows one thing at a time and counts one vote for it', async () => {
+  const db = votesDb([{ swag: 'T-Shirt', votes: 4 }]); const a = setup({ client: db });
+  a.rooms.enter('swag'); await tick(); assert.match(a.$('swagItem').textContent, /T-shirt.*4 votes/);
+  a.$('swagVote').press(); a.$('swagVote').press(); await tick(); await tick();
+  assert.deepEqual(db.log, [['update', 'T-Shirt', 5]], 'a double press is one vote'); assert.match(a.$('swagItem').textContent, /5 votes/); assert.equal(a.$('swagVote').disabled, true);
+  a.$('swagNext').press(); assert.match(a.$('swagItem').textContent, /Sticker.*0 votes/); a.$('swagVote').press(); await tick(); await tick();
+  assert.deepEqual(db.log.at(-1), ['insert', 'Sticker', 1]);
+  const down = setup({ client: votesDb([{ swag: 'T-Shirt', votes: 4 }], { fail: true }) }); down.rooms.enter('swag'); await tick(); down.$('swagVote').press(); await tick(); await tick();
+  assert.match(down.$('swagStatus').textContent, /may not have been counted/); assert.match(down.$('swagItem').textContent, /4 votes/); assert.equal(down.$('swagVote').disabled, false);
+  const old = readFileSync(new URL('../swag.html', import.meta.url), 'utf8'); for (const i of SWAG) assert.ok(old.includes(`{ name: "${i.key}", img: "${i.image.slice(1)}" }`), i.key);
+});
+
+test('a newsletter is copied as plain text, headings and safe links only', () => {
+  const t = (v) => ({ nodeType: 3, textContent: v }); const n = (tagName, kids = [], href) => ({ nodeType: 1, tagName, childNodes: kids, getAttribute: () => href || null });
+  const doc = { createElement: (x) => new Node(x) };
+  const out = copyText(doc, [n('P', [t('Read '), n('A', [t('this')], 'https://example.org/'), n('A', [t('not')], 'javascript:alert(1)')]), n('SCRIPT', [t('bad()')]), n('SECTION', [n('H3', [t('Next')])])]);
+  assert.deepEqual(out.map((x) => x.tag), ['p', 'h3']); assert.match(out[0].textContent, /Read\s+this\s+not/); assert.equal(out[0].find('a').length, 1); assert.equal(out[0].find('a')[0].href, 'https://example.org/');
+});
+
+test('newsletters that cannot be reached say so and can be tried again', async () => {
+  let n = 0; const a = setup({ pages: async () => { n += 1; throw new Error('down'); } });
+  a.rooms.enter('news'); await tick(); assert.match(a.$('newsStatus').textContent, /couldn't be reached/); a.$('newsStatus').find('button')[0].press(); await tick(); assert.equal(n, 2);
 });
 
 test('the Roof lists people without ranking, and says when teammates could not be checked', async () => {

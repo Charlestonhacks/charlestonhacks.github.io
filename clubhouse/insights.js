@@ -53,7 +53,7 @@ function render(data){
   const names={guestbook_open:"Guestbook opens",guestbook_post:"Guestbook posts",yarn_wall_open:"Yarn Wall opens",workshop_action:"Workshop actions",coop_activity:"Cooperative activity events"};
   if(data.participationTypes)for(const item of data.participationTypes){if(names[item.name])line(part,names[item.name],item.events);}
   else line(part,"Recorded participation events",data.participation);
-  const homeNames={home_guestbook:"Say hello (Lounge)",home_build:"Build something (Workshop)",home_event:"See what's on (Front Porch)",home_explore:"Play (Sandbox)",home_roof:"Meet people (Roof)",home_more:"Everything else",home_newsletters:"News and newsletters",play_adventure:"Text adventure",play_lantern_hour:"Lantern Hour",play_sound_lab:"Sound Lab",play_mural:"Mural",play_cabinet:"Arcade",play_yarn_wall:"See it as a map"};
+  const homeNames={home_guestbook:"Say hello (Lounge)",home_build:"Build something (Workshop)",home_event:"See what's on (Front Porch)",home_explore:"Play (Sandbox)",home_roof:"Meet people (Roof)",home_more:"Second building",home_charleston:"Explore Charleston (Harbor)",home_news:"Catch up (Newsstand)",home_swag:"Pick a favorite (Swag Shop)",home_support:"Help us grow (Garden)",home_follow:"Stay in touch (Mailroom)",play_adventure:"Text adventure",play_lantern_hour:"Lantern Hour",play_sound_lab:"Sound Lab",play_mural:"Mural",play_cabinet:"Arcade",play_yarn_wall:"See it as a map"};
   const home=$("home-actions");
   if(home){home.replaceChildren();
     if(!Array.isArray(data.homeActions))note(home,data.reportVersion>=3?"Home screen report unavailable.":"Needs the updated Edge Function.");
