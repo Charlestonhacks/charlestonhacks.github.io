@@ -15,22 +15,32 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 ## The home screen
 
-`/clubhouse/` opens on a building (`clubhouse/home.js`, `home.css`), not the adventure: one question, *What brings you in?*, and five rooms that are the menu. Everyday things happen inside the rooms (`clubhouse/rooms.js`), with the data, sign-in and policies the Clubhouse already had. Nothing new is stored.
+`/clubhouse/` opens on a building (`clubhouse/home.js`, `home.css`), not the adventure: one question, *What brings you in?*, and five rooms that are the menu. Swipe, or press a dot, for a second building with five more. Everyday things happen inside the rooms (`clubhouse/rooms.js`), with the data, sign-in and policies the Clubhouse already had. Nothing new is stored.
 
 | Room | Inside it | Opens elsewhere (↗) |
 | --- | --- | --- |
 | **The Roof** · Meet people | Your accepted connections and project teammates as an alphabetical list; the Yarn Wall as *See it as a map* | Innovation Engine people, Nearify |
 | **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | Discord |
 | **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on, with *Ask to join*. A need whose only link is this site's front page becomes an email to CharlestonHacks | The need's own link, Innovation Engine |
-| **The Sandbox** · Play | Lantern Hour, Sound Lab, Mural, Arcade, Card Match and the text adventure | |
-| **The Front Porch** · See what's on | The next event, then every event; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
+| **The Sandbox** · Play | Lantern Hour, Sound Lab, Mural, Arcade and the text adventure | |
+| **The Front Porch** · See what's on | The next event, then every event; posters of past events, one at a time; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
 
-*Everything else* has five pages: **News** (newsletters, the press list, and the Editor's Desk for members), **Around Charleston**, **Support us**, **Follow us** and **Settings and privacy**.
+The second building (`#more`), one purpose to a room:
 
-**A link leaves only when the thing really lives elsewhere.** Each room has one or two ways onward, at the bottom. Press stories, sponsoring and donating are shown in the rooms, and newsletter sign-up goes straight to the form (`/subscribe.html` and `/donations.html` only forward to the home page). Site pages opened from a room carry `?returnTo=clubhouse&room=…`: `portal-return.js` shows one way back, to that room, and hides the page's own text links.
+| Room | Inside it | Opens elsewhere (↗) |
+| --- | --- | --- |
+| **The Harbor** · Explore Charleston | One local place at a time | That place's site |
+| **The Newsstand** · Catch up | The latest newsletter, read right there, and earlier ones (`newsletter-archive.html`); three press stories (`news.html`) | The press stories, links in a newsletter |
+| **The Swag Shop** · Pick a favorite | One thing at a time and a vote for it (`swag.js`, the same tally as `/swag.html`) | |
+| **The Garden** · Help us grow | Donate or sponsor, by email | |
+| **The Mailroom** · Stay in touch | Write to us | Newsletter sign-up, Meetup, social |
+
+Signing in and the usage-count choice share one page (`#account`), behind the button at the top.
+
+**No room links back to an older page of the site, and none opens a window to close.** Newsletters, past-event posters and votes come from the same pages and tables as before; the old pages still work on their own. The card game and the experiments page are reached from the adventure.
 
 - **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the private rooms, drops a draft and ignores late answers.
-- **Addresses:** `#lounge` `#workshop` `#porch` `#roof` `#sandbox` `#more` `#news` `#charleston` `#support` `#follow` `#settings` `#account`, and `#play` for the adventure. The first home screen's `#build` and `#explore` still work.
+- **Addresses:** `#lounge` `#workshop` `#porch` `#roof` `#sandbox` `#more` `#charleston` `#news` `#swag` `#support` `#follow` `#account`, and `#play` for the adventure. The first home screen's `#build` and `#explore` still work.
 - **Event returns** (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure. Signing in from a room, or from the adventure, comes back to it.
 - **The adventure leads back here.** DESK, HOST and CALENDAR, and the status bar's Home button, open the building or the room that was asked for. This replaced the Member Desk dialog, the welcome rail and the panel's list of links; `#desk` opens the building. The old BBS page, the Hacker Theater control room and the old hackathon project are no longer listed in the rooms; the pages are unchanged.
 - **If the adventure can't start,** the building and each room say so and give a link that still works.

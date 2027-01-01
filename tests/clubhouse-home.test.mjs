@@ -12,7 +12,8 @@ test('an ordinary visit opens home; event returns, the pilot and #play open the 
   for (const hash of ['', '#', '#home', '#desk', '#nonsense']) assert.equal(viewFor({ hash }), 'home', hash);
   assert.equal(viewFor({ hash: '#build' }), 'workshop', 'the first home screen\'s addresses still work');
   assert.equal(viewFor({ hash: '#explore' }), 'sandbox');
-  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'news', 'charleston', 'support', 'follow', 'settings', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
+  assert.equal(viewFor({ hash: '#settings' }), 'account');
+  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'news', 'swag', 'support', 'follow', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
   assert.equal(viewFor({ hash: '#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144&slug=show-tell' }), 'play');
   assert.equal(viewFor({ search: '?coop=1' }), 'play');
   assert.equal(viewFor({ search: '?coop=1', hash: '#home' }), 'home', 'pilot members can still reach home');
@@ -31,14 +32,15 @@ test('the page starts on home, and every home link works without the adventure',
   assert.match(html, /<body class="at-home">/);
   const block = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
   const links = [...block.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
-  assert.ok(links.length >= 30 && links.every((h) => (h.startsWith('#') ? h === '#play' || block.includes(`data-home-page="${h.slice(1)}"`) : /^(\/|https:\/\/|mailto:)/.test(h))), links.join(' '));
+  assert.ok(links.length >= 25 && links.every((h) => (h.startsWith('#') ? h === '#play' || h === '#more' || block.includes(`data-home-page="${h.slice(1)}"`) : /^(\/|https:\/\/|mailto:)/.test(h))), links.join(' '));
   const front = block.slice(0, block.indexOf('data-home-page="lounge"'));
-  assert.deepEqual([...front.matchAll(/class="room-tile [^"]+" href="#(\w+)"/g)].map((m) => m[1]), ['roof', 'lounge', 'workshop', 'sandbox', 'porch'], 'five rooms');
+  assert.deepEqual([...front.matchAll(/class="room-tile [^"]+" href="#(\w+)"/g)].map((m) => m[1]), ['roof', 'lounge', 'workshop', 'sandbox', 'porch', 'charleston', 'news', 'swag', 'support', 'follow'], 'two buildings of five rooms');
+  assert.doesNotMatch(block.replace(/<noscript>.*?<\/noscript>/gs, ''), /href="\/(?!bbs\.html|clubhouse\/)/, 'no room leads back to the old site');
   assert.doesNotMatch(block, / style=| on[a-z]+=/, 'the page\'s security policy blocks inline styles and handlers');
 });
 
 test('every home button is counted as its own listed event, and the insights page and report know each one', () => {
-  const counted = [...html.matchAll(/data-home-count="([^"]+)"/g)].map((m) => m[1]);
+  const counted = [...html.matchAll(/data-home-(?:count|seen)="([^"]+)"/g)].map((m) => m[1]);
   const listed = Object.keys(EVENTS).filter((e) => /^(home|play)_/.test(e));
   assert.deepEqual([...counted].sort(), [...listed].sort());
   assert.equal(new Set(counted).size, counted.length);

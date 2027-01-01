@@ -274,7 +274,7 @@ function renderUsage() {
   const excluded = analytics.excluded();
   $('#usageTest').textContent = analytics.testing() ? 'End testing mode' : 'Testing mode';
   $('#usageTest').setAttribute('aria-pressed', String(analytics.testing()));
-  // Settings (#settings) has the choice; the building only asks the first time.
+  // The account page (#account) has the choice; the building only asks the first time.
   $('#homeAsk').hidden = !analytics.shouldAsk();
   $('#usageYes').hidden = excluded || c === 'granted' || analytics.browserSaysNo();
   $('#usageNo').hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
@@ -895,7 +895,6 @@ function playFromHome(command, room) {
 home.connect({
   count,
   room: (view) => rooms.enter(view),
-  newsletters: () => bulletinBoard.open(),
   editor: () => newsletterDesk.open(),
   yarn: () => { count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); },
   signOut: () => signOut(),
