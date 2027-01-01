@@ -700,6 +700,7 @@ const rooms = createRooms({
   identity: () => real.identity(),
   events: () => real.events(),
   needs: () => real.needs(),
+  news: () => real.news(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
   onEvent: count,
   // The event travels to Innovation Engine in this browser, as it did from the former card portal (desk.js).

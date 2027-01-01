@@ -4,7 +4,9 @@
   const returnTo = new URLSearchParams(window.location.search).get("returnTo");
   if (returnTo !== "hub" && returnTo !== "clubhouse") return;
 
-  const returnUrl = "/clubhouse/";
+  // &room=porch goes back to the room the link was in.
+  const room = new URLSearchParams(window.location.search).get("room") || "";
+  const returnUrl = "/clubhouse/" + (/^[a-z]{1,20}$/.test(room) ? "#" + room : "");
   document.querySelectorAll("a[href]").forEach((link) => {
     const destination = new URL(link.href, window.location.href);
     if (destination.origin !== window.location.origin || !/\/index\.html$/.test(destination.pathname)) return;
@@ -27,6 +29,8 @@
 
   const nav = document.querySelector("nav.top-nav, nav[aria-label='Main navigation'], header nav");
   if (nav) {
+    // One way out: the page's own text links lead to the home page, not back to where you were.
+    nav.querySelectorAll("a[href]").forEach((other) => { if (!other.querySelector("img")) other.style.display = "none"; });
     link.style.cssText = "display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 12px;margin-left:auto;border:1px solid currentColor;border-radius:6px;color:inherit;font:inherit;text-decoration:none;white-space:nowrap;";
     nav.appendChild(link);
   } else {

@@ -4,6 +4,7 @@
  *   lounge    read and write Guestbook notes      (guestbook.js: same board, rules and policies)
  *   workshop  one published community need at a time, and open projects for members (workshop.js)
  *   porch     the next event, then all of them    (real.js)
+ *   news      press stories from /news.html       (real.js)
  *   roof      the people you're connected to      (yarnwall.js)
  * No new data, tables or permissions. Everything people wrote is placed with textContent.
  *
@@ -40,6 +41,7 @@ export function createRooms({
   identity, // () => real.identity()
   events, // () => real.events()
   needs, // () => real.needs()
+  news = () => ({ status: 'loading', items: [] }), // () => real.news()
   getClient,
   onFollowUp = () => {}, // (event) => void: carry on with an event that is over
   onEvent = () => {}, // usage counts (analytics.js), never content
@@ -233,7 +235,7 @@ export function createRooms({
     const rest = list.filter((e) => e !== first);
     $('porchNext').replaceChildren(...(first
       ? [el('h2', { textContent: first.title }), el('p', { textContent: facts(first) }), ...eventLinks(first, 'room-go')]
-      : [el('p', { textContent: feed.status === 'loading' ? 'Checking the calendar…' : ready ? 'Nothing is on the calendar right now.' : 'The calendar couldn\'t be reached just now.' })]));
+      : [el('p', { textContent: feed.status === 'loading' ? 'Checking the calendar…' : ready ? 'Nothing is on the calendar right now.' : 'The calendar couldn\'t be reached just now.' }), ...(feed.status === 'loading' ? [] : [outside('Look on Meetup', 'https://www.meetup.com/charlestonhacks/')])]));
     $('porchAll').hidden = !rest.length || everyEvent;
     $('porchList').hidden = !everyEvent || !rest.length;
     $('porchList').replaceChildren(...(everyEvent ? rest : []).map((e) => el('li', {}, el('h2', { textContent: e.title }), el('p', { textContent: facts(e) }), ...eventLinks(e, ''))));
@@ -245,6 +247,17 @@ export function createRooms({
       $('porchLast').replaceChildren(el('h2', { textContent: 'Last time: ' + last.title }), el('p', { textContent: facts(last) }), ...eventLinks(last, ''), carryOn);
     } else $('porchLast').replaceChildren();
     say('porchStatus', feed.status === 'partial' ? 'Some calendars couldn\'t be reached, so this list may be incomplete.' : '');
+  }
+
+  /* ---------------- News: the press list, from the site's own news page */
+  let newsKey = '';
+  function drawNews() {
+    const feed = news(); const key = JSON.stringify(feed);
+    if (key === newsKey) return;
+    newsKey = key;
+    say('newsStatus', feed.status === 'loading' ? 'Fetching the stories…' : feed.status !== 'ok' ? 'The stories couldn\'t be reached just now.' : feed.items.length ? '' : 'No stories yet.');
+    $('newsList').replaceChildren(...(feed.status === 'ok' ? feed.items : []).map((n) => el('a', { href: n.url, target: '_blank', rel: 'noopener noreferrer' },
+      el('b', { textContent: n.title + ' ↗' }), [n.publisher, n.date].filter(Boolean).join(', '), el('span', { className: 'sr', textContent: ' (opens in a new tab)' }))));
   }
 
   /* ---------------- the Roof: your people */
@@ -305,7 +318,7 @@ export function createRooms({
       room = next; counted = false; gates(); load();
     },
     /** The public feeds moved on. */
-    render() { drawNeed(); drawEvents(); },
+    render() { drawNeed(); drawEvents(); drawNews(); },
     identityChanged,
     /** The saved-adventure slot moved to another account: the same people change. */
     reset() { forget(); seen = undefined; gates(); },
