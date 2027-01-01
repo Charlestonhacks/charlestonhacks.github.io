@@ -53,9 +53,10 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .room-words { white-space: pre-wrap; font-size: 24px; color: var(--hi); }
 .room-by { color: #c99755; }
 #home .room-go, #home .room-main, #home .room-second { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 60px; padding: 8px 18px; border-radius: 10px; font-family: inherit; line-height: 1; text-align: center; text-decoration: none; cursor: pointer; }
+#home .home-list:empty { display: none; }
 #home .room-go, #home .room-main { border: 0; background: var(--ink); color: var(--bg); font-size: 28px; }
 #home .room-go { margin-top: 6px; }
-#home .room-go:hover, #home .room-main:hover:enabled { background: #ffc266; color: var(--bg); }
+#home .room-go:hover, #home .room-main:hover:enabled, #home a.room-main:hover { background: #ffc266; color: var(--bg); }
 #home .room-main:disabled { opacity: .5; cursor: default; }
 #home .room-second { border: 1px solid #c08a4a; background: transparent; color: var(--hi); font-size: 24px; }
 #home .room-second:hover { border-color: var(--hi); color: #fff; }

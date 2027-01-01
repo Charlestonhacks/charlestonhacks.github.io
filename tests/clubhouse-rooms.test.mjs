@@ -19,13 +19,13 @@ const later = () => { let yes, no; const p = new Promise((a, b) => { yes = a; no
 const note = (id, text, extra = {}) => ({ id, ts: `2026-12-${10 + id}`, at: id * 1000, name: 'Grace', text, verified: true, mine: false, ...extra });
 const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
 
-function setup({ identity = ADA, notes = {}, people, board, events, needs } = {}) {
+function setup({ identity = ADA, notes = {}, people, board, events, needs, news } = {}) {
   const byId = {}; const counts = []; const page = { id: identity };
   const doc = { createElement: (t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
   const calls = { latest: 0, post: [] };
   const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
   const rooms = createRooms({
-    doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, getClient: async () => { throw new Error('no network'); },
+    doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, news: () => news || { status: 'loading', items: [] }, getClient: async () => { throw new Error('no network'); },
     onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
     board: board || { loadBoard: async () => null, reset() {} }, people: people || (async () => null),
   });
@@ -103,6 +103,13 @@ test('a sign-in check that fails for a moment does not throw the draft away', as
   a.$('loungeText').value = 'Half a thought';
   a.become({ state: 'checking' }); a.become({ state: 'unknown' }); a.become(ADA); await tick();
   assert.equal(a.$('loungeText').value, 'Half a thought');
+});
+
+test('press stories are listed with where and when, and a failed read says so', () => {
+  const a = setup({ news: { status: 'ok', items: [{ title: 'AI guru', publisher: 'City Paper', date: 'July 9, 2026', url: 'https://example.org/a' }] } });
+  a.rooms.render(); const link = a.$('newsList').find('a')[0];
+  assert.equal(link.href, 'https://example.org/a'); assert.match(link.textContent, /AI guru ↗ City Paper, July 9, 2026/);
+  const down = setup({ news: { status: 'unavailable', items: [] } }); down.rooms.render(); assert.match(down.$('newsStatus').textContent, /couldn't be reached/);
 });
 
 test('the Roof lists people without ranking, and says when teammates could not be checked', async () => {

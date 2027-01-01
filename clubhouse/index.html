@@ -105,9 +105,8 @@
         <div id="porchLast" class="room-card" hidden></div>
         <p id="porchStatus" role="status" hidden></p>
       </div>
-      <a href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer" class="room-link">CharlestonHacks on Meetup ↗<span class="sr"> (opens in a new tab)</span></a>
-      <a class="room-link" href="/Poster.html?returnTo=clubhouse">Posters from past events</a>
-      <p data-room-failed hidden>This room couldn't start in this browser. Events are on Meetup, from the link above.</p>
+      <a class="room-link" href="/Poster.html?returnTo=clubhouse&amp;room=porch#past-events">Past events</a>
+      <p data-room-failed hidden>This room couldn't start in this browser. <a href="https://www.meetup.com/charlestonhacks/">See events on Meetup</a></p>
     </main>
     <main class="home-page narrow" data-home-page="roof" hidden>
       <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
@@ -138,29 +137,43 @@
         <a href="#play" data-home-play="play sound lab" data-home-room="sandbox" data-home-count="play_sound_lab"><b>Sound Lab</b>Play the air</a>
         <a href="#play" data-home-play="mural studio" data-home-room="sandbox" data-home-count="play_mural"><b>Mural</b>Paint the wall</a>
         <a href="#play" data-home-play="play cabinet" data-home-room="sandbox" data-home-count="play_cabinet"><b>Arcade</b>Two small puzzles</a>
+        <a href="/cardmatchgame.html?returnTo=clubhouse&amp;room=sandbox"><b>Card Match</b>Pair the avatars</a>
+        <a href="#play" data-home-play="" data-home-count="play_adventure"><b id="homeAdventure">Text adventure</b><span id="homeAdventureHint">Explore the old warehouse</span></a>
       </nav>
-      <a class="room-second" href="#play" data-home-play="" data-home-count="play_adventure"><span id="homeAdventure">Start the text adventure</span></a>
-      <a class="room-link" href="/cardmatchgame.html?returnTo=clubhouse">Avatar Matching Game</a>
-      <a class="room-link" href="/experimental.html?returnTo=clubhouse">Our experiments and prototypes</a>
       <p class="home-note">The characters are made up. Your game saves in this browser.</p>
     </main>
     <main class="home-page narrow" data-home-page="more" hidden>
       <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
       <h1 tabindex="-1">Everything else</h1>
       <nav class="home-list" aria-label="More">
-        <a href="/newsletter-archive.html" data-home-action="newsletters" data-home-count="home_newsletters"><b>Newsletters</b></a>
-        <a href="/news.html?returnTo=clubhouse"><b>News</b></a>
-        <a href="#charleston"><b>Places to learn and make in Charleston</b></a>
-        <a href="/swag.html?returnTo=clubhouse"><b>Vote on swag</b></a>
-        <a href="/donations.html"><b>Sponsor or donate</b></a>
-        <a href="#follow"><b>Follow us</b></a>
-        <a href="/subscribe.html" data-home-action="editor" data-room-member hidden><b>The Editor's Desk</b>Help put the newsletter together</a>
+        <a href="#news"><b>News</b>Newsletters and press</a>
+        <a href="#charleston"><b>Around Charleston</b>Places to learn and make</a>
+        <a href="#support"><b>Support us</b>Sponsor, donate or vote on swag</a>
+        <a href="#follow"><b>Follow us</b>Newsletter by email, and social</a>
         <a href="#settings"><b>Settings and privacy</b></a>
       </nav>
     </main>
+    <main class="home-page narrow" data-home-page="news" hidden>
+      <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Everything else</a></div>
+      <h1 tabindex="-1">News</h1>
+      <a class="room-main" href="/newsletter-archive.html" data-home-action="newsletters" data-home-count="home_newsletters">Read our newsletters</a>
+      <button type="button" class="room-second" data-home-action="editor" data-room-member hidden>Help write the next one</button>
+      <h2>In the press</h2>
+      <div data-room-live><p id="newsStatus" role="status">Fetching the stories…</p><nav id="newsList" class="home-list" aria-label="Press stories"></nav></div>
+      <p data-room-failed hidden>The stories couldn't be shown here. <a href="/news.html?returnTo=clubhouse&amp;room=news">Open the news page</a></p>
+    </main>
+    <main class="home-page narrow" data-home-page="support" hidden>
+      <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Everything else</a></div>
+      <h1 tabindex="-1">Support us</h1>
+      <p>CharlestonHacks is a 501(c)(3) nonprofit. Your help pays for free hackathons and events: venues, food and prizes. Gifts may be tax-deductible.</p>
+      <a class="room-main" href="mailto:hello@charlestonhacks.com?subject=Corporate%20Sponsorship">Become a sponsor</a>
+      <a class="room-second" href="mailto:hello@charlestonhacks.com?subject=Donation%20Inquiry">Donate</a>
+      <p class="home-note">Both start an email to us.</p>
+      <a class="room-link" href="/swag.html?returnTo=clubhouse&amp;room=support">Vote on swag</a>
+    </main>
     <main class="home-page narrow" data-home-page="charleston" hidden>
-      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
-      <h1 tabindex="-1">Learn and make in Charleston</h1>
+      <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Everything else</a></div>
+      <h1 tabindex="-1">Around Charleston</h1>
       <p>Independent local places. Check each one for costs and hours.</p>
       <nav class="home-list" aria-label="Local places">
         <a href="https://www.charlestondigital.com/community" target="_blank" rel="noopener noreferrer"><b>Charleston Digital Corridor ↗</b>Tech community, events and careers<span class="sr"> (opens in a new tab)</span></a>
@@ -173,18 +186,19 @@
       <a class="room-link" href="mailto:hello@charlestonhacks.com?subject=Discover%20Charleston%20resource">Suggest another</a>
     </main>
     <main class="home-page narrow" data-home-page="follow" hidden>
-      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
+      <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Everything else</a></div>
       <h1 tabindex="-1">Follow us</h1>
+      <a class="room-main" href="https://charlestonhacks.us12.list-manage.com/subscribe?u=79363b7a43970f760d61360fd&amp;id=3b95e0177a" target="_blank" rel="noopener noreferrer">Get the newsletter ↗<span class="sr"> (opens in a new tab)</span></a>
       <nav class="home-list" aria-label="CharlestonHacks elsewhere">
+        <a href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer"><b>Meetup ↗</b><span class="sr"> (opens in a new tab)</span></a>
         <a href="https://www.linkedin.com/company/charlestonhacks" target="_blank" rel="noopener noreferrer"><b>LinkedIn ↗</b><span class="sr"> (opens in a new tab)</span></a>
         <a href="https://www.instagram.com/charlestonhacks/" target="_blank" rel="noopener noreferrer"><b>Instagram ↗</b><span class="sr"> (opens in a new tab)</span></a>
         <a href="https://www.facebook.com/charlestonhacks" target="_blank" rel="noopener noreferrer"><b>Facebook ↗</b><span class="sr"> (opens in a new tab)</span></a>
-        <a href="/subscribe.html"><b>Newsletter by email</b></a>
         <a href="mailto:hello@charlestonhacks.com"><b>Email us</b></a>
       </nav>
     </main>
     <main class="home-page narrow" data-home-page="settings" hidden>
-      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
+      <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Everything else</a></div>
       <h1 tabindex="-1">Settings and privacy</h1>
       <div data-room-live>
         <section id="usageBox"><h2>Anonymous counts</h2>

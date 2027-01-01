@@ -12,7 +12,7 @@ test('an ordinary visit opens home; event returns, the pilot and #play open the 
   for (const hash of ['', '#', '#home', '#desk', '#nonsense']) assert.equal(viewFor({ hash }), 'home', hash);
   assert.equal(viewFor({ hash: '#build' }), 'workshop', 'the first home screen\'s addresses still work');
   assert.equal(viewFor({ hash: '#explore' }), 'sandbox');
-  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'follow', 'settings', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
+  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'news', 'charleston', 'support', 'follow', 'settings', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
   assert.equal(viewFor({ hash: '#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144&slug=show-tell' }), 'play');
   assert.equal(viewFor({ search: '?coop=1' }), 'play');
   assert.equal(viewFor({ search: '?coop=1', hash: '#home' }), 'home', 'pilot members can still reach home');
@@ -24,7 +24,7 @@ test('it is honest about what needs an account', () => {
   assert.equal(v({ state: 'visitor' }).account, 'Sign in');
   assert.equal(v({ state: 'member', name: 'Ada' }).account, 'Ada');
   assert.equal(v({ state: 'no-profile' }).account, 'Account');
-  assert.equal(homeView({ returning: true }).adventure, 'Continue the text adventure');
+  assert.equal(homeView({ returning: true }).adventure, 'Pick up where you left off');
 });
 
 test('the page starts on home, and every home link works without the adventure', () => {

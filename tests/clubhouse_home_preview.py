@@ -75,7 +75,7 @@ def main():
             check('What brings you in?' in heading(page) and len(choices) == 8 and not page.locator('#app').is_visible(), f'{at}: an ordinary visit opens the building, with 8 things to press ({len(choices)})')
             check(page.evaluate("(() => { const h = document.getElementById('home'); return h.scrollWidth <= innerWidth && h.scrollHeight <= h.clientHeight })()"), f'{at}: the building fits the screen without scrolling')
             check(page.evaluate("(() => { const s = document.getElementById('homeAccountText'); return s.scrollWidth <= s.clientWidth })()"), f'{at}: Sign in is not cut short')
-            for name, room, says in (('Say hello', 'lounge', 'Sign in to read it'), ('Build something', 'workshop', 'Synthetic need'), ("See what's on", 'porch', 'Show & Tell'), ('Meet people', 'roof', 'Sign in to see'), ('Play', 'sandbox', 'Lantern Hour'), ('Everything else', 'more', 'Vote on swag')):
+            for name, room, says in (('Say hello', 'lounge', 'Sign in to read it'), ('Build something', 'workshop', 'Synthetic need'), ("See what's on", 'porch', 'Show & Tell'), ('Meet people', 'roof', 'Sign in to see'), ('Play', 'sandbox', 'Lantern Hour'), ('Everything else', 'more', 'Support us')):
                 press(page, name); page.wait_for_timeout(150); shot(page, 'guest-' + room)
                 box = page.locator(f'[data-home-page="{room}"]')
                 check(box.is_visible() and says in box.inner_text() and page.evaluate('document.activeElement.tagName') == 'H1' and page.url.endswith('#' + room), f'{at}: {name} goes into the {room}, without a window over it')
@@ -83,9 +83,13 @@ def main():
                 page.go_back(); page.wait_for_timeout(80)
             check('What brings you in?' in heading(page) and page.locator('dialog[open]').count() == 0, f'{at}: Back returns to the building')
             check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads no notes or connections')
-            press(page, 'Everything else'); press(page, 'Newsletters')
+            press(page, 'Everything else'); press(page, 'Newsletters and press'); page.wait_for_timeout(300); shot(page, 'news')
+            check(page.locator('#newsList a').count() >= 3, f'{at}: press stories are read in the News room')
+            press(page, 'Read our newsletters')
             check(page.locator('#bulletinBoardView').is_visible(), f'{at}: Newsletters opens the bulletin board')
-            page.keyboard.press('Escape'); press(page, 'Places to learn'); page.wait_for_timeout(80)
+            page.keyboard.press('Escape'); press(page, 'Everything else'); page.wait_for_timeout(80); press(page, 'Support us'); page.wait_for_timeout(80); shot(page, 'support')
+            check('501(c)(3)' in page.inner_text('#home') and heading(page) == 'Support us', f'{at}: sponsoring and donating are explained here')
+            press(page, 'Everything else'); page.wait_for_timeout(80); press(page, 'Around Charleston'); page.wait_for_timeout(80)
             check('Reforge' in page.inner_text('#home'), f'{at}: local places are listed')
 
             page.goto(URL + '#porch'); page.wait_for_timeout(300)
@@ -95,7 +99,7 @@ def main():
             check('Synthetic Coffee' in page.inner_text('#porchList') and 'Show & Tell' not in page.inner_text('#porchList'), f'{at}: See every event lists the rest, right there')
 
             page.goto(URL + '#sandbox'); page.wait_for_timeout(300)
-            press(page, 'Start the text adventure'); page.wait_for_timeout(150); shot(page, 'adventure')
+            press(page, 'Text adventure'); page.wait_for_timeout(150); shot(page, 'adventure')
             check(page.locator('#cmd').is_visible() and not page.locator('#home').is_visible() and 'What should the characters call you?' in out(page), f'{at}: the text adventure opens at the beginning')
             page.locator('#homeBtn').click(); page.wait_for_timeout(100)
             check(page.locator('#home').is_visible() and page.url.endswith('#home'), f'{at}: Home leads back from the adventure')
@@ -121,7 +125,7 @@ def main():
             page.goto(URL + '#roof'); page.locator('#roofPeople li').first.wait_for(); shot(page, 'roof')
             people = page.inner_text('#roofPeople')
             check('Grace' in people and page.locator('#roofPeople li').count() == 2 and 'Linus' in people and 'Hidden Person' not in people, f'{at}: the Roof lists your people, not hidden ones')
-            page.goto(URL + '#more'); page.wait_for_timeout(200); press(page, "The Editor's Desk"); page.wait_for_timeout(200)
+            page.goto(URL + '#news'); page.wait_for_timeout(200); press(page, 'Help write the next one'); page.wait_for_timeout(200)
             check(page.locator('.newsletter-desk').is_visible(), f'{at}: members can open the newsletter desk')
             page.keyboard.press('Escape'); page.goto(URL + '#roof'); page.wait_for_timeout(200)
             press(page, 'See it as a map'); page.wait_for_timeout(200)
@@ -223,7 +227,7 @@ def main():
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
         page.set_viewport_size({'width': 320, 'height': 568})
-        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#charleston', '#settings', '#account', '#play'):
+        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#news', '#support', '#follow', '#charleston', '#settings', '#account', '#play'):
             page.goto('about:blank'); page.goto(URL + hash_); page.wait_for_timeout(500)
             wide = page.evaluate("['home', 'status'].map(i => document.getElementById(i)).filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.id)")
             hidden = page.evaluate("[...document.querySelectorAll('#status button, #status a')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).length")

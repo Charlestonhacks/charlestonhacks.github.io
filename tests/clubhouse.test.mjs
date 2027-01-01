@@ -564,11 +564,14 @@ test('the rooms in index.html reach every member service with its real link, wit
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
   const d = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
   const esc = (v) => v.replace(/&/g, '&amp;');
-  // The old BBS page, the Hacker Theater control room and the old hackathon project are left to the adventure and their own pages.
-  const inRooms = SERVICES.filter((v) => !['chat', 'ie-hackathon', 'hacker-theater'].includes(v.id));
-  assert.equal(inRooms.length, SERVICES.length - 3);
+  // Left to the adventure and their own pages: the old BBS page, and the experiments page with the two old projects on it.
+  const inRooms = SERVICES.filter((v) => !['chat', 'sandbox', 'ie-hackathon', 'hacker-theater', 'newsletter', 'donations'].includes(v.id));
+  // /subscribe.html and /donations.html only forward to the home page, so the rooms go straight to the real thing.
+  assert.ok(d.includes('href="https://charlestonhacks.us12.list-manage.com/subscribe?u=79363b7a43970f760d61360fd&amp;id=3b95e0177a"'), 'newsletter sign-up');
+  for (const subject of ['Corporate%20Sponsorship', 'Donation%20Inquiry']) assert.ok(d.includes('mailto:hello@charlestonhacks.com?subject=' + subject), subject);
+  assert.doesNotMatch(d, /href="\/(subscribe|donations)\.html"/);
   for (const v of inRooms) {
-    const at = d.indexOf(`href="${esc(SERVICE_DOORS[v.door].href)}"`);
+    const at = d.indexOf(`href="${esc(SERVICE_DOORS[v.door].href)}`);
     assert.ok(at > 0, v.id + ' link');
     if (!SERVICE_DOORS[v.door].sameTab) assert.match(d.slice(at, at + 260), /target="_blank" rel="noopener noreferrer"/, v.id + ' new tab');
   }
@@ -763,7 +766,7 @@ test('Follow up in Innovation Engine carries only the event, in the card portal\
 test('pages opened from the portal link home to the Clubhouse', () => {
   const src = readFileSync(new URL('../assets/js/portal-return.js', import.meta.url), 'utf8');
   assert.match(src, /returnTo !== "hub" && returnTo !== "clubhouse"/);
-  assert.ok(src.includes('const returnUrl = "/clubhouse/";'));
+  assert.ok(src.includes('const returnUrl = "/clubhouse/" + (/^[a-z]{1,20}$/.test(room)'), 'only a plain room name can follow');
   assert.ok(src.includes('link.href = returnUrl;'));
   for (const f of ['news.html', 'swag.html', 'Poster.html', 'experimental.html', 'cardmatchgame.html']) {
     assert.match(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /\/assets\/js\/portal-return\.js/, f);
@@ -833,7 +836,8 @@ test('progressive discovery: arrival is brief, LOOK restores the full room, VERB
 test('Clubhouse-origin pages show a direct return link without changing ordinary visits', () => {
   const script = readFileSync(new URL('../assets/js/portal-return.js', import.meta.url), 'utf8');
   const makeDocument = () => {
-    const nav = { children: [], appendChild(node) { this.children.push(node); } };
+    const own = [{ style: {}, querySelector: () => null }, { style: {}, querySelector: () => ({}) }];
+    const nav = { own, children: [], querySelectorAll: () => own, appendChild(node) { this.children.push(node); } };
     const body = { prepend(node) { this.prepended = node; } };
     const doc = {
       body,
@@ -852,6 +856,13 @@ test('Clubhouse-origin pages show a direct return link without changing ordinary
   assert.equal(marked.nav.children.length, 1);
   assert.equal(marked.nav.children[0].href, '/clubhouse/');
   assert.equal(marked.nav.children[0].textContent, '← Back to Clubhouse');
+
+  assert.deepEqual(marked.nav.own.map((a) => a.style.display), ['none', undefined], 'one way out: the page\'s own text links step aside, the logo stays');
+  for (const [room, href] of [['porch', '/clubhouse/#porch'], ['event=x', '/clubhouse/'], ['%2F%2Fevil', '/clubhouse/']]) {
+    const page = makeDocument();
+    vm.runInNewContext(script, { window: { location: { search: '?returnTo=clubhouse&room=' + room } }, document: page.doc, URLSearchParams, URL });
+    assert.equal(page.nav.children[0].href, href, room);
+  }
 
   const ordinary = makeDocument();
   vm.runInNewContext(script, {

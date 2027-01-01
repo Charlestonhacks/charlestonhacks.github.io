@@ -5,8 +5,8 @@
  * adventure (the `at-home` class on <body>), not another copy of it. index.html loads this on its own, so the
  * page works while the adventure loads, and its links still lead somewhere if the adventure fails.
  *
- * Addresses: /clubhouse/ the building · #lounge #workshop #porch #roof #sandbox · #more #charleston
- * #follow #settings · #account · #play the adventure. #build and #explore still work.
+ * Addresses: /clubhouse/ the building · #lounge #workshop #porch #roof #sandbox · #more #news
+ * #charleston #support #follow #settings · #account · #play the adventure. #build and #explore still work.
  * Event returns (#event=…) and the supervised pilot (?coop=1) go straight to the adventure, as before.
  * Text only (textContent), never innerHTML. Reads nothing itself; app.js passes what it already has.
  */
@@ -14,7 +14,7 @@
 const RETURN_KEY = 'ch:clubhouse:return-view';
 const RETURN_TTL = 15 * 60_000;
 export const STARTUP_MS = 8000;
-const PAGES = ['home', 'lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'follow', 'settings', 'account'];
+const PAGES = ['home', 'lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'news', 'charleston', 'support', 'follow', 'settings', 'account'];
 const MOVED = { build: 'workshop', explore: 'sandbox' }; // the first home screen's addresses
 
 /** Which view an address asks for. */
@@ -32,7 +32,7 @@ export function homeView({ identity = {}, returning = false } = {}) {
   return {
     account: identity.state === 'checking' || !identity.state ? '' : member && identity.name ? identity.name : signedIn ? 'Account' : 'Sign in',
     signedIn,
-    adventure: returning ? 'Continue the text adventure' : 'Start the text adventure',
+    adventure: returning ? 'Pick up where you left off' : 'Explore the old warehouse',
   };
 }
 
@@ -103,7 +103,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     const button = $('homeAccount');
     button.hidden = !v.account; text('homeAccountText', v.account);
     button.classList.toggle('signed-in', v.signedIn);
-    text('homeAdventure', v.adventure);
+    text('homeAdventureHint', v.adventure);
     text('homeWho', v.signedIn ? who : 'Use your existing CharlestonHacks account.');
     text('homeAccountTitle', v.signedIn ? 'Your account' : 'Sign in');
     $('homeSignin').hidden = v.signedIn; $('homeSignout').hidden = !v.signedIn;
