@@ -34,7 +34,7 @@ jobs:
       - name: Event tests
         run: node tests/homepage-events.test.mjs
       - name: Clubhouse tests
-        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs tests/clubhouse-presence-story.test.mjs tests/clubhouse-social.test.mjs tests/clubhouse-workshop.test.mjs tests/clubhouse-yarnwall.test.mjs tests/clubhouse-guestbook.test.mjs tests/clubhouse-analytics.test.mjs tests/clubhouse-lantern.test.mjs tests/clubhouse-versioning.test.mjs tests/clubhouse-arrival.test.mjs tests/clubhouse-home.test.mjs
+        run: node --test tests/clubhouse.test.mjs tests/clubhouse-presence.test.mjs tests/clubhouse-account.test.mjs tests/clubhouse-progress.test.mjs tests/clubhouse-presence-story.test.mjs tests/clubhouse-social.test.mjs tests/clubhouse-workshop.test.mjs tests/clubhouse-yarnwall.test.mjs tests/clubhouse-guestbook.test.mjs tests/clubhouse-analytics.test.mjs tests/clubhouse-lantern.test.mjs tests/clubhouse-versioning.test.mjs tests/clubhouse-arrival.test.mjs tests/clubhouse-home.test.mjs tests/clubhouse-rooms.test.mjs
       - name: Newsletter automation tests
         run: node --test tests/newsletter-weekly.test.mjs tests/newsletter-history-dedupe.test.mjs
       - name: Clubhouse mixed-version deployments (Chromium, CDN model)

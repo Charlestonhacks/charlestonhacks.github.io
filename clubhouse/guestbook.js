@@ -84,6 +84,22 @@ export function parse(t, src = t, { pending = false } = {}) {
   return null;
 }
 
+/** Why a note wasn't posted, in plain words. Never claims more than is known. */
+export function postProblem(r) {
+  return ({
+    empty: 'Write something first.',
+    long: `That's ${r.over || 'a few'} characters over the ${MAX_LENGTH}-character limit.`,
+    slow_down: 'Give it a few seconds before signing again.',
+    busy: 'Still signing the last one.',
+    signin: 'Sign in with an active member account to sign the Guestbook.',
+    account: 'You\'ve switched accounts since this was written, so nothing was posted.',
+    duplicate: 'You just signed that. It\'s already in the Guestbook.',
+    unreachable: 'The Guestbook couldn\'t be reached to check first, so nothing was posted. Your words are still in the box.',
+    refused: `The BBS didn't accept it: ${r.message || 'try again'}. Nothing was posted.`,
+    unknown: 'The connection dropped before the Guestbook answered, so it may or may not have been posted. Refresh in a moment to check before signing again.',
+  })[r.why] || 'Not signed. Try again in a moment.';
+}
+
 export function createGuestbookData({ getClient, now = () => Date.now() }) {
   let gen = 0;
   let writing = false;

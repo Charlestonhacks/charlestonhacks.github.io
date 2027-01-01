@@ -1,0 +1,130 @@
+// The rooms of the Clubhouse's building (clubhouse/rooms.js), with a tiny stand-in page and made-up data.
+// How they look and feel is exercised in a browser by clubhouse_home_preview.py. Run: node --test tests/clubhouse-rooms.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRooms } from '../clubhouse/rooms.js';
+
+class Node {
+  constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; }
+  append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; this.own = ''; }
+  set textContent(v) { this.own = v; this.kids = []; } get textContent() { return this.own + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(' '); }
+  addEventListener(t, f) { this.on[t] = f; } setAttribute(k, v) { this[k] = v; } focus() {} remove() {}
+  find(tag) { return this.kids.flatMap((k) => (typeof k === 'string' ? [] : [...(k.tag === tag ? [k] : []), ...k.find(tag)])); }
+  querySelector(tag) { return this.find(tag)[0] || null; }
+  press(type = 'click') { return this.on[type]({ preventDefault() {} }); }
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const later = () => { let yes, no; const p = new Promise((a, b) => { yes = a; no = b; }); return { p, yes, no }; };
+const note = (id, text, extra = {}) => ({ id, ts: `2026-12-${10 + id}`, at: id * 1000, name: 'Grace', text, verified: true, mine: false, ...extra });
+const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
+
+function setup({ identity = ADA, notes = {}, people, board, events, needs } = {}) {
+  const byId = {}; const counts = []; const page = { id: identity };
+  const doc = { createElement: (t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
+  const calls = { latest: 0, post: [] };
+  const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
+  const rooms = createRooms({
+    doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, getClient: async () => { throw new Error('no network'); },
+    onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
+    board: board || { loadBoard: async () => null, reset() {} }, people: people || (async () => null),
+  });
+  const $ = doc.getElementById;
+  const become = (id) => { page.id = id; rooms.identityChanged(); };
+  const write = async (t) => { $('loungeText').value = t; $('loungeForm').press('submit'); await tick(); };
+  return { rooms, $, counts, calls, become, write };
+}
+
+test('the Lounge shows notes newest first, and reads nothing for a visitor', async () => {
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeNotes').textContent, /Second.*First/);
+  assert.deepEqual(a.counts, [['guestbook_open', { via: 'panel' }]]);
+  const v = setup({ identity: { state: 'visitor' } }); v.rooms.identityChanged(); v.rooms.enter('lounge'); await tick();
+  assert.equal(v.calls.latest, 0); assert.deepEqual(v.counts, []);
+});
+
+test('posting adds the note once and clears the box; an unclear answer keeps the words', async () => {
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  await a.write('Hello all');
+  assert.match(a.$('loungeNotes').textContent, /^You|Hello all.*Second/); assert.equal(a.$('loungeText').value, '');
+  assert.deepEqual(a.calls.post, [['Hello all', { userId: 'u1', name: 'Ada' }]]);
+  assert.deepEqual(a.counts.at(-1), ['guestbook_post'], 'nothing about the note is counted');
+  const b = setup({ notes: { post: async () => ({ ok: false, why: 'unknown' }) } }); b.rooms.identityChanged(); b.rooms.enter('lounge'); await tick();
+  await b.write('Maybe'); assert.equal(b.$('loungeText').value, 'Maybe'); assert.match(b.$('loungeStatus').textContent, /may or may not/);
+});
+
+test('a note posted while the list was being read again is not lost from it', async () => {
+  const slow = later(); let n = 0;
+  const a = setup({ notes: { latest: () => (n++ ? slow.p : Promise.resolve({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false })) } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  a.rooms.enter('porch'); a.rooms.enter('lounge'); await a.write('During');
+  slow.yes({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false }); await tick();
+  assert.match(a.$('loungeNotes').textContent, /During.*First/);
+});
+
+test('coming back to an opened-up list drops a note that was removed, however old', async () => {
+  const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [1, 2, 3, 4].map((n) => note(n, 'Note ' + n)), more: false }), span: async (from) => { assert.equal(from.id, 1); return { who: { userId: 'u1', name: 'Ada' }, entries: [2, 3, 4].map((n) => note(n, 'Note ' + n)), complete: true }; } } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/, 'the newest three first'); a.$('loungeMore').press(); assert.match(a.$('loungeNotes').textContent, /Note 1/);
+  a.rooms.enter('porch'); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeNotes').textContent, /Note 2/); assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/);
+});
+
+test('older notes that arrive while the list is being read again stay in it', async () => {
+  const slow = later(); const who = { userId: 'u1', name: 'Ada' };
+  const a = setup({ notes: { latest: async () => ({ who, entries: [3, 4].map((n) => note(n, 'Note ' + n)), more: true }), older: async () => ({ who, entries: [1, 2].map((n) => note(n, 'Note ' + n)), more: false }), span: () => slow.p } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); a.$('loungeMore').press();
+  a.rooms.enter('porch'); a.rooms.enter('lounge'); a.$('loungeMore').press(); await tick();
+  slow.yes({ who, entries: [note(4, 'Note 4')], complete: true }); await tick();
+  const shown = a.$('loungeNotes').textContent; assert.match(shown, /Note 4.*Note 2.*Note 1/); assert.doesNotMatch(shown, /Note 3/, 'and the removed one still goes');
+});
+
+test('a failed read says so and keeps what was there; it is never "no notes"', async () => {
+  let down = true;
+  const a = setup({ notes: { latest: async () => { if (down) throw new Error('down'); return { who: { userId: 'u1', name: 'Ada' }, entries: [], more: false }; } } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeStatus').textContent, /couldn't be read.*Try again/);
+  down = false; a.$('loungeStatus').find('button')[0].press(); await tick();
+  assert.match(a.$('loungeStatus').textContent, /No notes yet/);
+});
+
+test('changing account empties every private room, drops the draft, and ignores the old answer', async () => {
+  const slow = later();
+  const a = setup({ people: () => slow.p }); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  a.$('loungeText').value = 'Ada\'s draft'; a.rooms.enter('roof');
+  a.become({ state: 'member', userId: 'u2', name: 'Ben' });
+  slow.yes({ me: { userId: 'u1' }, people: [{ id: '1', name: 'Ada\'s friend', connected: true }] }); await tick();
+  assert.equal(a.$('loungeText').value, ''); assert.equal(a.$('loungeNotes').kids.length, 0);
+  assert.doesNotMatch(a.$('roofPeople').textContent, /friend/);
+});
+
+test('a sign-in check that fails for a moment does not throw the draft away', async () => {
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  a.$('loungeText').value = 'Half a thought';
+  a.become({ state: 'checking' }); a.become({ state: 'unknown' }); a.become(ADA); await tick();
+  assert.equal(a.$('loungeText').value, 'Half a thought');
+});
+
+test('the Roof lists people without ranking, and says when teammates could not be checked', async () => {
+  const a = setup({ people: async () => ({ me: { userId: 'u1' }, projectsOk: false, people: [{ id: '1', name: 'Grace Hopper', connected: true, teammate: true, photo: null }, { id: '2', name: 'Linus', connected: false, teammate: true }] }) });
+  a.rooms.identityChanged(); a.rooms.enter('roof'); await tick();
+  assert.match(a.$('roofPeople').textContent, /GH.*Grace Hopper.*Connected, on a project together.*Linus.*On a project together/);
+  assert.match(a.$('roofStatus').textContent, /couldn't be checked/);
+});
+
+test('the Workshop flips through needs, and offers only projects you are not on', async () => {
+  const need = (title) => ({ title, summary: 'Why', organization: 'Org', capabilities: ['web'], actionLabel: 'Help', actionUrl: 'https://example.org' });
+  const p = (title, extra = {}) => ({ id: title, title, skills: ['React'], creator: 'Ada', ...extra });
+  const a = setup({ needs: { status: 'ok', items: [need('One'), need('Two')] }, board: { reset() {}, loadBoard: async () => ({ projects: [p('Mine', { yours: true }), p('Joined', { member: true }), p('Open'), p('Asked', { requested: true })] }) } });
+  a.rooms.identityChanged(); a.rooms.render(); a.rooms.enter('workshop'); await tick();
+  assert.match(a.$('workshopNeed').textContent, /One/); a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /Two/);
+  a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /One/, 'and round again');
+  const shown = a.$('workshopProjects').textContent; assert.match(shown, /Open.*Looking for: React.*Asked.*asked to join/); assert.doesNotMatch(shown, /Mine|Joined/);
+});
+
+test('the Front Porch leads with the next CharlestonHacks event and never offers a past one', () => {
+  const e = (title, extra = {}) => ({ title, when: 'Fri, Jan 8', location: 'Library', link: 'https://example.org/' + title, linkLabel: 'RSVP', ...extra });
+  const a = setup({ events: { status: 'partial', all: [e('Coffee'), e('Past', { recent: true }), e('Hack', { isCharlestonHacks: true })] } });
+  a.rooms.render(); assert.match(a.$('porchNext').textContent, /Hack.*Fri, Jan 8, Library.*RSVP/); assert.match(a.$('porchStatus').textContent, /may be incomplete/);
+  a.$('porchAll').press(); assert.match(a.$('porchList').textContent, /Coffee/); assert.doesNotMatch(a.$('porchList').textContent, /Past|Hack/);
+  const down = setup({ events: { status: 'unavailable' } }); down.rooms.render(); assert.match(down.$('porchNext').textContent, /couldn't be reached/);
+});

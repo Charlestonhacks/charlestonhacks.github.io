@@ -9,7 +9,7 @@
  * the dialog, empties it and drops anything in flight; a typed SIGN waits for POST IT,
  * bound to the account that was asked.
  */
-import { createGuestbookData, parse, checkEntry, merge, MAX_LENGTH } from './guestbook.js?v=20261228h';
+import { createGuestbookData, parse, checkEntry, merge, postProblem as reason, MAX_LENGTH } from './guestbook.js?v=20261228h';
 import { Stale } from './workshop.js?v=20261228h';
 
 const dateLabel = (ms) => ms == null ? 'Undated entries' : new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
@@ -262,21 +262,6 @@ export function createGuestbook({
     } else status(reason(r)); // the words stay in the box whenever it isn't certain they were posted
     counter();
   }
-  function reason(r) {
-    return ({
-      empty: 'Write something first.',
-      long: `That's ${r.over || 'a few'} characters over the ${MAX_LENGTH}-character limit.`,
-      slow_down: 'Give it a few seconds before signing again.',
-      busy: 'Still signing the last one.',
-      signin: 'Sign in with an active member account to sign the Guestbook.',
-      account: 'You\'ve switched accounts since this was written, so nothing was posted.',
-      duplicate: 'You just signed that. It\'s already in the Guestbook.',
-      unreachable: 'The Guestbook couldn\'t be reached to check first, so nothing was posted. Your words are still in the box.',
-      refused: `The BBS didn't accept it: ${r.message || 'try again'}. Nothing was posted.`,
-      unknown: 'The connection dropped before the Guestbook answered, so it may or may not have been posted. Refresh in a moment to check before signing again.',
-    })[r.why] || 'Not signed. Try again in a moment.';
-  }
-
   /* ---- open / close */
   function show({ compose = false, via = 'command' } = {}) {
     if (!root) build();
