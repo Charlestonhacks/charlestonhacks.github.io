@@ -896,7 +896,6 @@ home.connect({
   count,
   room: (view) => rooms.enter(view),
   editor: () => newsletterDesk.open(),
-  yarn: () => { count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); },
   signOut: () => signOut(),
   play: playFromHome,
   entered: () => { renderSide(); out.scrollTop = out.scrollHeight; if (finePointer) cmd.focus(); else $('#homeBtn').focus({ preventScroll: true }); },

@@ -13,7 +13,8 @@ test('an ordinary visit opens home; event returns, the pilot and #play open the 
   assert.equal(viewFor({ hash: '#build' }), 'workshop', 'the first home screen\'s addresses still work');
   assert.equal(viewFor({ hash: '#explore' }), 'sandbox');
   assert.equal(viewFor({ hash: '#settings' }), 'account');
-  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'news', 'swag', 'support', 'follow', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
+  assert.equal(viewFor({ hash: '#paint=' + 'B'.repeat(72) }), 'paint', 'a picture someone sent'); assert.equal(viewFor({ hash: '#tune=AAAAAAAAAAE' }), 'tune');
+  for (const page of ['paint', 'tune', 'lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'news', 'swag', 'support', 'follow', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
   assert.equal(viewFor({ hash: '#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144&slug=show-tell' }), 'play');
   assert.equal(viewFor({ search: '?coop=1' }), 'play');
   assert.equal(viewFor({ search: '?coop=1', hash: '#home' }), 'home', 'pilot members can still reach home');

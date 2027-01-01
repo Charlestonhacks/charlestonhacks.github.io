@@ -232,7 +232,6 @@ test('the live HTML exposes the local studio, export, accessible grid, and its w
   assert.match(html,/<dialog id="muralStudio"[^>]*aria-labelledby="muralTitle"/);
   assert.match(html,/role="grid" aria-label="Mural painting grid" aria-rowcount="32" aria-colcount="64"/);
   for (const id of ['muralErase','muralUndo','muralZoom','muralExport','muralPalette','muralClose','muralStatus']) assert.ok(html.includes('id="'+id+'"'));
-  assert.match(html,/data-home-play="mural studio" data-home-room="sandbox"/);
 });
 
 test('gallery prevents accidental painting, exposes artwork, and editing restores a single tab stop',()=>{

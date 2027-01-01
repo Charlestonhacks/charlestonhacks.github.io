@@ -137,8 +137,7 @@ def main():
             press(page, 'Lantern Hour'); page.wait_for_timeout(150)
             check('THE LANTERN HOUR' in out(page) and page.locator('#cmd').is_visible(), f'{at}: Lantern Hour starts directly, for someone who has never played')
             page.goto(URL + '#explore'); page.wait_for_timeout(400)
-            press(page, 'Sound Lab'); page.wait_for_timeout(200)
-            check(page.locator('dialog#theremin').is_visible(), f'{at}: Sound Lab opens from the middle of Lantern Hour, by the old #explore address')
+            check(page.locator('[data-home-page="sandbox"]').is_visible(), f'{at}: the old #explore address still opens the Sandbox')
             check(not errors, f'{at}: no errors ({errors[:4]})')
             ctx.close()
 
@@ -158,8 +157,43 @@ def main():
             page.goto(URL + '#account'); page.wait_for_timeout(200); press(page, 'Help write the newsletter'); page.wait_for_timeout(200)
             check(page.locator('.newsletter-desk').is_visible(), f'{at}: members can open the newsletter desk')
             page.keyboard.press('Escape'); page.goto(URL + '#roof'); page.wait_for_timeout(200)
-            press(page, 'See it as a map'); page.wait_for_timeout(200)
-            check(page.locator('#yarnwall').is_visible(), f'{at}: the map opens from the Roof')
+            check(page.locator('#roofMap .pin').count() == 3 and page.locator('#roofMap .yarn').count() == 2 and page.locator('dialog[open]').count() == 0, f'{at}: your people are on the map, in the room')
+            page.locator('#roofMap .pin').first.click(); check('Grace' in page.inner_text('#roofPicked'), f'{at}: pressing a face says who it is')
+
+            # Paint: one finger, one step of Undo; hang it; it is in the Lounge as a picture, and can be added to.
+            page.goto(URL + '#paint'); page.wait_for_timeout(300)
+            cell = lambda i: page.locator('#paintGrid .cell').nth(i).bounding_box(); values = lambda kind: page.evaluate(f"[...document.querySelectorAll('#{kind}Grid .cell')].map(b => +b.dataset.v)")
+            a, z = cell(24), cell(35); page.mouse.move(a['x'] + 9, a['y'] + 9); page.mouse.down(); page.mouse.move(z['x'] + 9, z['y'] + 9, steps=24); page.mouse.up()
+            check(sum(v == 3 for v in values('paint')) == 12, f'{at}: dragging paints a row')
+            page.locator('.pot[aria-label="sky"]').click(); page.locator('#paintGrid .cell').nth(60).click(); page.locator('#paintUndo').click()
+            check(values('paint')[60] == 0 and sum(values('paint')) == 36, f'{at}: Undo takes back one press')
+            page.locator('#paintGrid .cell').nth(60).focus(); page.keyboard.press('ArrowRight'); page.keyboard.press('Enter'); drawn = values('paint')
+            check(drawn[61] == 7, f'{at}: the keyboard paints too'); page.evaluate("document.querySelectorAll('#paintGrid .cell')[100].click()"); once = values('paint')[100]; page.locator('#paintUndo').click()
+            check(once == 7 and values('paint') == drawn, f'{at}: so does a plain click, as a screen reader sends'); shot(page, 'paint')
+            page.reload(); page.wait_for_timeout(700); check(values('paint') == drawn, f'{at}: a reload keeps the picture')
+            page.evaluate("document.getElementById('paintHang').click(); document.getElementById('paintClear').click()"); page.wait_for_timeout(500)  # cleared while it was being hung
+            up = page.inner_text('#paintStatus'); sent = gp.writes(page)[-1]['row']['text'].split('#paint=')[1]; page.locator('#paintUndo').click()
+            check("It's up" in up and values('paint') == drawn and sent == page.evaluate("sessionStorage.getItem('ch:clubhouse:making:paint')"), f'{at}: what is hung is what was there when Hang was pressed')
+            check(gp.writes(page)[-1]['row']['text'].startswith('I painted this in the Clubhouse: https://charlestonhacks.com/clubhouse/#paint='), f'{at}: a picture is hung as an ordinary note')
+            check(page.locator('#paintWall .hanging').count() == 1, f'{at}: and joins the wall'); page.goto(URL + '#lounge'); page.wait_for_timeout(500); shot(page, 'lounge-hung')
+            first = page.locator('#loungeNotes li').first
+            check(first.locator('svg.piece rect').count() == 13 and 'https:' not in first.inner_text(), f'{at}: the Lounge shows the picture, not its link')
+            first.locator('a', has_text='Add to it').click(); page.wait_for_timeout(300)
+            check(values('paint') == drawn and page.url.endswith('#paint'), f'{at}: Add to it starts from that picture')
+
+            page.evaluate("window.__fake.ws.bbs_messages = window.__fake.ws.bbs_messages.filter(m => !m.text.includes('#paint='))")
+            press(page, 'Play'); page.wait_for_timeout(200); press(page, 'Paint'); page.wait_for_timeout(500)
+            check(not page.locator('#paintOthers').is_visible(), f'{at}: a picture a moderator took down leaves the wall on the next visit')
+
+            # A tune: squares on, play, follow along, stop; leaving the room stops it.
+            page.goto(URL + '#tune'); page.wait_for_timeout(300)
+            for i in (0, 10, 20, 30, 56, 60): page.locator('#tuneGrid .cell').nth(i).click()
+            check(sum(values('tune')) == 6, f'{at}: six squares make a tune'); page.locator('#tunePlay').click(); page.wait_for_timeout(500); shot(page, 'tune')
+            check(page.inner_text('#tunePlay') == 'Stop' and page.locator('#tuneGrid .now').count() == 8, f'{at}: it plays and shows where it is')
+            page.locator('#tuneClear').click(); page.wait_for_timeout(200); emptied = page.inner_text('#tunePlay'); page.locator('#tuneUndo').click()
+            check(emptied == 'Play' and page.locator('#tunePlay').is_enabled() and page.locator('#tuneGrid .now').count() == 0, f'{at}: emptying a playing tune stops it'); page.locator('#tunePlay').click()
+            press(page, 'Play'); page.wait_for_timeout(300); check(page.locator('#tunePlay').text_content() == 'Play' and page.locator('#tuneGrid .now').count() == 0, f'{at}: leaving the room stops it')
+
             page.goto('about:blank'); page.goto(URL + '#workshop'); page.wait_for_timeout(700); shot(page, 'workshop')
             check(not page.locator('#workshopNext').is_visible(), f'{at}: no Show me another when there is only one need')
             check('Synthetic need' in page.inner_text('#workshopNeed') and page.locator('#workshopNeed .room-go').get_attribute('href') == NEED['action_url'], f'{at}: the Workshop shows a real published need')
@@ -193,12 +227,12 @@ def main():
             cp.type_cmds(page, ['enter', 'go to lounge', 'answer'])
             asked = 'Your answer? It stays in this browser.' in out(page)
             page.locator('#homeBtn').click(); press(page, 'The Sandbox'); page.wait_for_timeout(80)
-            press(page, 'Sound Lab'); page.wait_for_timeout(250)
+            press(page, 'Arcade'); page.wait_for_timeout(250)
             saved = page.evaluate("JSON.parse(localStorage.getItem('ch:clubhouse:v2:guest')).state.answers")
-            check(asked and page.locator('dialog#theremin').is_visible() and not saved, f'{at}: a game started from home never answers an open question ({saved})')
+            check(asked and 'THE GAME CABINET' in out(page) and not saved, f'{at}: a game started from home never answers an open question ({saved})')
             ctx.close()
 
-            for name, ok in (('Mural', lambda pg: pg.locator('dialog[open]').count() == 1), ('Arcade', lambda pg: 'THE GAME CABINET' in out(pg))):
+            for name, ok in (('Arcade', lambda pg: 'THE GAME CABINET' in out(pg)),):
                 ctx, page, errors = visit(url=URL + '#sandbox')
                 press(page, name); page.wait_for_timeout(300)
                 check(ok(page) and not errors, f'{at}: {name} opens for a new visitor ({errors[:4]})')
@@ -260,10 +294,16 @@ def main():
         check(page.url.endswith('#more') and not page.evaluate("document.querySelector('[data-floor=more]').inert"), 'the second building stays open on a very wide screen')
         ctx.close()
 
+        # Someone sent a link: a visitor opens it, adds to it, and can send it on, but not hang it.
+        ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
+        page.goto('about:blank'); page.goto(URL + '#tune=' + 'gAAAAAAAAAA'); page.wait_for_timeout(700)
+        check(page.locator('#tuneGrid .cell').first.get_attribute('data-v') == '1' and 'Someone made this' in page.inner_text('#tuneStatus') and page.locator('#tuneSend').is_enabled() and not page.locator('#tuneHang').is_visible() and page.locator('#home a:visible', has_text='Sign in to hang it').count() == 1, 'a tune sent by a friend opens for a visitor')
+        ctx.close()
+
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
         page.set_viewport_size({'width': 320, 'height': 568})
-        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#news', '#swag', '#support', '#follow', '#charleston', '#account', '#play'):
+        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#paint', '#tune', '#more', '#news', '#swag', '#support', '#follow', '#charleston', '#account', '#play'):
             page.goto('about:blank'); page.goto(URL + hash_); page.wait_for_timeout(500)
             wide = page.evaluate("['home', 'status'].map(i => document.getElementById(i)).filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.id)")
             hidden = page.evaluate("[...document.querySelectorAll('#status button, #status a')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).length")

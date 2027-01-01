@@ -4,6 +4,7 @@
  *   lounge    read and write Guestbook notes      (guestbook.js: same board, rules and policies)
  *   workshop  one published community need at a time, and open projects for members (workshop.js)
  *   porch     the next event, then all of them    (real.js)
+ *   paint, tune  make something and hang it in the Lounge (making-rooms.js)
  *   news      our newsletters and press stories   (newsletter-archive.html, real.js)
  *   swag      one vote at a time                  (swag.js, as on /swag.html)
  *   charleston one local place at a time
@@ -16,6 +17,8 @@
 import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
 import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
 import { SWAG, readVotes, addVote } from './swag.js?v=20261228h';
+import { createMaking } from './making-rooms.js?v=20261228h';
+import { yarnMap } from './yarn-map.js?v=20261228h';
 import { loadReal, initials } from './yarnwall.js?v=20261228h';
 
 const FIRST_NOTES = 3;
@@ -83,6 +86,7 @@ export function createRooms({
   notes = createGuestbookData({ getClient }),
   board = createWorkshopData({ getClient }),
   people = async () => loadReal(await getClient()),
+  making = createMaking({ doc, identity, notes, onEvent }),
 }) {
   const $ = (id) => doc.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
@@ -126,7 +130,7 @@ export function createRooms({
   function drawNotes() {
     const newest = [...entries].reverse();
     $('loungeNotes').replaceChildren(...(all ? newest : newest.slice(0, FIRST_NOTES)).map((n) => el('li', {},
-      el('p', { className: 'room-words', textContent: n.text }),
+      making.hung(n.text, n.mine ? 'you' : n.name) || el('p', { className: 'room-words', textContent: n.text }),
       el('p', { className: 'room-by', textContent: [n.mine ? 'You' : n.name, when(n.at), n.verified ? '' : 'early note, name not checked'].filter(Boolean).join(', ') }))));
     $('loungeMore').hidden = all ? !more : newest.length <= FIRST_NOTES && !more;
     $('loungeMore').textContent = all ? 'Older notes' : 'Read more notes';
@@ -364,6 +368,8 @@ export function createRooms({
         if (p.photo) { const img = el('img', { src: p.photo, alt: '' }); img.addEventListener('error', () => img.remove()); face.append(img); }
         return el('li', {}, face, el('span', {}, el('b', { textContent: p.name }), p.connected && p.teammate ? 'Connected, on a project together' : p.connected ? 'Connected' : 'On a project together'));
       }));
+      const met = $('roofPicked'); met.textContent = r.people.length > 1 ? 'Tap a face.' : '';
+      $('roofMap').replaceChildren(...(r.people.length ? [yarnMap(doc, r.people, { initials, onPick: (i) => { met.textContent = r.people[i].name; [...$('roofPeople').children].forEach((li, n) => li.classList.toggle('picked', n === i)); } })] : []));
       say('roofStatus', [r.people.length ? '' : 'Nobody here yet. Say hello in the Lounge, or come to an event.', r.projectsOk === false ? 'Project teammates couldn\'t be checked.' : ''].filter(Boolean).join(' '), r.projectsOk === false ? roof.load : null);
     },
   });
@@ -381,7 +387,8 @@ export function createRooms({
     era += 1; notes.reset(); board.reset();
     entries = []; more = false; who = null; all = false; posting = false; older = false; landed = []; start = null;
     $('loungeText').value = ''; $('loungeForm').hidden = true; $('loungeWrite').hidden = true; $('loungeMore').hidden = true;
-    for (const id of ['loungeNotes', 'roofPeople', 'workshopProjects']) $(id).replaceChildren();
+    making.forget(); $('roofPicked').textContent = '';
+    for (const id of ['loungeNotes', 'roofPeople', 'roofMap', 'workshopProjects']) $(id).replaceChildren();
     $('workshopOpen').hidden = true;
     lounge.forget(); roof.forget(); workshop.forget(); counter();
   }
@@ -391,7 +398,7 @@ export function createRooms({
     if (identity().state === 'unknown') { gates(); return; } // couldn't be checked: put away, not thrown away
     const now = account();
     if (seen !== undefined && seen !== now) forget();
-    seen = now; gates(); load();
+    seen = now; gates(); load(); making.identityChanged();
   }
   function load() {
     if (room === 'lounge') lounge.load(); else if (room === 'roof') roof.load(); else if (room === 'workshop') workshop.load();
@@ -416,7 +423,7 @@ export function createRooms({
     /** home.js, whenever a room (or null) comes into view. */
     enter(next) {
       if (room === next) return;
-      room = next; counted = false; gates(); load();
+      room = next; counted = false; gates(); load(); making.enter(next);
     },
     /** The public feeds moved on. */
     render() { drawNeed(); drawEvents(); drawNews(); },
