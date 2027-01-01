@@ -49,6 +49,8 @@ def main():
 
             def visit(fake=VISITOR, url=URL, **kw):
                 ctx, page, errors, _ = cp.page_for(b, fake, events=EVENTS, mobile=mobile, **kw)
+                errors.clear()
+                page.on('console', lambda m: errors.append(f"at {m.location}") if m.type == 'error' and 'ERR_FAILED' not in m.text else None)
                 page.goto('about:blank'); page.goto(url); page.wait_for_timeout(700)
                 return ctx, page, errors
             # Outside requests are blocked on purpose; anything else the browser reports is a fault.
@@ -94,13 +96,13 @@ def main():
             page.goto(URL + '#explore'); page.wait_for_timeout(400)
             press(page, 'Sound Lab'); page.wait_for_timeout(200)
             check(page.locator('dialog#theremin').is_visible(), f'{at}: Sound Lab opens from the middle of Lantern Hour')
-            check(not faults(errors), f'{at}: no errors ({faults(errors)[:2]})')
+            check(not faults(errors), f'{at}: no errors ({faults(errors)[:4]})')
             ctx.close()
 
             for name, ok in (('Mural Studio', lambda pg: pg.locator('dialog[open]').count() == 1), ('Game cabinet', lambda pg: 'THE GAME CABINET' in out(pg)), ('Yarn Wall', lambda pg: pg.locator('#yarnwall').is_visible())):
                 ctx, page, errors = visit(url=URL + '#explore')
                 press(page, name); page.wait_for_timeout(300)
-                check(ok(page) and not faults(errors), f'{at}: {name} opens for a new visitor ({faults(errors)[:1]})')
+                check(ok(page) and not faults(errors), f'{at}: {name} opens for a new visitor ({faults(errors)[:4]})')
                 ctx.close()
 
             ctx, page, errors = visit(MEMBER)
