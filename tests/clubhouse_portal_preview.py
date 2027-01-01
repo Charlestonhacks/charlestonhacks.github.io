@@ -73,7 +73,9 @@ def main():
         page.wait_for_url('**/clubhouse/')
         page.wait_for_timeout(700)
         check(page.url == BASE + '/clubhouse/', '/hub.html -> /clubhouse/')
-        check(not page.locator('#desk').is_visible() and page.locator('#deskBtn').is_visible(), 'normal entrance from /hub.html')
+        check(not page.locator('#desk').is_visible() and page.locator('#home').is_visible(), 'normal entrance from /hub.html: the home screen')
+        page.evaluate("location.hash = 'play'")  # the rest is about the desk in the adventure
+        page.wait_for_timeout(200)
         if shots:
             page.screenshot(path=str(shots / 'entrance-desktop.png'))
         page.click('#deskBtn')
@@ -173,7 +175,7 @@ def main():
         # 4. Member, phone sizes: the Desk is in the status bar, full-screen, and nothing overflows.
         for width in (390, 320):
             ctx, page, errors, outside = context(b, MEMBER, mobile=width)
-            page.goto(BASE + '/clubhouse/')
+            page.goto(BASE + '/clubhouse/#play')
             page.wait_for_timeout(800)
             check(page.locator('#deskBtn').is_visible() and page.locator('#panelBtn').is_visible() and page.locator('#ea').is_visible(), f'{width}px: Desk, Early access and Panel fit in the status bar')
             check(not page.locator('#desk').is_visible(), f'{width}px: normal Clubhouse entrance')
@@ -216,7 +218,7 @@ def main():
             check(page.locator('#deskNote').is_visible() and 'couldn\'t start' in page.inner_text('#deskNote'), f'adventure broken ({broken}): the desk says so plainly')
             check(page.locator('#desk a[href="/clubhouse/innovation-engine.html"]').is_visible() and page.locator('#desk a[href="/news.html?returnTo=clubhouse"]').is_visible(), f'adventure broken ({broken}): its links still work')
             page.keyboard.press('Escape'); page.wait_for_timeout(100)
-            page.click('#deskBtn'); page.wait_for_timeout(150)
+            page.locator('#home a:visible', has_text='Member Desk').click(); page.wait_for_timeout(150)
             check(page.evaluate('document.getElementById("desk").open'), f'adventure broken ({broken}): the Desk button still opens it')
             page.click('#desk li[data-service="chat"] .desk-primary')
             page.wait_for_url('**/bbs.html')

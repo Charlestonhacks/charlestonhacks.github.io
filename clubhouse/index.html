@@ -20,13 +20,82 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228h">
+  <link rel="stylesheet" href="/clubhouse/home.css?v=20261228h">
 </head>
-<body>
+<body class="at-home">
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
+  <div id="home">
+    <main class="home-page" data-home-page="home">
+      <div class="home-head">
+        <span class="home-name">The Clubhouse</span>
+        <a id="homeAccount" class="home-account" href="#account" hidden><span id="homeAccountText">Sign in</span></a>
+      </div>
+      <p id="homeProblem" class="home-problem" role="status" hidden>Some of the Clubhouse couldn't start in this browser. These links still work.</p>
+      <div class="home-main">
+        <div class="home-intro">
+          <svg role="img" aria-label="A brick warehouse at dusk with its front door open and the lights on" viewBox="0 -66 350 190" shape-rendering="crispEdges" class="home-art" width="350" height="190">
+          <rect y="-66" width="350" height="190" fill="#1e1208"></rect>
+          <g fill="#c08a4a"><rect x="22" y="14" width="2" height="2"></rect><rect x="60" y="30" width="2" height="2"></rect><rect x="318" y="18" width="2" height="2"></rect><rect x="292" y="36" width="2" height="2"></rect><rect x="40" y="48" width="2" height="2"></rect><rect x="96" y="-44" width="2" height="2"></rect><rect x="176" y="-16" width="2" height="2"></rect><rect x="238" y="-50" width="2" height="2"></rect><rect x="310" y="-30" width="2" height="2"></rect><rect x="34" y="-26" width="2" height="2"></rect></g>
+          <rect x="84" y="26" width="182" height="86" fill="#5a2f14"></rect><rect x="78" y="20" width="194" height="8" fill="#8a4f22"></rect>
+          <g fill="#6e3b1a"><rect x="90" y="34" width="16" height="4"></rect><rect x="112" y="34" width="16" height="4"></rect><rect x="222" y="34" width="16" height="4"></rect><rect x="244" y="34" width="16" height="4"></rect><rect x="98" y="82" width="16" height="4"></rect><rect x="120" y="92" width="16" height="4"></rect><rect x="234" y="84" width="16" height="4"></rect><rect x="214" y="94" width="16" height="4"></rect><rect x="92" y="100" width="16" height="4"></rect><rect x="246" y="100" width="16" height="4"></rect></g>
+          <g fill="#ffb347"><rect x="98" y="46" width="28" height="26"></rect><rect x="224" y="46" width="28" height="26"></rect></g>
+          <g fill="#5a2f14"><rect x="111" y="46" width="2" height="26"></rect><rect x="98" y="58" width="28" height="2"></rect><rect x="237" y="46" width="2" height="26"></rect><rect x="224" y="58" width="28" height="2"></rect></g>
+          <rect x="150" y="48" width="50" height="64" fill="#2a1508"></rect><rect x="156" y="54" width="38" height="58" fill="#ffe2a8"></rect><rect x="156" y="54" width="12" height="58" fill="#8a4f22"></rect><rect x="163" y="82" width="2" height="4" fill="#ffe2a8"></rect>
+          <rect x="172" y="38" width="6" height="6" fill="#ffe2a8"></rect>
+          <g fill="#3d5a34"><rect x="298" y="52" width="26" height="4"></rect><rect x="292" y="56" width="10" height="4"></rect><rect x="320" y="56" width="10" height="4"></rect><rect x="288" y="60" width="6" height="8"></rect><rect x="328" y="60" width="6" height="8"></rect><rect x="304" y="44" width="14" height="8"></rect></g><rect x="308" y="56" width="6" height="56" fill="#7a4f28"></rect>
+          <rect y="112" width="350" height="12" fill="#2f1c0c"></rect><rect x="140" y="112" width="70" height="4" fill="#ffb347"></rect><rect x="128" y="116" width="94" height="4" fill="#a86a28"></rect>
+          </svg>
+          <h1 tabindex="-1">What brings you in?</h1>
+        </div>
+        <nav class="home-side" aria-label="Start here">
+          <a class="home-big" href="/bbs.html?returnTo=clubhouse" data-home-action="guestbook"><b>Say hello</b><span id="homeGuestbookHint" class="home-hint">Read the guestbook, or sign in to write</span></a>
+          <a class="home-big" href="#build"><b>Find something to build</b><span class="home-hint">See what the community needs</span></a>
+          <a class="home-big" href="https://www.meetup.com/charlestonhacks/" data-home-action="events"><b>Attend an event</b><span id="homeEventHint" class="home-hint">See dates and RSVP links</span></a>
+          <a class="home-door" href="#explore"><span><b>Explore the old clubhouse</b>A text adventure, games and music</span><svg aria-hidden="true" width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l10 10L2 22"></path></svg></a>
+        </nav>
+      </div>
+      <nav class="home-foot" aria-label="More">
+        <a href="/newsletter-archive.html" data-home-action="newsletters">Newsletters</a>
+        <a href="/news.html?returnTo=clubhouse" data-home-action="desk">Member Desk</a>
+        <a href="mailto:hello@charlestonhacks.com?subject=Clubhouse%20early%20access%20feedback">Feedback</a>
+      </nav>
+      <noscript><p>The Clubhouse needs JavaScript for most things. Meanwhile, the links above for the community board, events, newsletters and feedback work, and so does <a href="/clubhouse/innovation-engine.html">Innovation Engine</a>.</p></noscript>
+    </main>
+    <main class="home-page narrow" data-home-page="build" hidden>
+      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Home</a></div>
+      <h1 tabindex="-1">Find something to build</h1>
+      <a class="home-big" href="/clubhouse/innovation-engine.html"><b>Browse projects</b><span class="home-hint">Join one or start your own in Innovation Engine</span></a>
+      <p>Or help with something the community has asked for:</p>
+      <div id="homeNeeds" aria-live="polite"><p>Loading community needs…</p></div>
+    </main>
+    <main class="home-page narrow" data-home-page="explore" hidden>
+      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Home</a></div>
+      <h1 tabindex="-1">The old clubhouse</h1>
+      <p>Just for fun. The characters in here are made up.</p>
+      <a class="home-big" href="#play" data-home-play=""><b id="homeAdventure">Start the adventure</b><span class="home-hint">A breeze comes off the harbor. The warehouse door is propped open.</span></a>
+      <nav class="home-list" aria-label="Things to play">
+        <a href="#play" data-home-play="lantern hour"><b>Lantern Hour</b>A short puzzle with two characters</a>
+        <a href="#play" data-home-play="play sound lab" data-home-room="sandbox"><b>Sound Lab</b>Play a theremin over a beat</a>
+        <a href="#play" data-home-play="mural studio" data-home-room="sandbox"><b>Mural Studio</b>Paint a pixel canvas</a>
+        <a href="#play" data-home-play="play cabinet" data-home-room="sandbox"><b>Game cabinet</b>Rainbow Row and Tide Lock</a>
+        <a href="#explore" data-home-action="yarn"><b>Yarn Wall</b>See how members and characters are connected</a>
+      </nav>
+      <p class="home-note">Your adventure saves in this browser.</p>
+    </main>
+    <main class="home-page narrow" data-home-page="account" hidden>
+      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Home</a></div>
+      <h1 id="homeAccountTitle" tabindex="-1">Sign in</h1>
+      <p id="homeWho">Use your existing CharlestonHacks account.</p>
+      <div id="homeSignin" class="home-auth"><button type="button" data-auth="google">Sign in with Google</button><button type="button" data-auth="github">Sign in with GitHub</button></div>
+      <div id="homeSignout" class="home-auth" hidden><button type="button" data-home-action="signOut">Sign out</button></div>
+      <p id="homeAuthNote" role="status" hidden></p>
+    </main>
+  </div>
   <div id="app">
     <main id="crt" aria-label="The Clubhouse text adventure">
       <h1 class="sr">The Clubhouse: explore Charleston's technology and creative community</h1>
       <div id="status">
+        <a id="homeBtn" href="#home">Home</a>
         <span id="stRoom">The Clubhouse</span>
         <button id="deskBtn" type="button" class="desk-btn" aria-haspopup="dialog" aria-controls="desk" aria-label="HOST — Member Desk" title="HOST — Member Desk">HOST</button>
         <button id="signinTop" type="button" class="signin-top" hidden>Sign in</button>
@@ -369,6 +438,7 @@
   </dialog>
   <!-- The Member Desk starts first, on its own, so it works even if the adventure cannot start. -->
   <script type="module" src="/clubhouse/desk-boot.js?v=20261228h"></script>
+  <script type="module" src="/clubhouse/home.js?v=20261228h"></script>
   <script type="module" src="/clubhouse/app.js?v=20261228h"></script>
 </body>
 </html>

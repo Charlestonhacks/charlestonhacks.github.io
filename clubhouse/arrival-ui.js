@@ -1,3 +1,11 @@
+/** The next real event to mention: CharlestonHacks' own first, otherwise the soonest. */
+export function upcomingEvent(events) {
+  if (!['ok', 'partial'].includes(events?.status)) return null;
+  const upcoming = Array.isArray(events.all) ? events.all : [events.featured, ...(events.others || [])];
+  const eligible = upcoming.filter(e => e && !e.recent && e.title && e.when);
+  return eligible.find(e => e.isCharlestonHacks) || eligible[0] || null;
+}
+
 /**
  * A small, optional welcome rail, separate from the adventure scrollback.
  * No profile, storage, analytics or extra network requests. Public services
@@ -7,10 +15,7 @@ export function arrivalView({ room, mode, eventHandoff = false, events = null, m
   if (eventHandoff || !['porch', 'lobby'].includes(room) ||
       !(mode === 'normal' || (room === 'porch' && mode === 'name'))) return null;
   const porch = room === 'porch';
-  const available = ['ok', 'partial'].includes(events?.status);
-  const upcoming = available ? (Array.isArray(events.all) ? events.all : [events.featured, ...(events.others || [])]) : [];
-  const eligible = upcoming.filter(e => e && !e.recent && e.title && e.when);
-  const event = eligible.find(e => e.isCharlestonHacks) || eligible[0];
+  const event = upcomingEvent(events);
   return {
     title: porch ? 'HOST · Welcome to the Clubhouse' : 'HOST · Join in',
     exploration: porch ? (mode === 'name' ? 'Enter as guest' : 'Enter the lobby') : '',

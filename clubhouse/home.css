@@ -1,0 +1,63 @@
+/* The Clubhouse's front page (home.js). Same amber terminal palette and font as clubhouse.css. */
+body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: none; }
+#home { height: 100vh; height: 100dvh; overflow-y: auto; background: var(--bg); font-size: 21px; line-height: 1.2; }
+#home [hidden] { display: none; }
+.home-page { box-sizing: border-box; max-width: 430px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+#home h1, #home h2, #home p, #home ul { margin: 0; font-weight: 400; }
+#home h1 { font-size: 40px; line-height: 1; color: var(--hi); outline: none; text-wrap: balance; }
+#home a { color: var(--hi); }
+#home a:hover { color: #fff; }
+.home-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.home-name { font-size: 25px; color: var(--hi); white-space: nowrap; }
+#home .home-account { display: flex; align-items: center; max-width: 60%; min-height: 44px; padding: 0 16px; border: 1px solid var(--real); border-radius: 8px; color: var(--real); text-decoration: none; }
+.home-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-art { display: block; width: 100%; height: auto; }
+.home-main, .home-intro, .home-side { display: flex; flex-direction: column; gap: 14px; }
+.home-side { gap: 10px; }
+#home .home-big { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 84px; padding: 10px 18px; border-radius: 10px; background: var(--ink); color: var(--bg); text-decoration: none; }
+#home .home-big:hover { background: #ffc266; color: var(--bg); }
+.home-big b { font-size: 30px; line-height: 1; font-weight: 400; }
+.home-hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 20px; }
+#home .home-door { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 76px; margin-top: 4px; padding: 10px 18px; border: 1px solid var(--dim); border-radius: 10px; text-decoration: none; }
+.home-door span { display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.home-door b, .home-list b { font-size: 26px; line-height: 1; font-weight: 400; color: var(--hi); }
+.home-door svg, .home-back svg { flex: none; }
+.home-foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
+.home-foot a { display: flex; align-items: center; min-height: 44px; }
+#home .home-back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 23px; text-decoration: none; }
+.home-list { display: flex; flex-direction: column; }
+#home .home-list a { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 76px; padding: 6px 0; border-top: 1px solid #6b4620; color: var(--ink); text-decoration: none; }
+#home .home-list a:last-child { border-bottom: 1px solid #6b4620; }
+.home-note { color: #c99755; }
+#home .home-problem { padding: 10px 14px; border: 1px solid var(--dim); border-radius: 8px; color: var(--hi); }
+#homeNeeds ul { list-style: none; padding: 0; }
+#homeNeeds li { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid #6b4620; overflow-wrap: anywhere; }
+#homeNeeds h2 { font-size: 26px; line-height: 1; color: var(--hi); }
+#homeNeeds a { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
+.home-auth { display: flex; flex-direction: column; gap: 10px; }
+.home-auth button { min-height: 56px; padding: 0 18px; border: 1px solid var(--real); border-radius: 10px; background: none; color: var(--real); font-size: 24px; }
+.home-auth button:disabled { opacity: .6; cursor: default; }
+/* The way back, in the adventure's status bar. */
+#homeBtn { position: relative; z-index: 4; flex: none; display: inline-flex; align-items: center; min-height: 34px; margin-left: -8px; padding: 0 10px; border-radius: 6px; background: var(--bg); color: var(--ink); text-decoration: none; }
+@media (max-width: 860px) { #homeBtn { min-height: 40px; } }
+
+@media (min-width: 900px) {
+  #home { font-size: 24px; }
+  .home-page { max-width: 1160px; padding: 28px 32px 24px; gap: 36px; }
+  .home-page.narrow { max-width: 620px; gap: 22px; }
+  .home-name { font-size: 32px; }
+  #home .home-account { min-height: 48px; padding: 0 22px; }
+  .home-page:not(.narrow) .home-main { flex-direction: row; gap: 48px; }
+  .home-intro, .home-side { flex: 1 1 0; min-width: 0; }
+  .home-intro { gap: 28px; }
+  .home-intro h1 { order: -1; }
+  .home-side { gap: 16px; }
+  #home .home-page:not(.narrow) h1 { font-size: clamp(50px, 5vw, 64px); }
+  #home .home-big { flex: 1; min-height: 108px; padding: 16px 28px; border-radius: 12px; gap: 6px; }
+  .home-big b { font-size: 40px; }
+  .home-hint { font-size: 24px; }
+  #home .home-door { min-height: 96px; padding: 14px 28px; border-radius: 12px; margin-top: 0; }
+  .home-door b { font-size: 32px; }
+  .home-foot { justify-content: flex-start; margin-top: 0; gap: 8px 32px; }
+}

@@ -27,6 +27,7 @@ import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228h'
 import { createNewsletterDesk } from './newsletter-editor.js?v=20261228h';
 import { createTrophyCase } from './trophies.js?v=20261228h';
 import { createArrivalUI } from './arrival-ui.js?v=20261228h';
+import { home } from './home.js?v=20261228h';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -290,7 +291,7 @@ function countUsage() {
   const id = real.identity();
   if (id.state === 'checking') return;
   analytics.visit({ returning: returningVisit, member: id.state === 'member' });
-  analytics.room(game.state.room);
+  if (home.playing()) analytics.room(game.state.room); // a room is visited in the adventure, not from the home screen
 }
 function renderSide() {
   const s = game.snapshot();
@@ -311,6 +312,7 @@ function renderSide() {
   $('#signinBox').hidden = !['visitor', 'unknown'].includes(id.state);
   $('#signinTop').hidden = $('#signinBox').hidden;
   $('#signoutRow').hidden = !signedIn;
+  home.render({ identity: id, who: idText, events: real.events(), needs: real.needs(), returning: returningVisit === true || !!s.name });
 
 
   presenceUI.setRoom(s.room);
@@ -721,12 +723,13 @@ const presenceUI = createPresenceUI({
 /* ---------------- account: sign in, sign out, return (account.js) */
 const account = createAccount();
 let guestbookSignIn = false;
-function authNote(text) { const n = $('#authNote'); n.textContent = text || ''; n.hidden = !text; }
+function authNote(text) { for (const n of document.querySelectorAll('#authNote, #homeAuthNote')) { n.textContent = text || ''; n.hidden = !text; } }
 async function startSignIn(provider) {
   if (!PROVIDERS[provider]) return;
   document.querySelectorAll('[data-auth]').forEach((b) => { b.disabled = true; });
   authNote(`Opening ${PROVIDERS[provider]} sign-in… Your adventure is saved and you'll come straight back here.`);
   try { rememberEventHandoff(window.sessionStorage, eventHandoff); rememberGuestbookReturn(window.sessionStorage, guestbookSignIn); } catch (_) {}
+  home.rememberForSignIn();
   const r = await account.signIn(provider);
   if (!r.ok) {
     try { rememberEventHandoff(window.sessionStorage, null); rememberGuestbookReturn(window.sessionStorage, false); } catch (_) {}
@@ -746,8 +749,9 @@ async function signOut() {
 }
 function showSignIn(fromGuestbook = false) {
   guestbookSignIn = fromGuestbook === true;
+  if (!home.playing()) { home.go('account'); return; }
   if (window.matchMedia('(max-width: 860px)').matches) togglePanel(true);
-  const first = document.querySelector('[data-auth]');
+  const first = document.querySelector('#signinBox [data-auth]');
   if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
 }
 document.querySelectorAll('[data-auth]').forEach((b) => b.addEventListener('click', () => startSignIn(b.dataset.auth)));
@@ -781,7 +785,7 @@ desk.connect({
   needs: () => real.needs(),
   workspaceHref,
   canWalk: () => game.mode === 'normal',
-  run: (c) => { run(c); },
+  run: (c) => { if (c === 'guestbook' && !home.playing()) guestbook.open({ via: 'panel' }); else run(c); },
   onSignOut: () => signOut(),
 });
 // First visit or returning: whether this browser already had an adventure when the page opened.
@@ -810,6 +814,7 @@ function resumeContinuationIfReady() {
   }
 }
 function run(text) {
+  home.go('play'); // commands belong to the adventure, wherever they were started
   sound('key');
   // A tab left open (asleep, or it missed an update) catches up first, so the move
   // isn't applied to an old adventure or typed into a new game by mistake.
@@ -836,7 +841,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { togglePanel(false); $('#panelBtn').focus(); return; }
-  if (document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
+  if (home.playing() && document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
 $('#usageYes').addEventListener('click', () => { analytics.set('granted'); renderUsage(); countUsage(); });
@@ -874,9 +879,30 @@ function togglePanel(open) {
 }
 $('#panelBtn').addEventListener('click', () => togglePanel());
 
-setInterval(() => { if (!document.hidden) { game.ambient(); renderSide(); } }, 30000);
+setInterval(() => { if (!document.hidden && home.playing()) { game.ambient(); renderSide(); } }, 30000);
 game.boot();
 renderSide();
+// Start something in the adventure from the home screen. Anything already going on there is left first,
+// except a shared round, which only its player should leave.
+function playFromHome(command, room) {
+  home.go('play');
+  if (!command || game.mode === 'lantern-shared') return;
+  if (command === 'lantern hour' && ['name', 'tags', 'lantern'].includes(game.mode)) { if (game.mode !== 'lantern') run(command); return; }
+  for (let i = 0; i < 3 && game.mode !== 'normal'; i++) run(game.mode === 'name' ? 'enter' : game.mode === 'tags' ? 'skip' : 'quit');
+  if (game.mode !== 'normal') return;
+  if (room && game.state.room !== room) run('go to ' + room);
+  run(command);
+}
+home.connect({
+  guestbook: () => guestbook.open({ via: 'panel', compose: true }),
+  events: () => desk.open('events'),
+  newsletters: () => bulletinBoard.open(),
+  desk: () => desk.open('services'),
+  yarn: () => { count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); },
+  signOut: () => signOut(),
+  play: playFromHome,
+  entered: () => { renderSide(); out.scrollTop = out.scrollHeight; if (finePointer) cmd.focus(); else $('#homeBtn').focus({ preventScroll: true }); },
+});
 (async () => {
   // Finish a sign-in that returned here, then start the live parts.
   const result = await account.completeFromUrl();
@@ -890,4 +916,4 @@ renderSide();
   resumeContinuationIfReady();
   if (returnToGuestbook) guestbook.open({ via: 'panel' });
 })();
-if (finePointer) cmd.focus();
+if (finePointer && home.playing()) cmd.focus();

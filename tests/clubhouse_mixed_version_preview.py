@@ -3,7 +3,7 @@
 
 A test server behaves like GitHub Pages behind its CDN: the CDN caches each full URL (query included),
 the origin ignores the query, and a deploy purges CDN entries one by one, not all at once. Releases:
-  PROD   the Clubhouse as deployed before this change (unversioned module imports)
+  PROD   the Clubhouse as deployed before this change
   NEW    this tree (every import carries ?v=<version>)
   NEW2   NEW plus a synthetic next release whose app.js needs a new export from engine.js, with the
          version bumped by scripts/clubhouse-version.mjs
@@ -93,6 +93,12 @@ def tree(dst, src_root=ROOT, ref=None):
     return dst
 
 
+def stamp(d, version):
+    """What the deploy does before publishing."""
+    shutil.copy(ROOT / 'scripts/clubhouse-version.mjs', d / 'scripts/clubhouse-version.mjs')
+    subprocess.run(['node', str(d / 'scripts/clubhouse-version.mjs'), version], check=True, capture_output=True)
+
+
 def next_release(d, version):
     """A next release whose app.js imports something new from engine.js, version bumped."""
     eng = d / 'clubhouse/engine.js'
@@ -102,7 +108,7 @@ def next_release(d, version):
     src = re.sub(r"import \{ createGame, ", "import { RELEASE_PROBE, createGame, ", src, count=1)
     app.write_text(src + "\nwindow.__probe = RELEASE_PROBE;\n")
     if version:
-        subprocess.run(['node', str(d / 'scripts/clubhouse-version.mjs'), version], check=True, capture_output=True)
+        stamp(d, version)
 
 
 def strip_versions(d, app_version):
@@ -162,10 +168,10 @@ def deploy(root, purge='all'):
 
 def main():
     work = Path(tempfile.mkdtemp(prefix='chmix-'))
-    V = re.search(r'app\.js\?v=([0-9a-z]+)', (ROOT / 'clubhouse/index.html').read_text()).group(1)
-    V2 = (datetime.strptime(V[:8], '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d') + 'a' if V[8] == 'z' else V[:8] + chr(ord(V[8]) + 1)
-    PROD = tree(work / 'prod', ref=os.environ.get('PROD_REF', 'origin/main'))
-    NEW = tree(work / 'new')
+    # Each deploy stamps its own version over the committed one (deploy-site.yml), so each release here does too.
+    V, V2 = '20270102dnew', '20270103dnext'
+    PROD = tree(work / 'prod', ref=os.environ.get('PROD_REF', 'origin/main')); stamp(PROD, '20270101dprod')
+    NEW = tree(work / 'new'); stamp(NEW, V)
     NEW2 = tree(work / 'new2'); next_release(NEW2, V2)
     OLD = tree(work / 'old'); strip_versions(OLD, V)
     OLD2 = tree(work / 'old2'); next_release(OLD2, None); strip_versions(OLD2, V2)
@@ -182,7 +188,7 @@ def main():
             ctx = b.new_context(); page = ctx.new_page(); errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             Pages.seen.clear()
-            page.goto(base); page.wait_for_timeout(1200)
+            page.goto(base + '#play'); page.wait_for_timeout(1200)
             return ctx, page, errors
 
         # Actual Chromium captures of the current main experience versus this PR.
@@ -236,7 +242,7 @@ def main():
                 route, headers = archive_requests[0]
                 route.fulfill(json=[archived], headers=headers)
             else:
-                page.goto(base)
+                page.goto(base + '#play')
             page.wait_for_timeout(1200)
             if label == 'after':
                 briefing = page.locator('#out .host-briefing')
@@ -356,7 +362,7 @@ def main():
             archive_attempts.append(route.request.url)
             route.abort()
         page.route(re.compile(r'^https://unndeygygkgodmmdnlup\.supabase\.co/rest/v1/events\?'), reject_archive)
-        page.goto(base)
+        page.goto(base + '#play')
         page.locator('#out', has_text='THE CLUBHOUSE').wait_for()
         for command in ['Sam', 'SKIP', 'NORTH', 'WEST']:
             page.fill('#cmd', command)
@@ -430,12 +436,12 @@ def main():
         reset_notice = 'A new game was started in another tab.'
         def notices(tab, msg=notice):
             return tab.locator('#out').get_by_text(msg, exact=True).count()
-        first.goto(base)
+        first.goto(base + '#play')
         first.locator('#who', has_text='Visiting · not signed in').wait_for()
         for word in ['Sam', 'SKIP', 'NORTH', 'WEST']:
             command(first, word)
         assert_location(first, 'The Lounge', 'Lounge')
-        second.goto(base)
+        second.goto(base + '#play')
         second.locator('#who', has_text='Visiting · not signed in').wait_for()
         assert_location(second, 'The Lounge', 'Lounge')
         before = record(first)
@@ -516,7 +522,7 @@ def main():
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(base)
+        page.goto(base + '#play')
         page.locator('#deskBtn').click()
         page.locator('[data-desk-mode="events"]').click()
         page.locator('#deskEvents', has_text="The calendar couldn't be reached just now.").wait_for(timeout=10000)
@@ -701,7 +707,7 @@ def main():
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(base)
+        page.goto(base + '#play')
         page.locator('#who', has_text='Visiting · not signed in').wait_for(state='attached')
         page.locator('#panelBtn').click()
         page.locator('#guestbookOpen').click()
