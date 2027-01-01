@@ -64,6 +64,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     function show() {
       cells.forEach((b, i) => { const v = squares[i]; b.dataset.v = String(v); b.setAttribute('aria-label', label(i, v)); });
       const empty = isBlank(squares);
+      if (empty && kind === 'tune' && player.playing()) player.stop(); // nothing left to hear
       for (const id of ['Hang', 'Send', 'Clear', 'Play']) if ($(kind + id)) $(kind + id).disabled = empty || (busy && id === 'Hang');
       $(kind + 'Undo').disabled = !past.length;
       try { if (empty) win.sessionStorage.removeItem(key); else win.sessionStorage.setItem(key, encode(kind, squares)); } catch (_) { /* it lasts as long as this page */ }
@@ -73,17 +74,18 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     try { const saved = decode(kind, win.sessionStorage.getItem(key)); if (saved) squares = saved; } catch (_) { /* start empty */ }
 
     /* A finger, a mouse or the keys: each press is one step of Undo, however many squares it crosses. */
-    let brush = null; let pressed = false; let kept = false;
+    let brush = null; let pressed = false; let touched = false; let kept = false;
     const cellAt = (e) => { const b = doc.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cell'); return b && box.contains(b) ? Number(b.dataset.i) : -1; };
     function mark(i) { squares[i] = brush; if (kind === 'tune' && brush && !player.playing()) player.touch(Math.floor(i / wide)); show(); }
     function begin(i) { brush = paint(squares[i]); told(''); kept = false; cross(i); }
     function cross(i) { if (squares[i] === brush) return; if (!kept) { keep(); kept = true; } mark(i); }
-    box.addEventListener('pointerdown', (e) => { if (e.button) return; const i = cellAt(e); if (i < 0) return; e.preventDefault(); pressed = true; try { box.setPointerCapture(e.pointerId); } catch (_) {} begin(i); });
+    box.addEventListener('pointerdown', (e) => { if (e.button) return; const i = cellAt(e); if (i < 0) return; e.preventDefault(); pressed = true; touched = true; try { box.setPointerCapture(e.pointerId); } catch (_) {} begin(i); });
     box.addEventListener('pointermove', (e) => { if (!pressed) return; const i = cellAt(e); if (i >= 0) cross(i); });
-    for (const end of ['pointerup', 'pointercancel']) box.addEventListener(end, () => { pressed = false; });
+    for (const end of ['pointerup', 'pointercancel']) box.addEventListener(end, () => { pressed = false; win.setTimeout(() => { touched = false; }, 60); });
+    // Enter, Space, screen readers and voice control all press a square with a plain click. One that follows a finger or mouse is already done.
+    box.addEventListener('click', (e) => { const i = cells.indexOf(e.target); if (i >= 0 && (!e.detail || !touched)) begin(i); });
     box.addEventListener('keydown', (e) => {
       const i = cells.indexOf(e.target); if (i < 0) return;
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); begin(i); return; }
       const to = { ArrowLeft: i % wide ? i - 1 : i, ArrowRight: i % wide < wide - 1 ? i + 1 : i, ArrowUp: i - wide, ArrowDown: i + wide }[e.key];
       if (to === undefined) return;
       e.preventDefault(); if (!cells[to] || to === i) return;

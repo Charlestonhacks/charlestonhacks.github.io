@@ -168,7 +168,8 @@ def main():
             page.locator('.pot[aria-label="sky"]').click(); page.locator('#paintGrid .cell').nth(60).click(); page.locator('#paintUndo').click()
             check(values('paint')[60] == 0 and sum(values('paint')) == 36, f'{at}: Undo takes back one press')
             page.locator('#paintGrid .cell').nth(60).focus(); page.keyboard.press('ArrowRight'); page.keyboard.press('Enter'); drawn = values('paint')
-            check(drawn[61] == 7, f'{at}: the keyboard paints too'); shot(page, 'paint')
+            check(drawn[61] == 7, f'{at}: the keyboard paints too'); page.evaluate("document.querySelectorAll('#paintGrid .cell')[100].click()"); once = values('paint')[100]; page.locator('#paintUndo').click()
+            check(once == 7 and values('paint') == drawn, f'{at}: so does a plain click, as a screen reader sends'); shot(page, 'paint')
             page.reload(); page.wait_for_timeout(700); check(values('paint') == drawn, f'{at}: a reload keeps the picture')
             page.evaluate("document.getElementById('paintHang').click(); document.getElementById('paintClear').click()"); page.wait_for_timeout(500)  # cleared while it was being hung
             up = page.inner_text('#paintStatus'); sent = gp.writes(page)[-1]['row']['text'].split('#paint=')[1]; page.locator('#paintUndo').click()
@@ -189,6 +190,8 @@ def main():
             for i in (0, 10, 20, 30, 56, 60): page.locator('#tuneGrid .cell').nth(i).click()
             check(sum(values('tune')) == 6, f'{at}: six squares make a tune'); page.locator('#tunePlay').click(); page.wait_for_timeout(500); shot(page, 'tune')
             check(page.inner_text('#tunePlay') == 'Stop' and page.locator('#tuneGrid .now').count() == 8, f'{at}: it plays and shows where it is')
+            page.locator('#tuneClear').click(); page.wait_for_timeout(200); emptied = page.inner_text('#tunePlay'); page.locator('#tuneUndo').click()
+            check(emptied == 'Play' and page.locator('#tunePlay').is_enabled() and page.locator('#tuneGrid .now').count() == 0, f'{at}: emptying a playing tune stops it'); page.locator('#tunePlay').click()
             press(page, 'Play'); page.wait_for_timeout(300); check(page.locator('#tunePlay').text_content() == 'Play' and page.locator('#tuneGrid .now').count() == 0, f'{at}: leaving the room stops it')
 
             page.goto('about:blank'); page.goto(URL + '#workshop'); page.wait_for_timeout(700); shot(page, 'workshop')
