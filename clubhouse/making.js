@@ -82,10 +82,10 @@ function pluck(ctx, out, { type = 'triangle', from, to = from, drop = 0.18, leve
   o.start(when); o.stop(when + long + 0.02);
 }
 /** One of the squares' sounds. */
-function voice(ctx, out, s, when) {
-  if (s.drum === 'tick') pluck(ctx, out, { type: 'square', from: 6200, level: 0.12, long: 0.05, when });
-  else if (s.drum) pluck(ctx, out, { type: 'sine', from: 150, to: 45, level: 0.9, long: 0.25, when });
-  else pluck(ctx, out, { from: s.hz, level: 0.5, long: 0.5, when });
+function voice(ctx, out, s, when, loud = 1) {
+  if (s.drum === 'tick') pluck(ctx, out, { type: 'square', from: 6200, level: 0.12 * loud, long: 0.05, when });
+  else if (s.drum) pluck(ctx, out, { type: 'sine', from: 150, to: 45, level: 0.9 * loud, long: 0.25, when });
+  else pluck(ctx, out, { from: s.hz, level: 0.5 * loud, long: 0.5, when });
 }
 const hiss = new WeakMap();
 function noise(ctx, out, { freq, level, long, when }) {
@@ -105,26 +105,53 @@ export const BAND = [
   { bass: 130.81, chord: [196, 220, 261.63, 329.63] },
   { bass: 98, chord: [196, 261.63, 293.66, 392] },
 ];
-function band(ctx, out, step, when, beat) {
-  const { bass, chord } = BAND[Math.floor(step / STEPS) % BAND.length]; const at = step % STEPS;
-  if (at === 0 || at === 3 || at === 5) pluck(ctx, out, { type: 'sine', from: 120, to: 42, level: 0.55, long: 0.22, when });
-  if (at === 2 || at === 6) noise(ctx, out, { freq: 1400, level: 0.16, long: 0.14, when });
-  noise(ctx, out, { freq: 7500, level: at % 2 ? 0.07 : 0.035, long: 0.045, when });
-  if (at === 0 || at === 3 || at === 6) {
-    pluck(ctx, out, { from: bass, level: 0.28, attack: 0.015, long: beat * 2, when });
-    pluck(ctx, out, { from: bass * 2, level: 0.14, attack: 0.015, long: beat * 1.5, when }); // what a phone's small speaker can play of it
+/**
+ * How the band plays just now, from what's on the grid and how long it has been going. A few squares:
+ * soft chords. More: it joins in, then plays out. Every sixteen bars the drums step away for two bars
+ * and roll back in, so it can be left on. Nobody has to know any of this.
+ */
+export function mood(squares, step) {
+  const on = squares.filter(Boolean).length; const bar = Math.floor(step / STEPS) % 16;
+  const away = bar === 12 || bar === 13;
+  return { drums: !away && on >= 4, full: !away && on >= 9, roll: on >= 4 && (bar === 7 || bar === 13) && step % STEPS >= 6 };
+}
+/** After ten at night, until five: slower and quieter. */
+export const isLate = (hour) => hour >= 22 || hour < 5;
+
+function band(ctx, out, step, when, beat, { drums, full, roll }, late) {
+  const { bass, chord } = BAND[Math.floor(step / STEPS) % BAND.length]; const at = step % STEPS; const hush = late ? 0.55 : 1;
+  const kick = (level) => pluck(ctx, out, { type: 'sine', from: 120, to: 42, level: level * hush, long: 0.22, when });
+  const hat = (level, t = when) => noise(ctx, out, { freq: 7500, level: level * hush, long: 0.045, when: t });
+  const snare = (level, t = when) => noise(ctx, out, { freq: 1400, level: level * hush, long: 0.14, when: t });
+  if (drums) {
+    if (at === 0 || at === 3 || at === 5) kick(0.55);
+    if (at === 2 || at === 6) snare(0.16);
+    hat(at % 2 ? 0.07 : 0.035);
+    if (full && !late) { hat(0.03, when + beat * 0.5); if (at === 7) kick(0.35); }
+  } else if (at % 2) hat(0.025);
+  if (roll) for (const t of [0, 0.5]) snare(at === 6 ? 0.08 : 0.15, when + beat * t);
+  const low = drums ? (full ? [0, 3, 5, 6] : [0, 3, 6]) : [0];
+  if (low.includes(at)) {
+    const hz = at === 6 ? bass * 1.5 : bass; const long = beat * (drums ? 2 : 6);
+    pluck(ctx, out, { from: hz, level: 0.28, attack: 0.015, long, when });
+    pluck(ctx, out, { from: hz * 2, level: 0.14, attack: 0.015, long: long * 0.75, when }); // what a phone's small speaker can play of it
   }
   if (at === 0) for (const hz of chord) pluck(ctx, out, { type: 'sine', from: hz, level: 0.08, attack: 0.12, long: beat * STEPS, when });
+  if (full && at === 4) for (const hz of chord) pluck(ctx, out, { from: hz * 2, level: 0.025, attack: 0.01, long: beat * 1.5, when });
 }
-/** Everything heard at one step: the band, and whichever squares are on. Off-beats lean back a little. */
-export function playStep(ctx, out, squares, step, at, beat) {
+/** Everything heard at one step: the band, and whichever squares are on, each with a soft echo. Off-beats lean back a little. */
+export function playStep(ctx, out, squares, step, at, beat, late = false) {
   const when = at + (step % 2 ? beat * 0.14 : 0); const col = step % STEPS;
-  band(ctx, out, step, when, beat);
-  SOUNDS.forEach((s, row) => { if (squares[row * STEPS + col]) voice(ctx, out, s, when); });
+  band(ctx, out, step, when, beat, mood(squares, step), late);
+  SOUNDS.forEach((s, row) => {
+    if (!squares[row * STEPS + col]) return;
+    voice(ctx, out, s, when);
+    if (s.hz) voice(ctx, out, s, when + beat * 1.5, 0.2);
+  });
 }
 
 /** Plays tunes, one at a time. onStep(step) follows along; onStep(-1) when it stops. */
-export function createPlayer({ win = window, beat = 0.27 } = {}) {
+export function createPlayer({ win = window, hour = () => new Date().getHours() } = {}) {
   let ctx = null; let out = null; let timer = null; let step = 0; let at = 0; let left = 0; let read = null; let told = () => {};
   const waiting = [];
   // iPhones mute web sound when the phone is on silent, unless the page says it is playing something on
@@ -142,28 +169,48 @@ export function createPlayer({ win = window, beat = 0.27 } = {}) {
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});
     return true;
   }
+  // On the lock screen and the keyboard's media keys, where a browser offers them: what is playing, and a way to stop it.
+  const label = (on) => {
+    try {
+      const m = win.navigator?.mediaSession; if (!m) return;
+      if (on && win.MediaMetadata) m.metadata = new win.MediaMetadata({ title: 'A Clubhouse tune', artist: 'CharlestonHacks' });
+      m.playbackState = on ? 'playing' : 'none';
+      for (const a of ['pause', 'stop']) m.setActionHandler(a, on ? stop : null);
+    } catch (_) { /* it plays without them */ }
+  };
   function stop() {
     if (!timer) { win.clearTimeout(giveBack); if (ctx) session('auto'); return; }
-    win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto');
+    win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto'); label(false);
     const old = bus; bus = null; old.gain.setTargetAtTime(0, ctx.currentTime, 0.02); win.setTimeout(() => old.disconnect(), 200);
     const say = told; told = () => {}; say(-1);
   }
   return {
     stop,
     playing: () => !!timer,
+    /** Back in sight: an iPhone may have paused the sound, so start it again, or say plainly that it stopped. */
+    async wake() {
+      if (!timer || ctx.state === 'running') return;
+      await Promise.race([Promise.resolve(ctx.resume?.()).catch(() => {}), new Promise((done) => { win.setTimeout(done, 700); })]);
+      if (timer && ctx.state !== 'running') stop();
+    },
     /** One sound, straight away: what a square does. */
     touch(row) { if (!ready()) return; voice(ctx, out, SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 900); },
     /** squares() is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
     play(squares, { rounds = 0, onStep = () => {} } = {}) {
       stop();
       if (!ready()) return false;
+      const late = isLate(hour()); const beat = late ? 0.32 : 0.27;
       bus = ctx.createGain(); bus.connect(out); read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
+      label(true);
       timer = win.setInterval(() => {
-        while (timer && at < ctx.currentTime + 0.12) {
-          if (left <= 0) { waiting.push(win.setTimeout(stop, 900)); left = NaN; }
+        // Out of sight, browsers run this only now and then, so it works further ahead.
+        const ahead = ctx.currentTime + (win.document?.hidden ? 4 : 0.12);
+        while (at < ctx.currentTime && left > 1) { step += 1; left -= 1; at += beat; } // held up: carry on from here, don't hurry to catch up
+        while (timer && at < ahead) {
+          if (left <= 0) { waiting.push(win.setTimeout(stop, Math.max(0, (at - ctx.currentTime) * 1000) + 800)); left = NaN; }
           if (!(left > 0)) return;
           const col = step % STEPS;
-          playStep(ctx, bus, read(), step, at, beat);
+          playStep(ctx, bus, read(), step, at, beat, late);
           waiting.push(win.setTimeout(() => told(col), Math.max(0, (at - ctx.currentTime) * 1000)));
           if (waiting.length > 64) waiting.splice(0, 32);
           step += 1; left -= 1; at += beat;
