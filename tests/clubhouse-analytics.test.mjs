@@ -152,7 +152,7 @@ test('no Google script anywhere; features report only fixed words', () => {
     }
   }
   const html = readFileSync(new URL('index.html', dir), 'utf8');
-  assert.match(html, /<section class="box" id="usageBox">/);
+  assert.match(html, /data-home-page="settings"[\s\S]*<section id="usageBox">/);
   const csp = html.match(/Content-Security-Policy" content="([^"]*)"/)[1];
   assert.ok(!/googletagmanager|\*\.google-analytics|analytics\.google/.test(csp), 'the page cannot load Google scripts');
   assert.match(csp, /connect-src [^;]*https:\/\/www\.google-analytics\.com/);

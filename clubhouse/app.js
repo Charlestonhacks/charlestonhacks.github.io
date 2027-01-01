@@ -17,7 +17,7 @@ import { createAnalytics, identityExcluded } from './analytics.js?v=20261228h';
 import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228h';
 import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228h';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228h';
-import { desk } from './desk-boot.js?v=20261228h';
+import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261228h';
 import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228h';
 import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228h';
 import { createTheremin } from './theremin.js?v=20261228h';
@@ -26,7 +26,6 @@ import { BEAT_STYLES, DEFAULT_BEAT, validBeat } from './theremin-beats.js?v=2026
 import { createMuralStudio, renderMuralCanvas } from './mural-ui.js?v=20261228h';
 import { createNewsletterDesk } from './newsletter-editor.js?v=20261228h';
 import { createTrophyCase } from './trophies.js?v=20261228h';
-import { createArrivalUI } from './arrival-ui.js?v=20261228h';
 import { home } from './home.js?v=20261228h';
 import { createRooms } from './rooms.js?v=20261228h';
 
@@ -271,22 +270,16 @@ function hostGreeting() {
 function renderUsage() {
   const box = $('#usageBox'); if (!box) return;
   const c = analytics.consent();
-  const say = (t) => { for (const n of [$('#usageText'), $('#homeUsageText')]) if (n) n.textContent = t; };
+  const say = (t) => { $('#usageText').textContent = t; };
   const excluded = analytics.excluded();
   $('#usageTest').textContent = analytics.testing() ? 'End testing mode' : 'Testing mode';
   $('#usageTest').setAttribute('aria-pressed', String(analytics.testing()));
-  // The same two buttons in the adventure's panel and in Settings; the building only asks the first time.
+  // Settings (#settings) has the choice; the building only asks the first time.
   $('#homeAsk').hidden = !analytics.shouldAsk();
-  for (const yes of document.querySelectorAll('[data-usage="yes"]')) {
-    if (yes.closest('#homeAsk')) continue;
-    yes.hidden = excluded || c === 'granted' || analytics.browserSaysNo();
-    yes.textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
-  }
-  for (const no of document.querySelectorAll('[data-usage="no"]')) {
-    if (no.closest('#homeAsk')) continue;
-    no.hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
-    no.textContent = c === 'granted' ? 'Turn off' : 'No thanks';
-  }
+  $('#usageYes').hidden = excluded || c === 'granted' || analytics.browserSaysNo();
+  $('#usageNo').hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
+  $('#usageYes').textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
+  $('#usageNo').textContent = c === 'granted' ? 'Turn off' : 'No thanks';
   if (analytics.browserSaysNo()) say('Your browser asks sites not to track you, so the Clubhouse sends no usage counts.');
   else if (analytics.testing()) say('Testing mode: this browser sends no usage counts, even when signed out.');
   else if (real.identity().isAdmin) say('Admin activity is excluded from Clubhouse Insights. For signed-out testing, enable testing mode.');
@@ -312,7 +305,6 @@ function renderSide() {
   const rank = $('#stRank'); if (rank) rank.textContent = `Rank: ${s.rank}`;
   renderHostGreeting();
   renderEventConversation();
-  arrivalUI.render();
 
   const id = real.identity();
   const idText = { member: `Signed in as ${id.name}`, checking: 'Checking sign-in…', 'no-profile': 'Signed in · no active member profile', disabled: 'Signed in · member features unavailable', unknown: 'Sign-in couldn\'t be checked', visitor: 'Visiting · not signed in' }[id.state];
@@ -373,7 +365,6 @@ function renderSide() {
     ? 'Your private map of accepted connections and project teammates.'
     : 'Sign in to reconnect with people and projects. Character memories are separate.';
   presenceUI.render();
-  if (desk.isOpen()) desk.render();
   if (theremin.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) theremin.close();
   if (mural.isOpen() && (s.room !== 'sandbox' || game.mode !== 'normal')) mural.close({ discard: true });
   $('#saveNote').textContent = !progress.available
@@ -596,7 +587,6 @@ newsletterDesk = createNewsletterDesk({
   refreshPublicSources: () => real.refreshNewsletterSources(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
 });
-$('#newsletterDeskOpen').addEventListener('click', () => newsletterDesk.open());
 // Opt-in only for this signed-in browser tab. No milestone state is saved.
 const trophies = createTrophyCase({
   identity: () => real.identity(),
@@ -644,9 +634,6 @@ function openTrophies() {
 $('#trophyShow').addEventListener('click', () => trophies.show());
 $('#trophyRefresh').addEventListener('click', () => trophies.refresh());
 $('#trophyHide').addEventListener('click', () => trophies.hide());
-// The Member Desk (desk-ui.js): every member service, without playing. Opened from the status bar,
-// the panel, the DESK command, the lobby's member desk, and /clubhouse/#desk.
-$('#deskOpenPanel').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); desk.open(); });
 
 // Real members arriving and leaving, told in the adventure. Memory only: never saved.
 const story = createPresenceStory();
@@ -715,7 +702,19 @@ const rooms = createRooms({
   needs: () => real.needs(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
   onEvent: count,
+  // The event travels to Innovation Engine in this browser, as it did from the former card portal (desk.js).
+  onFollowUp: (e) => {
+    const context = eventContext(e);
+    try { if (context) window.localStorage.setItem(EVENT_CONTEXT_KEY, JSON.stringify(context)); } catch (_) {}
+    window.location.assign(workspaceHref('/clubhouse/innovation-engine.html'));
+  },
 });
+// From the adventure, DESK, HOST and the event calendar lead back to the building, or to the room that was asked for.
+const desk = {
+  open(view, intent) {
+    home.go(view === 'events' ? 'porch' : { curiosity: 'sandbox', connection: 'lounge', creation: 'workshop', contribution: 'workshop' }[intent] || 'home');
+  },
+};
 function narrate() {
   const snap = presenceUI.snapshot();
   // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:
@@ -785,27 +784,6 @@ const game = createGame({
     account: (action, provider) => (action === 'signin' ? (provider ? startSignIn(provider) : showSignIn()) : signOut()) },
   store,
   real: { ...real, presence: () => presenceUI.snapshot() },
-});
-const arrivalUI = createArrivalUI({
-  root: $('#arrivalRail'),
-  read: () => ({ room: game.state.room, mode: game.mode, eventHandoff: !!eventHandoff, events: real.events(), member: real.identity().state === 'member' }),
-  actions: {
-    events: () => desk.open('events'),
-    guide: (intent) => desk.open('guide', intent),
-    newsletters: () => bulletinBoard.open(),
-    guestbook: () => guestbook.open({ via: 'panel', compose: true }),
-    run,
-  },
-});
-// The desk itself started first (desk-boot.js), so it works even if the adventure doesn't; this connects it.
-desk.connect({
-  identity: () => real.identity(),
-  events: () => real.events(),
-  needs: () => real.needs(),
-  workspaceHref,
-  canWalk: () => game.mode === 'normal',
-  run: (c) => { if (c === 'guestbook' && !home.playing()) guestbook.open({ via: 'panel' }); else run(c); },
-  onSignOut: () => signOut(),
 });
 // First visit or returning: whether this browser already had an adventure when the page opened.
 returningVisit = !!game.state.name;
@@ -917,6 +895,7 @@ home.connect({
   count,
   room: (view) => rooms.enter(view),
   newsletters: () => bulletinBoard.open(),
+  editor: () => newsletterDesk.open(),
   yarn: () => { count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); },
   signOut: () => signOut(),
   play: playFromHome,

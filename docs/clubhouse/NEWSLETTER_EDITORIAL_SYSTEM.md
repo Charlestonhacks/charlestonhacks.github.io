@@ -52,7 +52,7 @@ Fictional characters may contribute clearly labeled fictional observations and r
 
 ## Proposed first useful release
 
-1. Add a private Editor's Desk reachable from the Member Desk, not a public Clubhouse room.
+1. Add a private Editor's Desk reachable from *Everything else*, not a public Clubhouse room.
 2. Assemble a dated editorial packet from sources already known to be public: upcoming events, public news archive, and currently published community needs.
 3. Show every candidate with its source URL, source date/status, and why it was included. Allow Doug to include, exclude, or mark an item as needing permission.
 4. Generate a structured writing brief for an existing character-correspondent (initial candidate: Ama). Keep the character voice in the opening, transitions, and closing; keep real community reporting factual and attributed.

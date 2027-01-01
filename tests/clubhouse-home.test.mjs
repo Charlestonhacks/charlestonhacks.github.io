@@ -50,3 +50,12 @@ test('every home button is counted as its own listed event, and the insights pag
   const report = readFileSync(new URL('../supabase/functions/clubhouse-insights/index.ts', import.meta.url), 'utf8');
   assert.match(report, /userEngagementDuration[^\n]*eventFilter\(\[\.\.\.activityNames,\.\.\.homeNames\]\)/, 'time spent on home is part of recorded engagement');
 });
+
+test('room map has purpose labels, secondary trophies expand on request, and mobile exposes Rooms', () => {
+  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
+  assert.match(app, /roomPurpose = .*porch: 'Welcome'.*lobby: 'News & events'.*lounge: 'Connect'.*workshop: 'Build'.*sandbox: 'Experiment'.*roof: 'Discover'/);
+  assert.match(html, /id="panelBtn"[^>]*>Rooms<\/button>/);
+  assert.match(html, /<details class="box real" id="trophyBox">\s*<summary id="trophyTitle">/);
+  assert.match(app, /\$\('#trophyBox'\)\.open = true/);
+});

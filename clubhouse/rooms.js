@@ -13,10 +13,17 @@
 import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
 import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
 import { loadReal, initials } from './yarnwall.js?v=20261228h';
-import { upcomingEvent } from './arrival-ui.js?v=20261228h';
 
 const FIRST_NOTES = 3;
 const FIRST_PROJECTS = 3;
+
+/** The next event to lead with: CharlestonHacks' own first, never one that is over. */
+export function upcomingEvent(events) {
+  if (!['ok', 'partial'].includes(events?.status)) return null;
+  const upcoming = Array.isArray(events.all) ? events.all : [events.featured, ...(events.others || [])];
+  const eligible = upcoming.filter((e) => e && !e.recent && e.title && e.when);
+  return eligible.find((e) => e.isCharlestonHacks) || eligible[0] || null;
+}
 
 export function createRooms({
   doc = document,
@@ -24,6 +31,7 @@ export function createRooms({
   events, // () => real.events()
   needs, // () => real.needs()
   getClient,
+  onFollowUp = () => {}, // (event) => void: carry on with an event that is over
   onEvent = () => {}, // usage counts (analytics.js), never content
   notes = createGuestbookData({ getClient }),
   board = createWorkshopData({ getClient }),
@@ -162,7 +170,7 @@ export function createRooms({
 
   /* ---------------- the Front Porch: events */
   let everyEvent = false; let eventKey = '';
-  const facts = (e) => [e.when, e.location].filter(Boolean).join(', ');
+  const facts = (e) => [e.when, e.location, e.badge].filter(Boolean).join(', ');
   const eventLinks = (e, cls) => [e.link ? outside(e.linkLabel, e.link, cls, e.title) : null, e.nearifyUrl && e.nearifyLabel ? outside(e.nearifyLabel, e.nearifyUrl, '', e.title) : null].filter(Boolean);
   function drawEvents() {
     const feed = events(); const key = JSON.stringify([feed, everyEvent]);
@@ -178,6 +186,13 @@ export function createRooms({
     $('porchAll').hidden = !rest.length || everyEvent;
     $('porchList').hidden = !everyEvent || !rest.length;
     $('porchList').replaceChildren(...(everyEvent ? rest : []).map((e) => el('li', {}, el('h2', { textContent: e.title }), el('p', { textContent: facts(e) }), ...eventLinks(e, ''))));
+    const last = ready || feed.recent ? feed.recent : null;
+    $('porchLast').hidden = !last;
+    if (last) {
+      const carryOn = el('button', { type: 'button', className: 'room-second', textContent: 'Follow up in Innovation Engine' });
+      carryOn.addEventListener('click', () => onFollowUp(last));
+      $('porchLast').replaceChildren(el('h2', { textContent: 'Last time: ' + last.title }), el('p', { textContent: facts(last) }), ...eventLinks(last, ''), carryOn);
+    } else $('porchLast').replaceChildren();
     say('porchStatus', feed.status === 'partial' ? 'Some calendars couldn\'t be reached, so this list may be incomplete.' : '');
   }
 

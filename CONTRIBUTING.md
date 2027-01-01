@@ -61,7 +61,7 @@ This is a GitHub Pages site. Merging to `main` triggers an automatic deployment 
 ```
 ├── index.html              # Landing page (public-facing, SEO-optimized)
 ├── hub.html                # Entrance to the Member Portal (redirects to /clubhouse/)
-├── clubhouse/              # Member Portal: the Clubhouse and its Member Desk
+├── clubhouse/              # Member Portal: the Clubhouse: the building, its rooms and the adventure
 ├── dashboard.html          # Innovation Engine (network visualization app)
 ├── community.html          # Community page with actions/channels
 ├── subscribe.html          # Newsletter signup
@@ -80,7 +80,7 @@ This is a GitHub Pages site. Merging to `main` triggers an automatic deployment 
 | Page | Purpose | Audience |
 |------|---------|----------|
 | `index.html` | Landing page, event info, conversion funnel | New visitors |
-| `clubhouse/` | Member Portal: every member service on the Member Desk, inside the Clubhouse (docs/clubhouse/MEMBER_PORTAL.md) | Members |
+| `clubhouse/` | Member Portal: every member service, in the rooms of the Clubhouse (docs/clubhouse/MEMBER_PORTAL.md) | Members |
 | `hub.html` | Entrance kept for bookmarks and sign-in returns; redirects to `/clubhouse/` | Members |
 | `dashboard.html` | Innovation Engine (network viz, profiles) | Logged-in members |
 | `community.html` | Get involved, channels, actions | Anyone |

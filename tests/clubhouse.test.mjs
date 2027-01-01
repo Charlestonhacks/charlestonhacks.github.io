@@ -531,10 +531,9 @@ test('presence has a one-line browser switch that leaves gameplay alone', () => 
   assert.match(ui, /if \(!PRESENCE_ENABLED \|\| identity\(\)\.state !== 'member'/);
 });
 
-/* ---------------- the Clubhouse as the Member Portal (desk.js, desk-ui.js, hub.html) */
-import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, HOST_WORDS, hostIntent, hostBriefing, eventContext, service as deskService } from '../clubhouse/desk.js';
+/* ---------------- the Clubhouse as the Member Portal (desk.js, the rooms, hub.html) */
+import { SERVICES, SERVICE_DOORS, HUB_MAP, FOLLOW, DESK_WORDS, HOST_WORDS, hostIntent, eventContext, service as deskService } from '../clubhouse/desk.js';
 import vm from 'node:vm';
-import { createDeskUI } from '../clubhouse/desk-ui.js';
 
 // The former card portal's inventory (docs/clubhouse/MEMBER_PORTAL.md): its eleven cards and its Quick Access rail.
 const HUB_CARDS = ['events', 'innovation', 'chat', 'discord', 'nearify', 'sandbox', 'ie-hackathon', 'hacker-theater', 'news', 'swag', 'game'];
@@ -553,7 +552,7 @@ test('every card and control of the former portal has a place, or a stated reaso
     const door = to.startsWith('service:') ? deskService(to.slice(8)).door : to.slice(7);
     assert.equal(SERVICE_DOORS[door].href, href, q);
   }
-  for (const [k, v] of Object.entries(HUB_MAP)) if (!/^(service|follow):/.test(v)) assert.match(v, /^(desk|kept|retired):/, k);
+  for (const [k, v] of Object.entries(HUB_MAP)) if (!/^(service|follow):/.test(v)) assert.match(v, /^(kept|retired):/, k);
   // Same destinations as the cards (a card's same-site page may gain ?returnTo=clubhouse).
   const srcs = Object.fromEntries([...portal.matchAll(/\{ id: "([^"]+)"[^}]*src: "([^"]+)"/g)].map((m) => [m[1], m[2]]));
   for (const [id, src] of Object.entries(srcs)) assert.equal(SERVICE_DOORS[deskService(id).door].href.split('?')[0], src, id);
@@ -561,25 +560,23 @@ test('every card and control of the former portal has a place, or a stated reaso
   assert.ok(!/iframe|swiper|portal\.js/.test(hub), 'the card deck is gone from /hub.html');
 });
 
-test('the desk in index.html lists every service with its real link, without frames, and opens without play', () => {
+test('the rooms in index.html reach every member service with its real link, without frames', () => {
   const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
-  assert.ok(d.length > 1000);
-  const esc = (s) => s.replace(/&/g, '&amp;');
-  for (const s of SERVICES) {
-    const li = d.slice(d.indexOf(`<li data-service="${s.id}">`), d.indexOf('</li>', d.indexOf(`<li data-service="${s.id}">`)));
-    assert.ok(li.length > 20, s.id);
-    assert.ok(li.includes(`href="${esc(SERVICE_DOORS[s.door].href)}"`), s.id + ' link');
-    if (!SERVICE_DOORS[s.door].sameTab) assert.match(li, /target="_blank" rel="noopener noreferrer"/, s.id + ' new tab');
-    if (s.id === 'newsletter') assert.ok(li.includes('id="newsletterDeskOpen"'), 'newsletter opens its editorial desk');
-    else if (s.place) assert.ok(li.includes(`data-go="${s.place.room}" data-thing="${s.place.thing}"`), s.id + ' place');
+  const d = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
+  const esc = (v) => v.replace(/&/g, '&amp;');
+  // The old BBS page, the Hacker Theater control room and the old hackathon project are left to the adventure and their own pages.
+  const inRooms = SERVICES.filter((v) => !['chat', 'ie-hackathon', 'hacker-theater'].includes(v.id));
+  assert.equal(inRooms.length, SERVICES.length - 3);
+  for (const v of inRooms) {
+    const at = d.indexOf(`href="${esc(SERVICE_DOORS[v.door].href)}"`);
+    assert.ok(at > 0, v.id + ' link');
+    if (!SERVICE_DOORS[v.door].sameTab) assert.match(d.slice(at, at + 260), /target="_blank" rel="noopener noreferrer"/, v.id + ' new tab');
   }
+  assert.ok(d.includes('id="loungeNotes"'), 'the community board is the Lounge');
   for (const f of FOLLOW) assert.ok(d.includes(`href="${SERVICE_DOORS[f].href}"`), f);
-  assert.doesNotMatch(d, /data-auth="google"|data-auth="github"|id="deskSignout"/, 'account controls live outside the Member Desk');
+  assert.doesNotMatch(html, /id="desk"|deskBtn|arrivalRail/, 'one menu: the building');
   assert.doesNotMatch(html, /<iframe/);
   assert.match(html, /frame-src 'none'/);
-  assert.match(html, /<button id="deskBtn" type="button" class="desk-btn"/);
-  assert.ok(html.indexOf('id="deskBtn"') < html.indexOf('id="panelBtn"'), 'the Desk button is in the status bar, before Panel');
   // The Autonomous Evolution Program's planned exact edits still apply to this page (_evolution/audit.py RULES).
   for (const before of ['id="snd" type="button"', 'id="chips" aria-label=', 'placeholder="type a command, like LOOK"']) assert.equal(html.split(before).length, 2, before);
 });
@@ -644,7 +641,7 @@ test('DESK opens the desk in any mode and is never taken as a name or a move', (
   assert.match(plain.text(), /ieWorkspace/, 'without the dialog, DESK still prints the services');
 });
 
-test('HOST and DESK share one dialog but enter separate modes; HOST topics preselect the guide', () => {
+test('HOST and DESK both lead to the building, and a known topic says which room', () => {
   const calls = [];
   const h = harness({ io: { desk: { open: (...args) => calls.push(args) } } });
   h.game.boot();
@@ -680,37 +677,7 @@ test('HOST and DESK share one dialog but enter separate modes; HOST topics prese
   assert.ok(HOST_WORDS.test('open host'));
 });
 
-test('HOST has three separate views and retains five optional, actionable intentions', () => {
-  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /data-desk-mode="services" aria-pressed="true"/);
-  assert.match(html, /data-desk-mode="guide" aria-pressed="false"/);
-  assert.match(html, /data-desk-mode="events" aria-pressed="false" aria-controls="deskCalendar"/);
-  assert.match(html, /data-desk-mode="services" aria-pressed="true" aria-controls="deskDirectory"/);
-  assert.match(html, /id="deskCalendar"/);
-  assert.match(html, /id="deskDirectory"/);
-  assert.equal((html.match(/<details class="desk-sec desk-category">/g) || []).length, 4);
-  assert.equal((html.match(/id="deskEvents"/g) || []).length, 1, 'one calendar, no duplicate feed');
-  assert.match(html, /id="deskGuide"[^>]+ hidden/);
-  assert.match(html, /<div id="deskServices">/);
-  const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
-  assert.deepEqual([...html.matchAll(/data-host-intent="([^"]+)"/g)].map(m => m[1]), intents);
-  assert.deepEqual([...html.matchAll(/data-host-answer="([^"]+)" hidden/g)].map(m => m[1]), intents);
-  const guide = html.slice(html.indexOf('id="deskGuide"'), html.indexOf('id="deskServices"'));
-  for (const k of ['data-go="sandbox"', 'data-guide-run="yarn wall"', 'data-guide-run="new project"', 'data-guide-run="unclaimed"', 'data-guide-run="look"']) assert.ok(guide.includes(k), k);
-  for (const href of ['/experimental.html?returnTo=clubhouse', 'https://nearify.org/', '/clubhouse/innovation-engine.html', '/news.html?returnTo=clubhouse']) assert.ok(guide.includes('href="' + href + '"'), href);
-});
-
-test('HOST greets visitors with only the available public calendar and published needs', () => {
-  const featured = { title: 'Community Coffee', when: 'Friday', isCharlestonHacks: false };
-  const items = [{ title: 'Help with a website', organization: 'Community studio' }];
-  const both = { event: 'On the calendar: Community Coffee · Friday', need: 'Published community need: Help with a website · Community studio' };
-  assert.deepEqual(hostBriefing({ status: 'ok', featured }, { status: 'ok', items }), both);
-  assert.deepEqual(hostBriefing({ status: 'ok', featured: null, all: [featured] }, { status: 'ok', items }), both);
-  assert.deepEqual(hostBriefing({ status: 'partial', featured }, { status: 'unavailable', items }), { event: both.event, need: '' });
-  assert.deepEqual(hostBriefing({ status: 'unavailable', featured }, { status: 'ok', items }), { event: '', need: both.need });
-  assert.deepEqual(hostBriefing({ status: 'loading', featured }, { status: 'loading', items }), { event: '', need: '' });
-  assert.deepEqual(hostBriefing({ status: 'ok', featured: null, recent: featured }, { status: 'ok', items: [] }), { event: '', need: '' });
-  assert.deepEqual(hostBriefing(), { event: '', need: '' });
+test('HOST greets first and returning visitors once each', () => {
   let greetings = 0;
   const first = harness({ io: { hostGreeting: () => greetings++ } });
   begin(first);
@@ -718,112 +685,6 @@ test('HOST greets visitors with only the available public calendar and published
   returning.game.boot();
   assert.equal(greetings, 2, 'first and returning visits both greet');
   assert.match(returning.text(), /Welcome back, sam/);
-});
-
-test('desk UI switches views, keeps static access on failure, and acts only on explicit clicks', () => {
-  const intents = ['curiosity', 'connection', 'creation', 'contribution', 'exploration'];
-  const events = {}, calls = [], nav = [], writes = [];
-  const node = (dataset = {}) => ({
-    dataset, hidden: false, attrs: {}, textContent: '', listeners: {},
-    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
-    addEventListener(k, cb) { this.listeners[k] = cb; },
-    focus() { this.focused = true; }, scrollIntoView() {},
-    querySelector() { return this.heading ||= node(); },
-    replaceChildren() {}, appendChild() {}, append() {},
-    closest(selector) {
-      const field = selector.slice(6, -1).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-      return Object.hasOwn(this.dataset, field) ? this : null;
-    },
-  });
-  const ids = Object.fromEntries('desk deskBtn deskGuide deskServices deskCalendar deskDirectory deskTitle deskNote deskWho deskSignin deskSignoutRow deskEvents deskEventFilters deskEventStatus hostWalkNote hostNextEvent hostNextEventText hostNeedsText deskH-happening'.split(' ').map(id => [id, node()]));
-  ids.hostNextEvent.hidden = true;
-  ids.hostNextEventText.hidden = true;
-  ids.hostNeedsText.hidden = true;
-  const dialog = ids.desk;
-  const answers = intents.map(hostAnswer => node({ hostAnswer }));
-  const choices = intents.map(hostIntent => node({ hostIntent }));
-  const modes = ['guide', 'services', 'events'].map(deskMode => node({ deskMode }));
-  const actions = [node({ go: 'workshop', thing: 'pegboard' }), node({ guideRun: 'unclaimed' })];
-  dialog.querySelectorAll = sel => ({ '[data-host-answer]': answers, '[data-host-intent]': choices, '[data-desk-mode]': modes, '[data-go], [data-guide-run]': actions })[sel] || [];
-  dialog.addEventListener = (k, cb) => (events[k] ||= []).push(cb);
-  dialog.showModal = () => { dialog.open = true; };
-  dialog.close = () => { dialog.open = false; events.close.forEach(cb => cb()); };
-  const opener = node();
-  const classes = new Set();
-  const doc = { getElementById: id => ids[id] || null, body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } }, activeElement: opener, contains: el => el === opener, createElement: () => node() };
-  const win = { location: { hash: '#desk', pathname: '/clubhouse/', search: '', assign: u => nav.push(u) }, history: { replaceState() {} } };
-  const desk = createDeskUI({ doc, win, storage: { setItem: (...args) => writes.push(args) } });
-  const click = target => events.click.forEach(cb => cb({ target }));
-  assert.equal(desk.openFromAddress(), true);
-  assert.equal(ids.deskServices.hidden, false);
-  assert.equal(ids.deskGuide.hidden, true);
-  assert.equal(ids.deskCalendar.hidden, true);
-  assert.equal(ids.deskDirectory.hidden, false);
-  assert.ok(classes.has('desk-open'));
-  desk.fail();
-  assert.equal(ids.deskNote.hidden, false);
-  assert.equal(ids.hostNextEvent.hidden, true);
-  assert.equal(ids.hostNeedsText.hidden, true);
-  click(modes[0]); click(choices[3]);
-  assert.equal(ids.deskGuide.hidden, false);
-  assert.equal(ids.deskServices.hidden, true);
-  assert.equal(ids.deskCalendar.hidden, true);
-  assert.equal(ids.deskDirectory.hidden, true);
-  assert.equal(answers[3].hidden, false);
-  assert.equal(answers[0].hidden, true);
-  assert.equal(choices[3].attrs['aria-pressed'], 'true');
-  assert.ok(answers[3].heading.focused);
-  assert.ok(actions.every(a => a.hidden));
-  click(actions[1]); assert.deepEqual(calls, []);
-  click(modes[1]);
-  assert.equal(ids.deskServices.hidden, false);
-  assert.ok(answers.every(a => a.hidden));
-  click(modes[2]);
-  assert.equal(ids.deskServices.hidden, false);
-  assert.equal(ids.deskCalendar.hidden, false);
-  assert.equal(ids.deskDirectory.hidden, true);
-  assert.equal(modes[2].attrs['aria-pressed'], 'true');
-  let walk = false;
-  let needs = { status: 'loading', items: [] };
-  desk.connect({ identity: () => ({ state: 'visitor' }), events: () => ({ status: 'ok', featured: { title: 'Hack Night', when: 'Thursday', isCharlestonHacks: true } }), needs: () => needs, canWalk: () => walk, run: c => calls.push(c), onSignOut() {} });
-  desk.close();
-  ids.deskBtn.listeners.click();
-  assert.equal(ids.deskGuide.hidden, false, 'top HOST opens guidance');
-  desk.open('guide', 'connection');
-  assert.equal(ids.deskNote.hidden, true);
-  assert.equal(ids.hostNextEvent.hidden, true);
-  assert.equal(ids.hostNeedsText.hidden, true);
-  needs = { status: 'ok', items: [{ title: 'Help with a website', organization: 'Community studio' }] };
-  desk.render();
-  assert.equal(ids.hostNeedsText.hidden, true);
-  needs = { status: 'unavailable', items: [] };
-  desk.render();
-  assert.equal(ids.hostNeedsText.hidden, true);
-  click(node({ hostEvents: '' })); // older cached guide's button
-  assert.equal(ids.deskServices.hidden, false);
-  assert.equal(ids.deskCalendar.hidden, false);
-  assert.equal(ids.deskDirectory.hidden, true);
-  assert.ok(ids['deskH-happening'].focused);
-  desk.open('events');
-  assert.equal(ids.deskCalendar.hidden, false);
-  assert.equal(ids.deskDirectory.hidden, true);
-  walk = true;
-  desk.open('guide', 'contribution');
-  assert.ok(actions.every(a => !a.hidden));
-  assert.deepEqual(calls, []);
-  click(actions[1]); assert.deepEqual(calls, ['unclaimed']);
-  assert.equal(desk.isOpen(), false);
-  assert.ok(opener.focused);
-  desk.open('guide', 'contribution');
-  click(actions[0]); assert.deepEqual(calls, ['unclaimed', 'go to workshop', 'examine pegboard']);
-  assert.deepEqual(nav, []);
-  assert.deepEqual(writes, [], 'intentions are never persisted or handed off');
-  // Cached old HTML has a combined services view; requesting events must not hide it.
-  delete ids.deskCalendar; delete ids.deskDirectory;
-  desk.open('events');
-  assert.equal(ids.deskServices.hidden, false);
-  assert.equal(ids.deskGuide.hidden, true);
-  assert.equal(modes[1].attrs['aria-pressed'], 'true');
 });
 
 test('HELP is brief and ALL COMMANDS preserves the complete reference', () => {
@@ -839,14 +700,14 @@ test('HELP is brief and ALL COMMANDS preserves the complete reference', () => {
   assert.match(h.take(), /MUTE name/);
 });
 
-test('the boot text and HELP point at the desk', () => {
+test('the boot text and HELP point at the real rooms', () => {
   const h = harness();
   h.game.boot();
   assert.match(h.text(), /Member Portal/);
-  assert.match(h.text(), /Member Desk is in the lobby/);
+  assert.match(h.text(), /For the real rooms and services, press Home/);
   assert.match(h.text(), /\[\[DESK\|desk\]\]/);
   begin(h); h.run('help');
-  assert.match(h.text(), /DESK opens every member service/);
+  assert.match(h.text(), /DESK shows every real room and service/);
 });
 
 test('/hub.html is a working entrance: bookmarks, the neuron link and sign-in returns', () => {
@@ -909,56 +770,21 @@ test('pages opened from the portal link home to the Clubhouse', () => {
   }
 });
 
-test('review: the Guestbook is the one primary discussion place on the desk; the BBS stays as a legacy link', () => {
-  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
-  const li = d.slice(d.indexOf('<li data-service="chat">'), d.indexOf('</li>', d.indexOf('<li data-service="chat">')));
-  assert.ok(li.includes('<button type="button" class="desk-primary" data-run="guestbook" data-href="/bbs.html">Community discussion: the Guestbook</button>'));
-  assert.ok(li.includes('<a class="desk-legacy" href="/bbs.html?returnTo=clubhouse">The full BBS (legacy page)</a>'));
-  assert.equal((d.match(/desk-primary/g) || []).length, 1, 'one primary discussion interface');
-  assert.equal((d.match(/desk-legacy/g) || []).length, 1, 'the BBS appears once, as the legacy link');
-  assert.doesNotMatch(d, />Community Chat</);
+test('review: with the Guestbook in place, the adventure offers no competing BBS door', () => {
   const h = harness({ io: { guestbook: { command: () => null } } }); begin(h); h.run('doors');
   assert.match(h.text(), /\[\[THE GUESTBOOK\|guestbook\]\]/);
   assert.doesNotMatch(h.text(), /\|bbs\)\)/, 'with the Guestbook in place, DOORS offers no competing BBS door');
 });
 
-test('review: Hackathon and Hacker Theater are described as they are, under past events, not promoted', () => {
-  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  const d = html.slice(html.indexOf('<dialog id="desk"'), html.indexOf('</dialog>'));
-  const pastStart = d.indexOf('<details class="desk-sec desk-past">');
-  assert.ok(pastStart >= 0, 'past events section exists');
-  const past = d.slice(pastStart, d.indexOf('</details>', pastStart));
-  for (const id of ['ie-hackathon', 'hacker-theater']) {
-    assert.ok(past.includes(`<li data-service="${id}">`), id + ' is under past events');
-    assert.equal(deskService(id).group, 'past');
-  }
-  assert.match(past, /moderator control room/); assert.match(past, /Vercel preview address run outside CharlestonHacks/);
-  assert.ok(d.indexOf('desk-past') > d.indexOf('data-service="donations"'), 'last on the desk, collapsed');
-  assert.doesNotMatch(d, /<details[^>]*open/);
+test('review: Hackathon and Hacker Theater are past events, not promoted in the rooms', () => {
+  for (const id of ['ie-hackathon', 'hacker-theater']) assert.equal(deskService(id).group, 'past');
 });
 
-test('review: the desk lists every upcoming event with the source filter the card portal had', () => {
-  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  assert.match(html, /data-source-filter="charlestonhacks" aria-pressed="true"/);
-  assert.match(html, /data-source-filter="community" aria-pressed="true"/);
+test('review: every upcoming event reaches the Front Porch, and past ones stay on the poster archive', () => {
   const real = readFileSync(new URL('../clubhouse/real.js', import.meta.url), 'utf8');
   assert.match(real, /all: active\.slice\(0, 60\)/);
   const poster = readFileSync(new URL('../Poster.html', import.meta.url), 'utf8');
   assert.match(poster, /id="past-events"/); assert.match(poster, /id="year-filter"/, 'past events, by year, stay on the poster archive');
-});
-
-test('review: the desk starts on its own, before and apart from the adventure', () => {
-  const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
-  const boot = html.indexOf('src="/clubhouse/desk-boot.js?v='); const app = html.indexOf('src="/clubhouse/app.js?v=');
-  assert.ok(boot > 0 && boot < app, 'desk-boot.js is its own module script, before app.js');
-  const src = readFileSync(new URL('../clubhouse/desk-boot.js', import.meta.url), 'utf8');
-  assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1].split('?')[0]), ['./desk-ui.js'], 'it needs nothing from the game');
-  const ui = readFileSync(new URL('../clubhouse/desk-ui.js', import.meta.url), 'utf8');
-  assert.deepEqual([...ui.matchAll(/from '([^']+)'/g)].map((m) => m[1].split('?')[0]), ['./desk.js']);
-  assert.match(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /^\/\*\*[\s\S]*export const SERVICE_DOORS/);
-  assert.doesNotMatch(readFileSync(new URL('../clubhouse/desk.js', import.meta.url), 'utf8'), /\bimport\b/);
-  assert.match(readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8'), /import \{ desk \} from '\.\/desk-boot\.js\?v=/);
 });
 
 test('review: the workspace unloads Innovation Engine on sign-out, loss of membership and account switch', () => {
@@ -1700,15 +1526,6 @@ test('event context survives an explicit OAuth round trip, but never becomes a v
   assert.equal(map.size, 0);
 });
 
-
-test('Member Desk does not duplicate account controls or event previews from the side panel', () => {
- const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
- const ui = readFileSync(new URL('../clubhouse/desk-ui.js', import.meta.url), 'utf8');
- const app = readFileSync(new URL('../clubhouse/app.js', import.meta.url), 'utf8');
- assert.doesNotMatch(html, /deskAcctH|deskWho|deskSignin|deskSignoutRow|id="nextEvent"/);
- assert.doesNotMatch(ui, /renderAccount\(|deskSignout/);
- assert.doesNotMatch(app, /\$\('#nextEvent'\)|hostBriefing\(/);
-});
 
 test('published story history suppresses repeats by canonical URL and title while allowing service notices', () => {
  const source=[

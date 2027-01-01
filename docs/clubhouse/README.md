@@ -23,13 +23,14 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 | **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | Discord |
 | **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on | The need's own link, Innovation Engine |
 | **The Sandbox** · Play | Lantern Hour, Sound Lab, Mural, Arcade and the text adventure | |
-| **The Front Porch** · See what's on | The next event, then every event | RSVP on Meetup, Nearify check-in |
+| **The Front Porch** · See what's on | The next event, then every event; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
 
-*Everything else* holds newsletters, local places, swag, donations, social links and *Settings and privacy*.
+*Everything else* holds newsletters (with the Editor's Desk for members), news, local places, swag, donations, social links and *Settings and privacy*.
 
 - **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the private rooms, drops a draft and ignores late answers.
 - **Addresses:** `#lounge` `#workshop` `#porch` `#roof` `#sandbox` `#more` `#charleston` `#follow` `#settings` `#account`, and `#play` for the adventure. The first home screen's `#build` and `#explore` still work.
-- **Unchanged:** event returns (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure; `#desk` opens the Member Desk. Signing in from a room, or from the adventure, comes back to it.
+- **Event returns** (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure. Signing in from a room, or from the adventure, comes back to it.
+- **The adventure leads back here.** DESK, HOST and CALENDAR, and the status bar's Home button, open the building or the room that was asked for. This replaced the Member Desk dialog, the welcome rail and the panel's list of links; `#desk` opens the building. The old BBS page, the Hacker Theater control room and the old hackathon project are no longer listed in the rooms; the pages are unchanged.
 - **If the adventure can't start,** the building and each room say so and give a link that still works.
 - **Usage counts** record a room only when someone is in the adventure. The building asks about counting once, for visitors who haven't answered.
 - **Tests:** `tests/clubhouse-home.test.mjs`, `tests/clubhouse-rooms.test.mjs` and `tests/clubhouse_home_preview.py` (all in PR checks). Browser tests of the adventure open `#play`.
@@ -77,7 +78,7 @@ Design, security review and moderation policy: [social-phase1.md](social-phase1.
 
 | | What | Source |
 | --- | --- | --- |
-| **Real** | Upcoming events on the Member Desk calendar only | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
+| **Real** | Upcoming events on the Front Porch only | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
 | **Real** | Your sign-in state and your active profile's display name, shown only to you | Existing Supabase session through `assets/js/supabaseClient.js`; `community.name, is_disabled` for your own `user_id`, the same check the BBS uses for posting |
 | **Real** | Community needs on the workshop pegboard | Innovation Engine's public `published_community_needs` view, the same feed as its sign-in preview |
 | **Real** | The BBS, reached through the Lounge terminal; doors to Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
@@ -163,7 +164,7 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 
 **Checks to run on the live site (not reachable from the build environment)**
 
-1. The Member Desk calendar is the single in-Clubhouse event listing.
+1. The Front Porch is the single in-Clubhouse event listing.
 2. Signed in on charlestonhacks.com, the panel shows your name; after signing out, it shows "Visiting".
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.

@@ -79,7 +79,7 @@ button { cursor: pointer; }
 #out pre { margin: 0 0 .6em; font: inherit; line-height: 1.05; white-space: pre; overflow-x: auto; }
 #out .k { background: none; border: 0; padding: 0; color: var(--hi); text-decoration: underline dotted; text-underline-offset: 3px; text-shadow: inherit; position: relative; z-index: 4; }
 #out .k:hover { color: #fff; }
-a.door, .doors a { color: var(--real); text-shadow: 0 0 6px #3f9a; text-decoration: underline; text-underline-offset: 3px; position: relative; z-index: 4; }
+a.door { color: var(--real); text-shadow: 0 0 6px #3f9a; text-decoration: underline; text-underline-offset: 3px; position: relative; z-index: 4; }
 .rich { border-left: 3px solid #7dff8a66; padding-left: 10px; }
 .fx { color: var(--hi); font-size: .8em; margin-left: 1px; }
 #inrow { display: flex; align-items: center; gap: 6px; padding: 8px 22px 6px; border-top: 1px solid var(--line); position: relative; z-index: 4; }
@@ -118,7 +118,6 @@ body.flicker #crt { animation: flick .15s steps(2) infinite; }
 .line { font-size: 18px; }
 .evt { color: var(--hi); }
 .dim { color: var(--dim); }
-.doors { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 19px; }
 .link { background: none; border: 0; padding: 0; color: var(--hi); text-decoration: underline dotted; text-underline-offset: 3px; min-height: 32px; font-size: 19px; }
 .legend { font-size: 16px; color: var(--dim); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -317,57 +316,6 @@ body.gb-open { overflow: hidden; }
   .gb-head > button:first-of-type { margin-left: auto; }
 }
 
-/* The Member Desk (desk-ui.js): every member service, one tap each. */
-.desk-btn { background: var(--bg); color: var(--hi); border: 1px solid var(--hi); border-radius: 6px; padding: 0 10px; min-height: 30px; font-size: 18px; position: relative; z-index: 4; }
-.desk-btn:hover { background: #ffe2a81f; }
-.doors button.link { display: block; }
-body.desk-open { overflow: hidden; }
-.desk { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 14px 18px 18px; border: 2px solid var(--line); border-radius: 14px; background: #140c05; color: var(--ink); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px #000; }
-.desk::backdrop { background: #0b0603d9; }
-.desk-head { display: flex; align-items: center; gap: 10px; position: sticky; top: -14px; margin: -14px -18px 6px; padding: 12px 18px 8px; background: #140c05; border-bottom: 1px solid var(--line); z-index: 1; }
-.desk-head h2 { flex: 1; margin: 0; font: inherit; font-size: 26px; color: var(--hi); }
-.desk-close { background: #2a1a0c; color: var(--hi); border: 1px solid var(--line); border-radius: 6px; min-height: 40px; min-width: 44px; padding: 0 12px; }
-.desk .legend { color: var(--dim); margin: 4px 0 10px; }
-/* HOST is the desk's guide, not a separate window or another service. */
-.desk-title-detail { color: var(--dim); font-size: 19px; }
-.host-modes { display: flex; gap: 6px; padding: 3px 0 10px; }
-.host-modes .host-mode { flex: 1 1 0; min-width: 0; line-height: 1.05; overflow-wrap: anywhere; }
-.host-mode, .host-intents button, .host-action { min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: #26170a; color: var(--hi); }
-.host-mode[aria-pressed="true"], .host-intents button[aria-pressed="true"] { background: #ffb34724; border-color: var(--ink); color: var(--hi); box-shadow: inset 3px 0 var(--ink); }
-.host-mode:hover, .host-intents button:hover, .host-action:hover { border-color: var(--ink); }
-.host-welcome { display: flex; align-items: center; gap: 14px; padding: 12px 0 14px; }
-.host-welcome h3 { color: var(--hi); font: inherit; font-size: 26px; line-height: 1.1; margin: 0; }
-.host-screen { flex: 0 0 60px; width: 60px; height: 50px; border: 6px solid #a78a63; border-radius: 8px; background: #170e05; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 3px 0 #6e593e, inset 0 0 8px #ffb34733; }
-.host-eyes { display: flex; gap: 10px; }
-.host-eyes i { display: block; width: 6px; height: 7px; background: var(--ink); box-shadow: 0 0 6px #ffb34788; }
-.host-mouth { width: 18px; height: 5px; border: 2px solid var(--ink); border-top: 0; }
-.host-intents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
-.host-intents button { text-align: left; }
-.host-intents button:last-child { grid-column: 1 / -1; }
-.host-answer { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #ffb34708; }
-.host-answer h4 { font: inherit; font-size: 24px; color: var(--hi); margin: 0 0 4px; }
-.host-answer p { margin: 0 0 12px; }
-.host-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.host-actions a { padding: 5px 0; min-height: 44px; }
-.desk [hidden] { display: none !important; }
-@media (max-width: 420px) { .desk-title-detail { font-size: 17px; } .host-welcome h3 { font-size: 24px; } .host-actions { align-items: flex-start; flex-direction: column; } }
-.desk-sec { border-top: 1px dashed var(--line); padding: 8px 0 4px; }
-.desk-sec h3 { margin: 0 0 4px; font: inherit; color: var(--hi); font-size: 21px; }
-.desk-list, .desk-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.desk-list li, .desk-events li { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
-.desk a { color: var(--real); text-decoration: underline; text-underline-offset: 3px; display: inline-block; min-height: 32px; }
-.desk-blurb { display: block; color: var(--dim); font-size: 18px; }
-.desk-place { font-size: 17px; color: var(--dim); }
-.desk-place::before { content: "find it: "; }
-.desk-acts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
-.desk .evt { color: var(--hi); }
-.desk .dim { color: var(--dim); font-size: 18px; }
-.desk-follow { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; }
-@media (max-width: 860px) {
-  .desk { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border: 0; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-  .desk-head { top: calc(-1 * max(12px, env(safe-area-inset-top))); margin: calc(-1 * max(12px, env(safe-area-inset-top))) -12px 6px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; }
-}
-@media (max-width: 420px) { .desk-btn { padding: 0 6px; } }
 
 /* The Innovation Engine workspace page (innovation-engine.html, ie-workspace.js) */
 body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #0b0603; }
@@ -389,18 +337,6 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 .ws-frame[hidden] { display: none; }
 .auth-row[hidden] { display: none; }
 @media (max-width: 520px) { .ws-bar h1 { display: none; } }
-#deskTitle:focus { outline: none; }
-.desk-primary { background: #7dff8a1a; color: var(--real); border: 1px solid #7dff8a88; border-radius: 6px; min-height: 40px; padding: 0 12px; font-size: 19px; }
-.desk-primary:hover { background: #7dff8a33; }
-.desk a.desk-legacy { font-size: 18px; color: var(--dim); }
-.desk-note { border: 1px solid var(--hi); border-radius: 8px; padding: 6px 10px; color: var(--hi); }
-.desk-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
-.desk-filters[hidden] { display: none; }
-.desk-filter { background: #2a1a0c; color: var(--hi); border: 1px solid var(--line); border-radius: 999px; min-height: 36px; padding: 0 12px; font-size: 18px; }
-.desk-filter[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-.desk-past > summary { cursor: pointer; min-height: 36px; list-style: revert; }
-.desk-past > summary h3 { display: inline; }
-
 
 /* Sandbox Theremin: pitch/volume playing field and a one-take local recorder. */
 .theremin { width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); margin: auto; padding: 18px; background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px #000; }
@@ -434,7 +370,6 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 .theremin .theremin-status { color: var(--hi); margin: 4px 0 0; }
 @media (max-width: 480px) { .theremin { padding: 12px; } .theremin-head { margin-bottom: 8px; } .theremin h2 { font-size: 28px; } .theremin-buttons button { flex: 1 1 auto; padding: 4px 8px; } }
 
-
 /* Sound Lab rhythm controls: separate from the Theremin's playing volume. */
 .theremin-rhythm { margin-bottom: 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #ffb34708; }
 .theremin-rhythm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
@@ -452,7 +387,6 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
   .theremin-rhythm-controls label:first-child { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; }
   #thereminBeatReadout { flex: 1 1 auto; }
 }
-
 
 /* Rosa's Mural Studio: local pixel art, keyboard grid and touch drawing. */
 .mural-studio { width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); margin: auto; padding: 18px; background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px #000; }
@@ -533,6 +467,7 @@ body.ws { display: flex; flex-direction: column; height: 100vh; height: 100dvh; 
 }
 
 /* Draft-only newsletter editorial desk. */
+.desk-close { background: #2a1a0c; color: var(--hi); border: 1px solid var(--line); border-radius: 6px; min-height: 40px; min-width: 44px; padding: 0 12px; }
 body:has(.newsletter-desk[open]) { overflow:hidden; }
 .newsletter-desk { width:min(820px,calc(100vw - 20px)); max-height:92dvh; padding:clamp(12px,3vw,24px); border:1px solid var(--line); border-radius:12px; background:#140c05; color:var(--ink); box-shadow:0 20px 70px #000d; }
 .newsletter-desk::backdrop { background:#000c; }
@@ -599,7 +534,6 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
  .newsletter-actions button { flex:1 1 100%; }
 }
 
-
 /* Weekly newsletter workflow: one obvious action, quiet autosave, compact source controls. */
 .newsletter-section-head { margin-bottom: 4px; }
 .newsletter-tools > summary { font-size: 14px; }
@@ -614,7 +548,6 @@ body:has(.newsletter-desk[open]) { overflow:hidden; }
  .newsletter-primary-actions button { width: 100%; }
  .newsletter-section-head { align-items: center; }
 }
-
 
 /* The Bulletin Board: the Yarn Wall's cork and frame, with editorial paper pins instead of yarn. */
 body.bb-open { overflow: hidden; }
@@ -648,62 +581,14 @@ body.bb-open { overflow: hidden; }
 .bb-status { margin:0; color:var(--dim); text-align:center; }
 @media(max-width:640px) { .bb-paper-feature { grid-column:span 1; } .bb-head h2 { font-size:20px; } .bb-stage { padding:18px 14px; } }
 
-/* HOST's optional arrival rail: the same amber phosphor and keyboard/touch controls,
-   kept outside scrollback so real destinations don't drift away with ambient text. */
-.arrival-rail { position: relative; z-index: 4; flex: 0 0 auto; margin: 9px 22px 0; padding: 0 10px; border: 1px solid #ffb34755; border-radius: 7px; background: #21150c; text-shadow: none; }
-.arrival-rail[hidden], .arrival-rail [hidden] { display: none !important; }
-.arrival-rail > summary { cursor: pointer; color: var(--hi); padding: 6px 0; min-height: 34px; font-size: 20px; line-height: 1.2; }
-.arrival-body { padding: 0 0 9px; }
-.arrival-prompt { margin: 0 0 6px; color: var(--dim); font-size: 18px; line-height: 1.15; }
-.arrival-actions { display: flex; flex-wrap: wrap; gap: 5px 7px; }
-.arrival-actions button { min-height: 36px; padding: 4px 11px; color: var(--hi); background: #302014; border: 1px solid #ffb34766; border-radius: 5px; font-size: 19px; line-height: 1.1; }
-.arrival-actions button:hover { background: #50321a; }
-.arrival-actions .arrival-explore { border-color: var(--ink); background: #382411; color: var(--ink); }
-.arrival-event { margin: 7px 0 0; color: var(--real); font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
-@media (max-width: 860px) {
-  .arrival-rail { margin: 7px 12px 0; max-height: 43dvh; overflow-y: auto; overscroll-behavior: contain; }
-  .arrival-rail > summary { min-height: 38px; font-size: 19px; }
-  .arrival-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .arrival-actions button { min-height: 44px; padding: 4px 6px; font-size: 18px; }
-}
-@media (max-height: 480px) { .arrival-rail { max-height: 36dvh; overflow-y: auto; } }
-
 /* Room-first wayfinding: labels explain destinations without changing the map geometry. */
 #map .rm { min-height: 68px; gap: 3px; }
 #map .room-purpose { font-size: 15px; color: var(--dim); line-height: 1; overflow-wrap: anywhere; }
 #map .rm.here .room-purpose { color: var(--hi); }
 #side details.box > summary { cursor: pointer; color: var(--hi); min-height: 32px; line-height: 1.5; }
 #side details.box.real > summary { color: var(--real); }
-@media (max-width: 860px) {
-  .arrival-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .arrival-actions button { font-size: 17px; overflow-wrap: anywhere; }
-}
-@media (max-width: 340px) { .arrival-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* HOST keeps the calendar separate from the compact service directory. Native
    disclosures preserve direct HTML links even if the adventure never starts. */
-#deskCalendar[hidden], #deskDirectory[hidden] { display: none !important; }
-.desk-category > summary { min-height: 44px; display: list-item; padding: 9px 2px; cursor: pointer; color: var(--hi); }
-.desk-category > summary h3 { display: inline; }
-.desk-category[open] > summary { color: var(--ink); }
-#deskGuide > .desk-sec { margin-top: 12px; }
-@media (max-width: 420px) { .host-modes .host-mode { padding: 6px 3px; font-size: 18px; } }
 
 /* Meaningful first action: three real paths, one quiet reading link. */
-.arrival-rail[data-engagement-view="lobby"] .arrival-actions {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 7px;
-}
-.arrival-rail[data-engagement-view="lobby"] .arrival-actions button {
-  min-height: 54px; text-align: left; padding: 6px 9px; overflow-wrap: anywhere;
-}
-.arrival-action-hint { display: block; margin-top: 3px; color: var(--dim); font-size: 16px; line-height: 1.15; }
-.arrival-rail[data-engagement-view="lobby"] .arrival-actions .arrival-secondary {
-  grid-column: 1 / -1; min-height: 44px; justify-self: start; padding: 4px 6px; text-decoration: underline;
-  background: transparent; border-color: transparent; font-size: 17px;
-}
-.arrival-rail summary:focus-visible, .arrival-actions button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
-@media (max-width: 540px) {
-  .arrival-rail[data-engagement-view="lobby"] .arrival-actions { grid-template-columns: 1fr; gap: 4px; }
-  .arrival-rail[data-engagement-view="lobby"] .arrival-actions button { min-height: 44px; padding: 4px 8px; }
-  .arrival-action-hint { margin-top: 1px; }
-}

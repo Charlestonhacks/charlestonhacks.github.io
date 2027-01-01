@@ -235,7 +235,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
     newspaper: { n: ['newspaper', 'paper', 'news'], at: 'porch', fixed: 1, x: () => { readNews(); return null; } },
     door: { n: ['door', 'front door'], at: 'porch', fixed: 1, x: 'A heavy door propped open with a brick. Nobody remembers it ever being closed.' },
     lanyard: { n: ['lanyard', 'badge'], at: 'hidden', treasure: 1, x: 'A faded conference lanyard: CHARLESTON HACKER MEET 1989. A prop, but a lovely one.' },
-    host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal and the personality behind the Member Desk. [[TALK TO HOST|talk to host]] for guidance or [[MEMBER SERVICES|desk]] for direct access.' },
+    host: { n: ['host', 'crt', 'desk'], at: 'lobby', fixed: 1, x: 'HOST is the lobby terminal and the personality behind the member desk. [[TALK TO HOST|talk to host]] for guidance or [[MEMBER SERVICES|desk]] for direct access.' },
     memberdesk: { n: ['member desk', 'front desk', 'bell', 'brass bell'], at: 'lobby', fixed: 1, x: () => { openDesk(); return null; } },
     swagrack: { n: ['swag rack', 'rack', 'tees', 'swag'], at: 'lobby', fixed: 1, x: () => { serviceDoor('swag'); return null; } },
     guestbook: { n: ['guestbook', 'book', 'lectern'], at: 'lobby', fixed: 1, x: () => (io.guestbook
@@ -384,7 +384,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
   function openDesk(view = 'services', intent = null) {
     if (io.desk) {
       io.desk.open(view, intent);
-      out(view === 'guide' ? 'HOST’s pixel face brightens. "What brings you here?"' : view === 'events' ? 'HOST turns the screen toward the community calendar.' : 'You ring the brass bell. HOST opens the member services directory. (Close it to come back here.)', 'amb');
+      out(view === 'events' ? 'HOST turns the screen toward the community calendar, out on the real front porch.' : 'HOST’s pixel face brightens, and shows you the whole building: every real room and service. (To come back here, choose Play.)', 'amb');
     }
     else out(`Member services: ${door('ieWorkspace', 'Innovation Engine')} · ${door('bbs', 'Community Chat')} · ${door('discord', 'Discord')} · ${door('nearify', 'Nearify')} · ${door('news', 'News')} · ${door('posters', 'Posters')}`);
   }
@@ -576,7 +576,7 @@ export function createGame({ io, store, real, random = Math.random, now = () => 
         return;
       }
     }
-    // The Member Desk opens from anywhere, in any mode: it is never taken as a name or a game move.
+    // DESK leads to the building from anywhere, in any mode: it is never taken as a name or a game move.
     const deskWord = raw.toLowerCase().replace(/[.!?,]+$/, '').replace(/\s+/g, ' ').trim();
     if (DESK_WORDS.test(deskWord) || HOST_WORDS.test(deskWord)) {
       openDesk(HOST_WORDS.test(deskWord) ? 'guide' : 'services');
@@ -1213,7 +1213,7 @@ Tap underlined words or type plain English. Characters marked ${CHARACTER_MARK} 
   [[MAP|map]] — Find your way around; tap a room or type NORTH, SOUTH, EAST or WEST.
   TALK TO a character — Get to know the building.
   [[HOST|host]] — Find a place to start.
-  [[DESK|desk]] — DESK opens every member service, without puzzles.
+  [[DESK|desk]] — DESK shows every real room and service, without puzzles.
   [[HINT|hint]] — A clue if you're stuck.
   [[ALL COMMANDS|all commands]] — The complete reference.`);
     return false;
@@ -1365,7 +1365,7 @@ Not here yet:
   function boot() {
     out('CHARLESTONHACKS: THE CLUBHOUSE', 'big');
     out('Member Portal · EARLY ACCESS · [[FEEDBACK|feedback]]', 'amb');
-    out('Explore as a guest. Characters are fictional; community services are real. [[REAL|real]]. Member Desk is in the lobby: [[DESK|desk]].', 'amb');
+    out('Explore as a guest. Characters are fictional; community services are real. [[REAL|real]]. For the real rooms and services, press Home or type [[DESK|desk]].', 'amb');
     out(io.guestbook ? 'Community conversation is kept in the Guestbook: [[OPEN THE GUESTBOOK|guestbook]].' : 'Looking for the BBS? It\'s the Lounge terminal: ' + door('bbs') + '. You don\'t need to play to use it.', 'amb');
     if (S.name) out(`Welcome back, ${S.name}.`);
     io.hostGreeting?.();
