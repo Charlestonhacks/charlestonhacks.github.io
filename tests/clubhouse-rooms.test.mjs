@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
-import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, BAND, SOUNDS } from '../clubhouse/making.js';
+import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, mood, isLate, STEPS, BAND, SOUNDS } from '../clubhouse/making.js';
 import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
@@ -165,6 +165,24 @@ test('a picture or a tune survives the trip through a link and a note, exactly',
 test('the band plays only the squares\' own notes, so no square can clash with its chords', () => {
   const name = (hz) => ((Math.round(12 * Math.log2(hz / 261.63)) % 12) + 12) % 12; const ours = new Set(SOUNDS.filter((s) => s.hz).map((s) => name(s.hz)));
   assert.equal(BAND.length, 4); for (const b of BAND) { for (const hz of b.chord) assert.ok(ours.has(name(hz)), `${hz}`); for (const n of ours) assert.ok(![1, 6].includes((n - name(b.bass) + 12) % 12), `${n} over ${b.bass}`); }
+});
+
+test('the band grows with the squares, steps away for two bars in sixteen, and eases off at night', () => {
+  const grid = (n) => blank('tune').map((_, i) => (i < n ? 1 : 0)); const drums = (n) => Array.from({ length: 16 }, (_, bar) => mood(grid(n), bar * STEPS).drums);
+  assert.ok(drums(3).every((d) => !d)); assert.deepEqual(drums(4).map((d, i) => (d ? null : i)).filter((i) => i !== null), [12, 13]);
+  assert.equal(mood(grid(8), 0).full, false); assert.equal(mood(grid(9), 0).full, true); assert.equal(mood(grid(9), 13 * STEPS + 7).roll, true);
+  assert.deepEqual([21, 22, 3, 5, 12].map(isLate), [false, true, true, false, false]);
+});
+
+test('a tune left on works further ahead when out of sight, and never rushes to catch up', async () => {
+  const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} }; let starts = 0;
+  const node = () => ({ gain: param, frequency: param, connect() {}, disconnect() {}, start() { starts += 1; }, stop() {} }); let ctx; let tick; const later = [];
+  class Ctx { constructor() { ctx = this; this.currentTime = 0; this.state = 'running'; this.sampleRate = 100; } createGain() { return node(); } createOscillator() { return node(); } createBufferSource() { return node(); } createBiquadFilter() { return node(); } createBuffer() { return { getChannelData: () => [] }; } async resume() { if (this.wakes) this.state = 'running'; } }
+  const win = { document: { hidden: false }, AudioContext: Ctx, setInterval: (f) => { tick = f; return 1; }, clearInterval() {}, setTimeout: (f) => { later.push(f); return later.length; }, clearTimeout() {} };
+  const p = createPlayer({ win, hour: () => 12 }); const squares = blank('tune').fill(1); const count = () => { const was = starts; tick(); return starts - was; };
+  p.play(() => squares); const near = count(); win.document.hidden = true; const far = count(); assert.ok(far > near * 8, `${near} then ${far}`);
+  win.document.hidden = false; ctx.currentTime = 600; assert.ok(count() <= near * 2, 'ten minutes asleep is not ten minutes of notes at once');
+  ctx.state = 'interrupted'; ctx.wakes = true; await p.wake(); assert.equal(p.playing(), true); ctx.state = 'interrupted'; ctx.wakes = false; await p.wake(); assert.equal(p.playing(), false, 'if it cannot start again, Play says so');
 });
 
 test('a tune is heard on a phone set to silent, and only while it plays', () => {

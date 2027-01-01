@@ -185,7 +185,8 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     } });
     if (ok) $('tunePlay').textContent = 'Stop'; else { $('tuneStatus').hidden = false; $('tuneStatus').textContent = 'This browser can\'t play sound here.'; }
   });
-  doc.addEventListener('visibilitychange', () => { if (doc.hidden) player.stop(); });
+  // A tune can be left on in the background: it goes on when the page is out of sight, if the browser allows it.
+  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) player.wake(); });
 
   let room = null;
   // A link to another piece, opened while already in that room.

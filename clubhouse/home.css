@@ -88,7 +88,9 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .tune-grid .cell[data-v="1"] { background: #ffd166; }
 #home .tune-grid .cell[data-v="1"]:nth-child(n + 49) { background: #ff8a65; }
 #home .tune-grid .cell.now { box-shadow: inset 0 0 0 2px #ffe2a8; }
-#home .tune-grid .cell.now[data-v="1"] { background: #fff; }
+#home .tune-grid .cell.now[data-v="1"] { background: #fff; position: relative; z-index: 1; animation: ring .34s ease-out; }
+@keyframes ring { 0% { transform: scale(1); box-shadow: 0 0 0 0 #fff; } 35% { transform: scale(1.16); box-shadow: 0 0 16px 5px #ffd166aa; } 100% { transform: scale(1); box-shadow: 0 0 0 0 #ffd16600; } }
+@media (prefers-reduced-motion: reduce) { #home .tune-grid .cell.now[data-v="1"] { animation: none; } }
 .pots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 #home .pot { min-height: 44px; padding: 0; border: 2px solid #6b4620; border-radius: 8px; background: #1e1208; }
 #home .pot[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #140c05, 0 0 0 4px #fff; }
