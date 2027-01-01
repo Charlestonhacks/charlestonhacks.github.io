@@ -135,9 +135,10 @@
           <p data-room-profile hidden>Your account needs an active member profile first. <a href="/clubhouse/innovation-engine.html">Finish it in Innovation Engine</a></p>
         </div>
         <div data-room-member hidden>
+          <div id="roofMap"></div>
+          <p id="roofPicked" class="picked-name" aria-hidden="true"></p>
           <ul id="roofPeople" class="room-list room-people" aria-label="Your people"></ul>
           <p id="roofStatus" role="status" hidden></p>
-          <button type="button" class="room-second" data-home-action="yarn" data-home-count="play_yarn_wall">See it as a map</button>
         </div>
       </div>
       <a href="https://deckerd451.github.io/innovation-engine/?explorer=people" target="_blank" rel="noopener noreferrer" class="room-link">Find people in Innovation Engine ↗<span class="sr"> (opens in a new tab)</span></a>
@@ -149,13 +150,45 @@
       <svg class="room-art room-sandbox" role="img" aria-label="A colourful mural, an arcade cabinet and a theremin" viewBox="0 0 176 104" shape-rendering="crispEdges" preserveAspectRatio="xMidYMax meet"><use href="#scene-sandbox"></use></svg>
       <h1 tabindex="-1">Play</h1>
       <nav class="room-games" aria-label="Games">
+        <a href="#paint" data-home-count="play_mural"><b>Paint</b>Leave a picture for everyone</a>
+        <a href="#tune" data-home-count="play_sound_lab"><b>Make a tune</b>Eight beats, no wrong notes</a>
         <a href="#play" data-home-play="lantern hour" data-home-count="play_lantern_hour"><b>Lantern Hour</b>Solve a dark room</a>
-        <a href="#play" data-home-play="play sound lab" data-home-room="sandbox" data-home-count="play_sound_lab"><b>Sound Lab</b>Play the air</a>
-        <a href="#play" data-home-play="mural studio" data-home-room="sandbox" data-home-count="play_mural"><b>Mural</b>Paint the wall</a>
         <a href="#play" data-home-play="play cabinet" data-home-room="sandbox" data-home-count="play_cabinet"><b>Arcade</b>Two small puzzles</a>
         <a class="wide" href="#play" data-home-play="" data-home-count="play_adventure"><b id="homeAdventure">Text adventure</b><span id="homeAdventureHint">Explore the old warehouse</span></a>
       </nav>
       <p class="home-note">The characters are made up. Your game saves in this browser.</p>
+    </main>
+    <main class="home-page narrow" data-home-page="paint" hidden>
+      <div class="home-head"><a class="home-back" href="#sandbox"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Play</a></div>
+      <h1 tabindex="-1">Paint</h1>
+      <div data-room-live>
+        <p id="paintIdea"></p>
+        <div id="paintGrid" class="grid paint-grid" role="group" aria-label="Your picture, 12 by 12"></div>
+        <div id="paintPots" class="pots" role="group" aria-label="Colors"></div>
+        <div class="room-pair small"><button id="paintUndo" type="button" class="room-second" disabled>Undo</button><button id="paintClear" type="button" class="room-second" disabled>Start over</button></div>
+        <p id="paintStatus" role="status" hidden></p>
+        <button id="paintHang" type="button" class="room-main" data-room-member hidden disabled>Hang it in the Lounge</button>
+        <button id="paintSend" type="button" class="room-second" disabled>Send it to a friend</button>
+        <p data-room-signin hidden><a class="room-link" href="#account">Sign in to hang it in the Lounge</a></p>
+        <section id="paintOthers" class="others" hidden><h2>Add to someone's</h2><div id="paintWall" class="wall"></div></section>
+      </div>
+      <p data-room-failed hidden>This room couldn't start in this browser. Please reload the page.</p>
+    </main>
+    <main class="home-page narrow" data-home-page="tune" hidden>
+      <div class="home-head"><a class="home-back" href="#sandbox"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Play</a></div>
+      <h1 tabindex="-1">Make a tune</h1>
+      <div data-room-live>
+        <p id="tuneIdea"></p>
+        <div id="tuneGrid" class="grid tune-grid" role="group" aria-label="Your tune: eight sounds down, eight steps across"></div>
+        <div class="room-pair small"><button id="tuneUndo" type="button" class="room-second" disabled>Undo</button><button id="tuneClear" type="button" class="room-second" disabled>Start over</button></div>
+        <p id="tuneStatus" role="status" hidden></p>
+        <button id="tunePlay" type="button" class="room-main" disabled>Play</button>
+        <button id="tuneHang" type="button" class="room-main" data-room-member hidden disabled>Hang it in the Lounge</button>
+        <button id="tuneSend" type="button" class="room-second" disabled>Send it to a friend</button>
+        <p data-room-signin hidden><a class="room-link" href="#account">Sign in to hang it in the Lounge</a></p>
+        <section id="tuneOthers" class="others" hidden><h2>Add to someone's</h2><div id="tuneWall" class="wall"></div></section>
+      </div>
+      <p data-room-failed hidden>This room couldn't start in this browser. Please reload the page.</p>
     </main>
     <main class="home-page narrow" data-home-page="charleston" hidden>
       <div class="home-head"><a class="home-back" href="#more"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>

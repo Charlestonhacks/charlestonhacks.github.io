@@ -6,7 +6,7 @@
  * adventure (the `at-home` class on <body>), not another copy of it. index.html loads this on its own, so the
  * page works while the adventure loads, and its links still lead somewhere if the adventure fails.
  *
- * Addresses: /clubhouse/ the building · #lounge #workshop #porch #roof #sandbox · #more the second building,
+ * Addresses: /clubhouse/ the building · #lounge #workshop #porch #roof #sandbox (#paint #tune) · #more the second building,
  * with #charleston #news #swag #support #follow · #account · #play the adventure. #build and #explore still work.
  * Event returns (#event=…) and the supervised pilot (?coop=1) go straight to the adventure, as before.
  * Text only (textContent), never innerHTML. Reads nothing itself; app.js passes what it already has.
@@ -17,13 +17,15 @@ const RETURN_TTL = 15 * 60_000;
 export const STARTUP_MS = 8000;
 const FLOORS = { home: 'What brings you in?', more: 'Take a look around' };
 const pageOf = (view) => (FLOORS[view] ? 'home' : view);
-const PAGES = ['home', 'lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'news', 'swag', 'support', 'follow', 'account'];
+const PAGES = ['home', 'lounge', 'workshop', 'porch', 'roof', 'sandbox', 'paint', 'tune', 'more', 'charleston', 'news', 'swag', 'support', 'follow', 'account'];
 const MOVED = { build: 'workshop', explore: 'sandbox', settings: 'account' }; // the first home screen's addresses
 
 /** Which view an address asks for. */
 export function viewFor({ hash = '', search = '' } = {}) {
   const h = String(hash).replace(/^#/, '');
   if (new URLSearchParams(search).get('coop') === '1' && (!h || h === 'play')) return 'play';
+  const sent = /^(paint|tune)=/.exec(h); // a picture or a tune someone passed on (making.js)
+  if (sent) return sent[1];
   if (h === 'play' || new URLSearchParams(h).has('event')) return 'play';
   return PAGES.includes(h) ? h : Object.hasOwn(MOVED, h) ? MOVED[h] : 'home';
 }
@@ -160,7 +162,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     go, render, fail, rememberForSignIn,
     playing: () => view === 'play',
     connected: () => !!hooks,
-    /** app.js, once the adventure is running: { count, editor, yarn, signOut, play(command, room), room(view), entered }. */
+    /** app.js, once the adventure is running: { count, editor, signOut, play(command, room), room(view), entered }. */
     connect(h) {
       hooks = h; failed = false; $('homeProblem').hidden = true;
       for (const n of root.querySelectorAll('[data-room-failed]')) n.hidden = true;

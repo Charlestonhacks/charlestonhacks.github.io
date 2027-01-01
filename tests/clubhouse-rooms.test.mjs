@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
+import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor } from '../clubhouse/making.js';
+import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
 class Node {
@@ -23,13 +25,14 @@ const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
 
 function setup({ identity = ADA, notes = {}, people, board, events, needs, news, client, pages } = {}) {
   const byId = {}; const counts = []; const page = { id: identity };
-  const doc = { createElement: (t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
+  const doc = { createElement: (t) => new Node(t), createElementNS: (_n, t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
   const calls = { latest: 0, post: [] };
   const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
   const rooms = createRooms({
     ...(client ? { getClient: async () => client } : {}), ...(pages ? { fetchPage: pages } : {}),
     doc, identity: () => page.id, events: () => events || { status: 'loading' }, needs: () => needs || { status: 'loading', items: [] }, news: () => news || { status: 'loading', items: [] }, ...(client ? {} : { getClient: async () => { throw new Error('no network'); } }),
     onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
+    making: { hung: (text) => { const p = pieceIn(text); return p && Object.assign(new Node('figure'), { own: `[${p.kind}]` }); }, enter() {}, identityChanged() {}, forget() {} },
     board: board || { loadBoard: async () => null, reset() {} }, people: people || (async () => null),
   });
   const $ = doc.getElementById;
@@ -141,6 +144,37 @@ test('a newsletter is copied as plain text, headings and safe links only', () =>
 test('newsletters that cannot be reached say so and can be tried again', async () => {
   let n = 0; const a = setup({ pages: async () => { n += 1; throw new Error('down'); } });
   a.rooms.enter('news'); await tick(); assert.match(a.$('newsStatus').textContent, /couldn't be reached/); a.$('newsStatus').find('button')[0].press(); await tick(); assert.equal(n, 2);
+});
+
+test('a picture or a tune survives the trip through a link and a note, exactly', () => {
+  for (const kind of ['paint', 'tune']) {
+    const squares = blank(kind).map((_, i) => (i * 5) % (kind === 'paint' ? COLORS.length : 2)); const code = encode(kind, squares);
+    assert.equal(code.length, KINDS[kind].length); assert.deepEqual(decode(kind, code), squares);
+    const note = noteFor(kind, squares); assert.ok(note.length <= 500, 'fits the Guestbook'); assert.deepEqual(pieceIn(note), { kind, squares, code, words: '' });
+    assert.equal(pieceIn(`For Ada ${linkTo(kind, squares)} enjoy`).words, 'For Ada  enjoy');
+    assert.deepEqual(pieceAt(`#${kind}=${code}`), { kind, squares });
+    for (const bad of [code.slice(1), code + 'A', code.slice(0, -1) + '!', '']) assert.equal(decode(kind, bad), null, bad);
+    assert.equal(pieceIn(linkTo(kind, blank(kind))), null, 'an empty one is just a link');
+  }
+  assert.equal(decode('tune', 'AAAAAAAAAAB'), null, 'leftover bits make it a different code for the same tune');
+  assert.equal(pieceIn('see https://example.org/clubhouse/#paint=' + 'B'.repeat(72)), null, 'only this site\'s links'); assert.equal(pieceAt('#paint'), null);
+  assert.equal(SIZE * SIZE, KINDS.paint.squares);
+  const monday = Date.parse('2027-01-04T12:00:00Z'); assert.equal(ideaFor('paint', monday), ideaFor('paint', monday + 6 * 86400000)); assert.notEqual(ideaFor('paint', monday), ideaFor('paint', monday + 7 * 86400000));
+});
+
+test('the Lounge shows a hung picture as itself, and other notes as words', async () => {
+  const squares = blank('paint'); squares[5] = 3;
+  const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'Plain words'), note(2, noteFor('paint', squares))], more: false }) } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeNotes').textContent, /\[paint\].*Plain words/); assert.doesNotMatch(a.$('loungeNotes').textContent, /https:/);
+});
+
+test('the map keeps everyone on the board, apart from each other', () => {
+  for (const n of [1, 2, 10, 11, 24, 200]) {
+    const at = places(n); assert.equal(at.length, Math.min(n, ON_MAP)); const r = at.length > 10 ? 15 : 20;
+    for (const p of at) assert.ok(p.x >= r && p.x <= 360 - r && p.y >= r && p.y <= 300 - r, `${n} people: on the board`);
+    at.forEach((p, i) => at.slice(i + 1).forEach((q) => assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > r * 2, `${n} people: not on top of each other`)));
+  }
 });
 
 test('the Roof lists people without ranking, and says when teammates could not be checked', async () => {
