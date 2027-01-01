@@ -78,8 +78,9 @@ export function createPlayer({ win = window, beat = 0.24 } = {}) {
   // iPhones mute web sound when the phone is on silent, unless the page says it is playing something on
   // purpose, as a video does. Someone pressed Play or a square, so it is; afterwards that is given back.
   const session = (type) => { try { if (win.navigator?.audioSession) win.navigator.audioSession.type = type; } catch (_) { /* older phones follow the switch */ } };
+  let giveBack = null;
   function ready() {
-    session('playback');
+    win.clearTimeout(giveBack); session('playback');
     if (!ctx) {
       const Audio = win.AudioContext || win.webkitAudioContext;
       if (!Audio) return false;
@@ -101,7 +102,7 @@ export function createPlayer({ win = window, beat = 0.24 } = {}) {
     o.start(when); o.stop(when + long + 0.02);
   }
   function stop() {
-    if (!timer) { if (ctx) session('auto'); return; }
+    if (!timer) { win.clearTimeout(giveBack); if (ctx) session('auto'); return; }
     win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto');
     const say = told; told = () => {}; say(-1);
   }
@@ -109,7 +110,7 @@ export function createPlayer({ win = window, beat = 0.24 } = {}) {
     stop,
     playing: () => !!timer,
     /** One sound, straight away: what a square does. */
-    touch(row) { if (ready()) voice(SOUNDS[row], ctx.currentTime); },
+    touch(row) { if (!ready()) return; voice(SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 900); },
     /** squares() is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
     play(squares, { rounds = 0, onStep = () => {} } = {}) {
       stop();
