@@ -25,6 +25,16 @@ export function upcomingEvent(events) {
   return eligible.find((e) => e.isCharlestonHacks) || eligible[0] || null;
 }
 
+/**
+ * Where "I can help" goes. A need posted with just this site's front page as its link leads nowhere,
+ * so it becomes an email to CharlestonHacks that says which need it is about.
+ */
+export function needAction(n) {
+  let home = false;
+  try { const u = new URL(n.actionUrl); home = /^(www\.)?charlestonhacks\.com$/.test(u.hostname) && /^\/(index\.html)?$/.test(u.pathname) && !u.search && !u.hash; } catch (_) {}
+  return home ? { label: 'I can help', href: 'mailto:hello@charlestonhacks.com?subject=' + encodeURIComponent('I can help: ' + n.title) } : { label: n.actionLabel, href: n.actionUrl, outside: true };
+}
+
 export function createRooms({
   doc = document,
   identity, // () => real.identity()
@@ -41,7 +51,7 @@ export function createRooms({
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
   const outside = (label, href, cls = '', about = '') => el('a', { href, target: '_blank', rel: 'noopener noreferrer', className: cls }, label + ' ↗', el('span', { className: 'sr', textContent: `${about ? ` for ${about}` : ''} (opens in a new tab)` }));
   const say = (id, text, retry = null, label = 'Try again') => {
-    const box = $(id); box.replaceChildren(); box.hidden = !text;
+    const box = typeof id === 'string' ? $(id) : id; box.replaceChildren(); box.hidden = !text;
     if (text) box.append(text);
     if (retry) { const b = el('button', { type: 'button', className: 'room-retry', textContent: label }); b.addEventListener('click', retry); box.append(' ', b); }
   };
@@ -149,21 +159,62 @@ export function createRooms({
       box.replaceChildren(el('p', { textContent: feed.status === 'loading' ? 'Checking what people need…' : feed.status === 'ok' ? 'Nobody has asked for help right now.' : 'Community needs couldn\'t be reached just now.' }));
       return;
     }
-    need %= items.length; const n = items[need];
+    need %= items.length; const n = items[need]; const go = needAction(n);
     box.replaceChildren(
       el('h2', { textContent: n.title }),
       el('p', { textContent: (n.organization ? n.organization + ': ' : '') + n.summary }),
       n.capabilities?.length ? el('p', { className: 'room-by', textContent: 'Would suit: ' + n.capabilities.join(', ') }) : '',
-      outside(n.actionLabel, n.actionUrl, 'room-go', n.title));
+      go.outside ? outside(go.label, go.href, 'room-go', n.title) : el('a', { href: go.href, className: 'room-go' }, go.label, el('span', { className: 'sr', textContent: ` with ${n.title} (opens your email)` })));
     if (items.length > 1) $('workshopNext').setAttribute('aria-label', `Show me another need (${need + 1} of ${items.length} shown)`);
+  }
+  const joinProblem = (r) => ({
+    signin: 'Sign in first. Nothing was sent.',
+    account: 'You\'ve switched accounts, so nothing was sent.',
+    busy: 'Still sending the last one.',
+    refused: `Innovation Engine said no: ${r.message || 'it wasn\'t accepted'}. Nothing was sent.`,
+    not_sent: 'The connection dropped and your request didn\'t arrive. You can ask again.',
+  })[r.why] || 'The connection dropped, so your request may or may not have been sent.';
+  /** One project: what it is, and a request to join that is only sent on a second, explicit press. */
+  function projectNode(p, me) {
+    const li = el('li', {}, el('h3', { textContent: p.title }));
+    if (p.description) li.append(el('p', { className: 'room-about', textContent: p.description }));
+    li.append(el('p', { className: 'room-by', textContent: p.skills.length ? 'Looking for: ' + p.skills.slice(0, 4).join(', ') : p.creator ? 'Started by ' + p.creator : 'Open to new people' }));
+    const acts = el('div', { className: 'room-pair' }); const told = el('p', { hidden: true }); told.setAttribute('role', 'status'); li.append(acts, told); // said beside the button that was pressed
+    const button = (label, cls, run) => { const b = el('button', { type: 'button', className: cls, textContent: label }); b.addEventListener('click', run); return b; };
+    const asked = () => acts.replaceChildren(el('p', { className: 'room-by', textContent: 'You\'ve asked to join' }));
+    const offer = () => { const b = button('Ask to join', 'room-second', confirm); b.setAttribute('aria-label', 'Ask to join ' + p.title); acts.replaceChildren(b); return b; };
+    function confirm() {
+      const yes = button('Yes, ask', 'room-main', send);
+      acts.replaceChildren(yes, button('Not now', 'room-second', () => { say(told, ''); offer().focus(); })); yes.focus();
+      say(told, `${p.creator || 'The person who started it'} will see your name.`);
+    }
+    async function send() {
+      const at = era; for (const b of acts.querySelectorAll('button')) b.disabled = true;
+      say(told, 'Sending…');
+      // The project may have closed, or the request may already be there, since this list was read.
+      let live;
+      try { const b = await board.loadBoard(true, { projectId: p.id }); live = b ? b.projects.find((x) => x.id === p.id) || null : undefined; } catch (_) { live = undefined; }
+      if (at !== era) return;
+      if (live === undefined) { offer(); say(told, 'Innovation Engine couldn\'t be reached to check first, so nothing was sent.'); return; }
+      if (!live) { acts.replaceChildren(); say(told, 'This project isn\'t open any more, so nothing was sent.'); return; }
+      if (live.member) { acts.replaceChildren(); say(told, 'You\'re already on this project.'); return; }
+      if (live.requested) { asked(); say(told, 'They already had your request.'); return; }
+      let r;
+      try { r = await board.askToJoin({ id: p.id }, { communityId: me.id, userId: me.userId }); } catch (_) { r = { ok: false, why: 'unknown' }; }
+      if (at !== era) return;
+      if (r.ok) { if (!r.already) onEvent('workshop_action', { action: 'join_request' }); asked(); say(told, r.already ? 'They already had your request.' : 'Sent. You\'ll hear back in Innovation Engine.'); return; }
+      offer();
+      if (r.why && !['signin', 'account', 'busy', 'refused', 'not_sent'].includes(r.why)) say(told, joinProblem(r), workshop.load, 'Check'); else say(told, joinProblem(r));
+    }
+    if (p.requested) asked(); else offer();
+    return li;
   }
   const workshop = privateList({
     status: 'workshopStatus', loading: 'Checking open projects…', failed: 'Projects couldn\'t be read just now.',
     read: () => board.loadBoard(),
     draw(b) {
       const open = b.projects.filter((p) => !p.yours && !p.member).slice(0, FIRST_PROJECTS);
-      $('workshopProjects').replaceChildren(...open.map((p) => el('li', {}, el('h3', { textContent: p.title }),
-        el('p', { className: 'room-by', textContent: p.requested ? 'You\'ve asked to join' : p.skills.length ? 'Looking for: ' + p.skills.slice(0, 4).join(', ') : p.creator ? 'Started by ' + p.creator : 'Open to new people' }))));
+      $('workshopProjects').replaceChildren(...open.map((p) => projectNode(p, b.me)));
       $('workshopOpen').hidden = !open.length;
     },
   });

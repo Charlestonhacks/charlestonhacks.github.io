@@ -21,7 +21,7 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 | --- | --- | --- |
 | **The Roof** · Meet people | Your accepted connections and project teammates as an alphabetical list; the Yarn Wall as *See it as a map* | Innovation Engine people, Nearify |
 | **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | Discord |
-| **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on | The need's own link, Innovation Engine |
+| **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on, with *Ask to join*. A need whose only link is this site's front page becomes an email to CharlestonHacks | The need's own link, Innovation Engine |
 | **The Sandbox** · Play | Lantern Hour, Sound Lab, Mural, Arcade and the text adventure | |
 | **The Front Porch** · See what's on | The next event, then every event; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
 
