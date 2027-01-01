@@ -1,0 +1,101 @@
+name: Deploy site
+
+# Publishes the site exactly as GitHub Pages does from a branch (same Jekyll
+# builder), with one addition: the Clubhouse's files are stamped with this
+# commit's version first, so nobody has to edit ?v= by hand.
+#
+# It deploys only when Settings > Pages > Source is "GitHub Actions". While the
+# source is a branch it stops after saying so, and Pages publishes main itself.
+# To go back, set the source to "Deploy from a branch", main, / (root).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Pull requests that change how the site is published build it, never deploy.
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/deploy-site.yml
+      - scripts/clubhouse-version.mjs
+      - _config.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-site-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site with stamped Clubhouse files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      deploy: ${{ steps.mode.outputs.deploy }}
+    steps:
+      - name: Is the Pages source GitHub Actions?
+        id: mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy=false
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$GITHUB_REF" == refs/heads/main ]]; then
+            source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+            if [[ "$source" == workflow ]]; then deploy=true
+            else echo "::notice::Pages publishes main by itself (source: $source), so this workflow does nothing. See CONTRIBUTING.md, Deployment."; fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+      - if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Stamp the Clubhouse with this commit's version
+        if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
+        run: |
+          version="$(date -u +%Y%m%d)d$(git rev-parse --short=10 HEAD)"
+          node scripts/clubhouse-version.mjs "$version"
+          node --test tests/clubhouse-versioning.test.mjs
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build with the GitHub Pages builder
+        if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./
+          destination: ./_site
+      - name: Check the built site
+        if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
+        run: |
+          for file in index.html clubhouse/index.html clubhouse/app.js .well-known/community-profile.json; do
+            test -s "_site/$file" || { echo "::error::$file is missing from the built site"; exit 1; }
+          done
+          grep -q "app.js?v=$VERSION\"" _site/clubhouse/index.html
+          cmp clubhouse/app.js _site/clubhouse/app.js
+      - if: steps.mode.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ./_site
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

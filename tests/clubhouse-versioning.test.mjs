@@ -15,7 +15,7 @@ function jsFiles(d = DIR) { return readdirSync(d).flatMap((f) => { const p = pat
 const specifiers = (src) => [...src.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)(['"])((?:\.{1,2}\/|\/|https?:)[^'"\s]+)\1/g)].map((m) => m[2]);
 
 test('the page loads app.js and the stylesheet with the release version', () => {
-  assert.match(V, /^[0-9]{8}[a-z]$/);
+  assert.match(V, /^[0-9]{8}[a-z][0-9a-z]*$/);
   const html = readFileSync(path.join(DIR, 'index.html'), 'utf8');
   assert.match(html, new RegExp(`/clubhouse/clubhouse\\.css\\?v=${V}"`));
   const mod = readFileSync(path.join(DIR, 'moderate/index.html'), 'utf8');
@@ -53,4 +53,7 @@ test('the version script stamps everything in one go and is idempotent', () => {
   assert.match(readFileSync(path.join(tmp, 'clubhouse/index.html'), 'utf8'), /app\.js\?v=20991231a/);
   const again = execFileSync('node', [path.join(tmp, 'scripts/clubhouse-version.mjs'), '20991231a'], { encoding: 'utf8' });
   assert.match(again, /\(0 files\)/, 'running it twice changes nothing');
+  // The deploy workflow stamps a version made from the commit over whatever is committed.
+  execFileSync('node', [path.join(tmp, 'scripts/clubhouse-version.mjs'), '20991231d4631c34abc'], { encoding: 'utf8' });
+  assert.deepEqual(jsFiles(path.join(tmp, 'clubhouse')).flatMap((f) => specifiers(readFileSync(f, 'utf8')).filter((s) => !/^https:/.test(s) && !s.endsWith('?v=20991231d4631c34abc'))), []);
 });
