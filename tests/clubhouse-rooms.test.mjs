@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
-import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer } from '../clubhouse/making.js';
+import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, BAND, SOUNDS } from '../clubhouse/making.js';
 import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
@@ -160,6 +160,11 @@ test('a picture or a tune survives the trip through a link and a note, exactly',
   assert.equal(pieceIn('see https://example.org/clubhouse/#paint=' + 'B'.repeat(72)), null, 'only this site\'s links'); assert.equal(pieceAt('#paint'), null);
   assert.equal(SIZE * SIZE, KINDS.paint.squares);
   const monday = Date.parse('2027-01-04T12:00:00Z'); assert.equal(ideaFor('paint', monday), ideaFor('paint', monday + 6 * 86400000)); assert.notEqual(ideaFor('paint', monday), ideaFor('paint', monday + 7 * 86400000));
+});
+
+test('the band plays only the squares\' own notes, so no square can clash with its chords', () => {
+  const name = (hz) => ((Math.round(12 * Math.log2(hz / 261.63)) % 12) + 12) % 12; const ours = new Set(SOUNDS.filter((s) => s.hz).map((s) => name(s.hz)));
+  assert.equal(BAND.length, 4); for (const b of BAND) { for (const hz of b.chord) assert.ok(ours.has(name(hz)), `${hz}`); for (const n of ours) assert.ok(![1, 6].includes((n - name(b.bass) + 12) % 12), `${n} over ${b.bass}`); }
 });
 
 test('a tune is heard on a phone set to silent, and only while it plays', () => {
