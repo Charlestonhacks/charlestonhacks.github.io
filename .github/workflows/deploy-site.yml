@@ -86,8 +86,8 @@ jobs:
           cat > /tmp/c.sh <<'S'
           f="$1"; u=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$f")
           t=$(mktemp); code=$(curl -sL --retry 3 -o "$t" -w '%{http_code}' "https://charlestonhacks.com/$u")
-          n() { sed -E 's/\?v=[0-9]{8}[a-z][0-9a-z]*/?v=X/g' "$1" | sha256sum | cut -c1-64; }
-          if [ "$code" != 200 ]; then echo "STATUS $code $f"; elif [ "$(n "$f")" = "$(n "$t")" ]; then echo "SAME"; else echo "DIFF $f"; fi; rm -f "$t"
+          n() { sed -E 's/\?v=([0-9]{8}[a-z][0-9a-z]*|[0-9a-f]{40})/?v=X/g' "$1" | sha256sum | cut -c1-64; }
+          if [ "$code" != 200 ]; then echo "STATUS $code $f"; elif [ "$(n "$f")" = "$(n "$t")" ]; then echo "SAME"; else echo "DIFF $f $(diff "$f" "$t" | head -c 300 | tr '\n' ' ')"; fi; rm -f "$t"
           S
           tr '\n' '\0' < /tmp/list | xargs -0 -P 12 -n 1 bash /tmp/c.sh > /tmp/out || true
           grep -c SAME /tmp/out; grep -v SAME /tmp/out | sort | head -60 || true
