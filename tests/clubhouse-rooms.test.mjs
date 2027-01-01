@@ -69,6 +69,15 @@ test('coming back to an opened-up list drops a note that was removed, however ol
   assert.match(a.$('loungeNotes').textContent, /Note 2/); assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/);
 });
 
+test('older notes that arrive while the list is being read again stay in it', async () => {
+  const slow = later(); const who = { userId: 'u1', name: 'Ada' };
+  const a = setup({ notes: { latest: async () => ({ who, entries: [3, 4].map((n) => note(n, 'Note ' + n)), more: true }), older: async () => ({ who, entries: [1, 2].map((n) => note(n, 'Note ' + n)), more: false }), span: () => slow.p } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); a.$('loungeMore').press();
+  a.rooms.enter('porch'); a.rooms.enter('lounge'); a.$('loungeMore').press(); await tick();
+  slow.yes({ who, entries: [note(4, 'Note 4')], complete: true }); await tick();
+  const shown = a.$('loungeNotes').textContent; assert.match(shown, /Note 4.*Note 2.*Note 1/); assert.doesNotMatch(shown, /Note 3/, 'and the removed one still goes');
+});
+
 test('a failed read says so and keeps what was there; it is never "no notes"', async () => {
   let down = true;
   const a = setup({ notes: { latest: async () => { if (down) throw new Error('down'); return { who: { userId: 'u1', name: 'Ada' }, entries: [], more: false }; } } });
