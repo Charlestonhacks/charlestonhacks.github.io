@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
-import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer } from '../clubhouse/making.js';
+import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, BAND, SOUNDS } from '../clubhouse/making.js';
 import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
@@ -162,8 +162,13 @@ test('a picture or a tune survives the trip through a link and a note, exactly',
   const monday = Date.parse('2027-01-04T12:00:00Z'); assert.equal(ideaFor('paint', monday), ideaFor('paint', monday + 6 * 86400000)); assert.notEqual(ideaFor('paint', monday), ideaFor('paint', monday + 7 * 86400000));
 });
 
+test('the band plays only the squares\' own notes, so no square can clash with its chords', () => {
+  const name = (hz) => ((Math.round(12 * Math.log2(hz / 261.63)) % 12) + 12) % 12; const ours = new Set(SOUNDS.filter((s) => s.hz).map((s) => name(s.hz)));
+  assert.equal(BAND.length, 4); for (const b of BAND) { for (const hz of b.chord) assert.ok(ours.has(name(hz)), `${hz}`); for (const n of ours) assert.ok(![1, 6].includes((n - name(b.bass) + 12) % 12), `${n} over ${b.bass}`); }
+});
+
 test('a tune is heard on a phone set to silent, and only while it plays', () => {
-  const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }; const node = () => ({ gain: param, frequency: param, connect() {}, start() {}, stop() {} });
+  const param = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(v) { faded.push(v); } }; const faded = []; let cut = 0; const node = () => ({ gain: param, frequency: param, connect() {}, disconnect() { cut += 1; }, start() {}, stop() {} });
   const audioSession = { type: 'auto' }; const at = [];
   class Ctx { constructor() { at.push(audioSession.type); this.currentTime = 0; this.state = 'running'; } createGain() { return node(); } createOscillator() { return node(); } }
   const win = { navigator: { audioSession }, AudioContext: Ctx, setInterval: () => 1, clearInterval() {}, setTimeout: (f) => { later.push(f); return later.length; }, clearTimeout: (n) => { later[n - 1] = null; } }; const later = []; const wait = () => later.splice(0).forEach((f) => f?.());
@@ -171,6 +176,7 @@ test('a tune is heard on a phone set to silent, and only while it plays', () => 
   assert.equal(p.play(() => blank('tune')), true); assert.deepEqual(at, ['playback'], 'said before sound starts'); assert.equal(audioSession.type, 'playback');
   p.play(() => blank('tune')); assert.equal(audioSession.type, 'playback', 'still, when another starts'); p.stop(); assert.equal(audioSession.type, 'auto');
   p.touch(0); assert.equal(audioSession.type, 'playback'); p.stop(); assert.equal(audioSession.type, 'auto', 'leaving the room gives it back');
+  assert.deepEqual(faded, [0, 0], 'each tune is faded when it stops or another starts'); wait(); assert.equal(cut, 2, 'and then let go');
   p.touch(0); wait(); assert.equal(audioSession.type, 'auto', 'one square gives it back by itself');
   p.touch(0); p.play(() => blank('tune')); wait(); assert.equal(audioSession.type, 'playback', 'but not from under a tune'); p.stop();
   delete win.navigator.audioSession; assert.equal(createPlayer({ win }).play(() => blank('tune')), true, 'browsers without it still play');

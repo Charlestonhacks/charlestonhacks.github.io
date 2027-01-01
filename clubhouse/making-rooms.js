@@ -31,12 +31,12 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     });
     return svg;
   }
-  /** Plays a tune that is hanging somewhere, twice round. */
+  /** Plays a tune that is hanging somewhere, once through the band's four bars. */
   function listen(squares) {
     const b = el('button', { type: 'button', className: 'room-second', textContent: 'Play' });
     b.addEventListener('click', () => {
       if (b.textContent === 'Stop') { player.stop(); return; }
-      if (player.play(() => squares, { rounds: 2, onStep: (s) => { b.textContent = s < 0 ? 'Play' : 'Stop'; } })) b.textContent = 'Stop';
+      if (player.play(() => squares, { rounds: 4, onStep: (s) => { b.textContent = s < 0 ? 'Play' : 'Stop'; } })) b.textContent = 'Stop';
     });
     return b;
   }

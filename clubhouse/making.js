@@ -71,57 +71,99 @@ export function ideaFor(kind, now = Date.now()) {
   return IDEAS[kind][week % IDEAS[kind].length];
 }
 
+/* ---- sound. Every function takes the audio context, where to play, and when (the context's own clock). */
+function pluck(ctx, out, { type = 'triangle', from, to = from, drop = 0.18, level, attack = 0.008, long, when }) {
+  const gain = ctx.createGain(); gain.connect(out);
+  const o = ctx.createOscillator(); o.connect(gain); o.type = type;
+  o.frequency.setValueAtTime(from, when); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, when + drop);
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(level, when + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
+  o.start(when); o.stop(when + long + 0.02);
+}
+/** One of the squares' sounds. */
+function voice(ctx, out, s, when) {
+  if (s.drum === 'tick') pluck(ctx, out, { type: 'square', from: 6200, level: 0.12, long: 0.05, when });
+  else if (s.drum) pluck(ctx, out, { type: 'sine', from: 150, to: 45, level: 0.9, long: 0.25, when });
+  else pluck(ctx, out, { from: s.hz, level: 0.5, long: 0.5, when });
+}
+const hiss = new WeakMap();
+function noise(ctx, out, { freq, level, long, when }) {
+  let b = hiss.get(ctx);
+  if (!b) { b = ctx.createBuffer(1, Math.floor(ctx.sampleRate / 4), ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1; hiss.set(ctx, b); }
+  const n = ctx.createBufferSource(); n.buffer = b; const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = freq; const gain = ctx.createGain();
+  gain.gain.setValueAtTime(level, when); gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
+  n.connect(f); f.connect(gain); gain.connect(out); n.start(when); n.stop(when + long + 0.02);
+}
+/**
+ * The band behind every tune: four bars round and round, one chord to a bar. The chords (A minor 7,
+ * F major 9, C 6, G sus 4) are made only of the squares' own five notes, so nothing anyone presses can clash.
+ */
+export const BAND = [
+  { bass: 110, chord: [220, 261.63, 329.63, 392] },
+  { bass: 87.31, chord: [196, 220, 261.63, 329.63] },
+  { bass: 130.81, chord: [196, 220, 261.63, 329.63] },
+  { bass: 98, chord: [196, 261.63, 293.66, 392] },
+];
+function band(ctx, out, step, when, beat) {
+  const { bass, chord } = BAND[Math.floor(step / STEPS) % BAND.length]; const at = step % STEPS;
+  if (at === 0 || at === 3 || at === 5) pluck(ctx, out, { type: 'sine', from: 120, to: 42, level: 0.55, long: 0.22, when });
+  if (at === 2 || at === 6) noise(ctx, out, { freq: 1400, level: 0.16, long: 0.14, when });
+  noise(ctx, out, { freq: 7500, level: at % 2 ? 0.07 : 0.035, long: 0.045, when });
+  if (at === 0 || at === 3 || at === 6) {
+    pluck(ctx, out, { from: bass, level: 0.28, attack: 0.015, long: beat * 2, when });
+    pluck(ctx, out, { from: bass * 2, level: 0.14, attack: 0.015, long: beat * 1.5, when }); // what a phone's small speaker can play of it
+  }
+  if (at === 0) for (const hz of chord) pluck(ctx, out, { type: 'sine', from: hz, level: 0.08, attack: 0.12, long: beat * STEPS, when });
+}
+/** Everything heard at one step: the band, and whichever squares are on. Off-beats lean back a little. */
+export function playStep(ctx, out, squares, step, at, beat) {
+  const when = at + (step % 2 ? beat * 0.14 : 0); const col = step % STEPS;
+  band(ctx, out, step, when, beat);
+  SOUNDS.forEach((s, row) => { if (squares[row * STEPS + col]) voice(ctx, out, s, when); });
+}
+
 /** Plays tunes, one at a time. onStep(step) follows along; onStep(-1) when it stops. */
-export function createPlayer({ win = window, beat = 0.24 } = {}) {
+export function createPlayer({ win = window, beat = 0.27 } = {}) {
   let ctx = null; let out = null; let timer = null; let step = 0; let at = 0; let left = 0; let read = null; let told = () => {};
   const waiting = [];
   // iPhones mute web sound when the phone is on silent, unless the page says it is playing something on
   // purpose, as a video does. Someone pressed Play or a square, so it is; afterwards that is given back.
   const session = (type) => { try { if (win.navigator?.audioSession) win.navigator.audioSession.type = type; } catch (_) { /* older phones follow the switch */ } };
   let giveBack = null;
+  let bus = null; // this tune's own way out, so Stop silences notes that are still ringing
   function ready() {
     win.clearTimeout(giveBack); session('playback');
     if (!ctx) {
       const Audio = win.AudioContext || win.webkitAudioContext;
       if (!Audio) return false;
-      ctx = new Audio(); out = ctx.createGain(); out.gain.value = 0.35; out.connect(ctx.destination);
+      ctx = new Audio(); out = ctx.createGain(); out.gain.value = 0.42; out.connect(ctx.destination);
     }
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});
     return true;
   }
-  function voice(s, when) {
-    const gain = ctx.createGain(); gain.connect(out);
-    const o = ctx.createOscillator(); o.connect(gain);
-    const long = s.drum === 'tick' ? 0.05 : s.drum ? 0.25 : 0.5;
-    o.type = s.drum === 'tick' ? 'square' : s.drum ? 'sine' : 'triangle';
-    o.frequency.setValueAtTime(s.drum === 'tick' ? 6200 : s.drum ? 150 : s.hz, when);
-    if (s.drum === 'boom') o.frequency.exponentialRampToValueAtTime(45, when + 0.18);
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(s.drum === 'tick' ? 0.12 : s.drum ? 0.9 : 0.5, when + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
-    o.start(when); o.stop(when + long + 0.02);
-  }
   function stop() {
     if (!timer) { win.clearTimeout(giveBack); if (ctx) session('auto'); return; }
     win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto');
+    const old = bus; bus = null; old.gain.setTargetAtTime(0, ctx.currentTime, 0.02); win.setTimeout(() => old.disconnect(), 200);
     const say = told; told = () => {}; say(-1);
   }
   return {
     stop,
     playing: () => !!timer,
     /** One sound, straight away: what a square does. */
-    touch(row) { if (!ready()) return; voice(SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 900); },
+    touch(row) { if (!ready()) return; voice(ctx, out, SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 900); },
     /** squares() is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
     play(squares, { rounds = 0, onStep = () => {} } = {}) {
       stop();
       if (!ready()) return false;
-      read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
+      bus = ctx.createGain(); bus.connect(out); read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
       timer = win.setInterval(() => {
         while (timer && at < ctx.currentTime + 0.12) {
-          if (left <= 0) { waiting.push(win.setTimeout(stop, 250)); left = NaN; }
+          if (left <= 0) { waiting.push(win.setTimeout(stop, 900)); left = NaN; }
           if (!(left > 0)) return;
-          const now = read(); const col = step % STEPS;
-          SOUNDS.forEach((s, row) => { if (now[row * STEPS + col]) voice(s, at); });
+          const col = step % STEPS;
+          playStep(ctx, bus, read(), step, at, beat);
           waiting.push(win.setTimeout(() => told(col), Math.max(0, (at - ctx.currentTime) * 1000)));
           if (waiting.length > 64) waiting.splice(0, 32);
           step += 1; left -= 1; at += beat;
