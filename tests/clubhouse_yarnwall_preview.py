@@ -296,7 +296,7 @@ def main():
         ctx, a, errors, outside = cp.page_for(b, MEMBER)
         a.wait_for_timeout(400); a.click('#presenceBtn'); a.wait_for_timeout(700)
         check('Visible as' in a.inner_text('#presence'), 'tab A visible')
-        bpage = ctx.new_page(); bpage.goto(cp.BASE + '/clubhouse/'); bpage.wait_for_timeout(700)
+        bpage = ctx.new_page(); bpage.goto(cp.BASE + '/clubhouse/#play'); bpage.wait_for_timeout(700)
         check('How would you like to explore?' in bpage.inner_text('#presence'), 'tab B (no remembered choice) asks')
         bpage.evaluate("localStorage.setItem('ch:clubhouse:presence-hide:v1', JSON.stringify({ u: 'someone-else', at: Date.now() }))"); a.wait_for_timeout(300)
         check('Visible as' in a.inner_text('#presence'), "another account's choice never hides this tab")

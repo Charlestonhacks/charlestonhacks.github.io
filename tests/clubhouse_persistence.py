@@ -64,7 +64,7 @@ class Browser:
     def open(self):
         page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
         page.on('pageerror', lambda e: self.errors.append(str(e)))
-        page.goto(BASE + '/clubhouse/')
+        page.goto(BASE + '/clubhouse/#play')
         page.wait_for_timeout(1200)
         return page
 
@@ -177,7 +177,7 @@ def two_tabs(pw):
     with Browser(pw, profile, False) as b:
         one = b.open()
         cmds(one, ['sam', 'skip'])
-        two = b.ctx.new_page(); two.goto(BASE + '/clubhouse/'); two.wait_for_timeout(1000)
+        two = b.ctx.new_page(); two.goto(BASE + '/clubhouse/#play'); two.wait_for_timeout(1000)
         cmds(two, ['n', 'n'])
         one.wait_for_timeout(500)
         check('moved on in another tab' in cp.out_text(one) and 'Sandbox' in one.inner_text('#stRoom'), 'an open tab catches up with progress made in another tab')
@@ -208,7 +208,7 @@ def release_checks(pw):
         stale.add_init_script(DEAF)  # runs before the app's own listeners on the next load
         stale.reload(); stale.wait_for_timeout(1000)
         cmds(stale, ['sam', 'skip', 'look under mat', 'take lanyard', 'n'])
-        other = b.ctx.new_page(); other.goto(BASE + '/clubhouse/'); other.wait_for_timeout(1000)
+        other = b.ctx.new_page(); other.goto(BASE + '/clubhouse/#play'); other.wait_for_timeout(1000)
         cmds(other, ['new game', 'yes'])
         check('What should the characters call you' in cp.out_text(other), 'New game in one tab')
         cmds(stale, ['put lanyard in case'])
@@ -230,7 +230,7 @@ def release_checks(pw):
         sign_in(one, 'google', False)
         cmds(one, ['n', 'n', 'u'])
         check('Roof' in one.inner_text('#stRoom'), 'Ada on the roof in tab one')
-        two = b.ctx.new_page(); two.goto(BASE + '/clubhouse/'); two.wait_for_timeout(1200)
+        two = b.ctx.new_page(); two.goto(BASE + '/clubhouse/#play'); two.wait_for_timeout(1200)
         sign_out(two, False)
         one.wait_for_timeout(500)
         check('Roof' not in one.inner_text('#stRoom'), 'signing out in another tab puts Ada\'s adventure away here too')

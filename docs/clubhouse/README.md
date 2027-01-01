@@ -13,6 +13,16 @@ open http://localhost:3000/clubhouse/
 
 Your adventure saves in this browser's `localStorage` (see [Saved progress](#saved-progress)). **New game…** under the map, or typing NEW GAME, asks before clearing it.
 
+## The home screen
+
+`/clubhouse/` opens on a home screen (`clubhouse/home.js`, `home.css`), not the adventure: one question, **Say hello**, **Find something to build**, **Attend an event**, and a door to the old clubhouse. It is a layer in front of the adventure, and every button opens what already exists.
+
+- **Addresses:** `/clubhouse/` home · `#build` published needs and projects · `#explore` the adventure and things to play · `#account` sign in or out · `#play` straight to the adventure.
+- **Unchanged:** event returns (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure; `#desk` opens the Member Desk. Signing in from the adventure comes back to the adventure.
+- **If the adventure can't start,** home says so and its links still work.
+- **Usage counts** record a room only when someone is in the adventure.
+- **Tests:** `tests/clubhouse-home.test.mjs` and `tests/clubhouse_home_preview.py` (both in PR checks). Browser tests of the adventure open `#play`.
+
 ## Saved progress
 
 - **What is kept.** Room, score, moves, inventory, where every item is (so treasures in the trophy case), puzzle flags, guestbook lines, answers, mural and idea cards: the whole game state, as one record.

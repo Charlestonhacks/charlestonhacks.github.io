@@ -135,7 +135,7 @@ def page_for(browser, fake, events=EVENTS, mobile=False, storage=None, axe=False
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    page.goto(BASE + '/clubhouse/')
+    page.goto(BASE + '/clubhouse/#play')
     page.wait_for_timeout(600)
     return ctx, page, errors, outside
 
@@ -470,7 +470,7 @@ def main():
         ctx = b.new_context(viewport={'width': 320, 'height': 640}, is_mobile=True, has_touch=True)
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else (r.fulfill(status=200, content_type='application/javascript', body=FAKE_SUPABASE) if 'esm.sh' in r.request.url else r.abort()))
         ctx.add_init_script('window.__fake = ' + json.dumps(visitor))
-        page = ctx.new_page(); page.goto(BASE + '/clubhouse/'); page.wait_for_timeout(500)
+        page = ctx.new_page(); page.goto(BASE + '/clubhouse/#play'); page.wait_for_timeout(500)
         type_cmds(page, ['sam', 'skip', 'n', 'look'])
         sw = page.evaluate('document.documentElement.scrollWidth')
         check(sw <= 320, f'no horizontal overflow at 320px ({sw})')

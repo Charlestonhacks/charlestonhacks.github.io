@@ -18,7 +18,7 @@ with sync_playwright() as p:
     for width in (360, 1280):
         page = browser.new_page(viewport={'width': width, 'height': 800}, reduced_motion='reduce')
         page.route('**/*', serve)
-        page.goto('http://localhost/clubhouse/index.html')
+        page.goto('http://localhost/clubhouse/index.html#play')
         cmd = page.get_by_role('textbox', name='Command', exact=True)
         expect(cmd).to_be_visible()
         expect(page.locator('#out')).not_to_be_empty()
