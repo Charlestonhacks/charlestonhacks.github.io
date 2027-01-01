@@ -191,6 +191,14 @@ export function createRooms({
     async function send() {
       const at = era; for (const b of acts.querySelectorAll('button')) b.disabled = true;
       say(told, 'Sending…');
+      // The project may have closed, or the request may already be there, since this list was read.
+      let live;
+      try { const b = await board.loadBoard(true, { projectId: p.id }); live = b ? b.projects.find((x) => x.id === p.id) || null : undefined; } catch (_) { live = undefined; }
+      if (at !== era) return;
+      if (live === undefined) { offer(); say(told, 'Innovation Engine couldn\'t be reached to check first, so nothing was sent.'); return; }
+      if (!live) { acts.replaceChildren(); say(told, 'This project isn\'t open any more, so nothing was sent.'); return; }
+      if (live.member) { acts.replaceChildren(); say(told, 'You\'re already on this project.'); return; }
+      if (live.requested) { asked(); say(told, 'They already had your request.'); return; }
       let r;
       try { r = await board.askToJoin({ id: p.id }, { communityId: me.id, userId: me.userId }); } catch (_) { r = { ok: false, why: 'unknown' }; }
       if (at !== era) return;

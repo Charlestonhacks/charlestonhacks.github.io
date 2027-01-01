@@ -142,6 +142,16 @@ test('asking to join takes two presses, is sent once as you, and an unclear answ
   assert.match(a.$('workshopProjects').textContent, /You've asked to join/); assert.deepEqual(a.counts, [['workshop_action', { action: 'join_request' }]]);
 });
 
+test('a project that closed, or could not be checked, is never sent a request', async () => {
+  for (const [live, says] of [[async () => ({ projects: [] }), /isn't open any more/], [async () => { throw new Error('down'); }, /couldn't be reached/], [async () => ({ projects: [{ id: 'p1', requested: true }] }), /already had your request/]]) {
+    let sent = 0;
+    const a = setup({ board: { reset() {}, loadBoard: (force) => (force ? live() : Promise.resolve({ me: { id: 'c1', userId: 'u1' }, projects: [{ id: 'p1', title: 'Porch Radio', skills: [] }] })), askToJoin: async () => { sent += 1; return { ok: true }; } } });
+    a.rooms.identityChanged(); a.rooms.enter('workshop'); await tick();
+    for (let i = 0; i < 2; i += 1) a.$('workshopProjects').find('button')[0].press();
+    await tick(); assert.equal(sent, 0); assert.match(a.$('workshopProjects').textContent, says);
+  }
+});
+
 test('the Front Porch leads with the next CharlestonHacks event and never offers a past one', () => {
   const e = (title, extra = {}) => ({ title, when: 'Fri, Jan 8', location: 'Library', link: 'https://example.org/' + title, linkLabel: 'RSVP', ...extra });
   const a = setup({ events: { status: 'partial', all: [e('Coffee'), e('Past', { recent: true }), e('Hack', { isCharlestonHacks: true })] } });
