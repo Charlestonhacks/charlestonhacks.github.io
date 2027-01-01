@@ -48,15 +48,15 @@
           <h1 tabindex="-1">What brings you in?</h1>
         </div>
         <nav class="home-side" aria-label="Start here">
-          <a class="home-big" href="/bbs.html?returnTo=clubhouse" data-home-action="guestbook"><b>Say hello</b><span id="homeGuestbookHint" class="home-hint">Read the guestbook, or sign in to write</span></a>
-          <a class="home-big" href="#build"><b>Find something to build</b><span class="home-hint">See what the community needs</span></a>
-          <a class="home-big" href="https://www.meetup.com/charlestonhacks/" data-home-action="events"><b>Attend an event</b><span id="homeEventHint" class="home-hint">See dates and RSVP links</span></a>
-          <a class="home-door" href="#explore"><span><b>Explore the old clubhouse</b>A text adventure, games and music</span><svg aria-hidden="true" width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l10 10L2 22"></path></svg></a>
+          <a class="home-big" href="/bbs.html?returnTo=clubhouse" data-home-action="guestbook" data-home-count="home_guestbook"><b>Say hello</b><span id="homeGuestbookHint" class="home-hint">Read the guestbook, or sign in to write</span></a>
+          <a class="home-big" href="#build" data-home-count="home_build"><b>Find something to build</b><span class="home-hint">See what the community needs</span></a>
+          <a class="home-big" href="https://www.meetup.com/charlestonhacks/" data-home-action="events" data-home-count="home_event"><b>Attend an event</b><span id="homeEventHint" class="home-hint">See dates and RSVP links</span></a>
+          <a class="home-door" href="#explore" data-home-count="home_explore"><span><b>Explore the old clubhouse</b>A text adventure, games and music</span><svg aria-hidden="true" width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l10 10L2 22"></path></svg></a>
         </nav>
       </div>
       <nav class="home-foot" aria-label="More">
-        <a href="/newsletter-archive.html" data-home-action="newsletters">Newsletters</a>
-        <a href="/news.html?returnTo=clubhouse" data-home-action="desk">Member Desk</a>
+        <a href="/newsletter-archive.html" data-home-action="newsletters" data-home-count="home_newsletters">Newsletters</a>
+        <a href="/news.html?returnTo=clubhouse" data-home-action="desk" data-home-count="home_desk">Member Desk</a>
         <a href="mailto:hello@charlestonhacks.com?subject=Clubhouse%20early%20access%20feedback">Feedback</a>
       </nav>
       <noscript><p>The Clubhouse needs JavaScript for most things. Meanwhile, the links above for the community board, events, newsletters and feedback work, and so does <a href="/clubhouse/innovation-engine.html">Innovation Engine</a>.</p></noscript>
@@ -72,13 +72,13 @@
       <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Home</a></div>
       <h1 tabindex="-1">The old clubhouse</h1>
       <p>Just for fun. The characters in here are made up.</p>
-      <a class="home-big" href="#play" data-home-play=""><b id="homeAdventure">Start the adventure</b><span class="home-hint">A breeze comes off the harbor. The warehouse door is propped open.</span></a>
+      <a class="home-big" href="#play" data-home-play="" data-home-count="play_adventure"><b id="homeAdventure">Start the adventure</b><span class="home-hint">A breeze comes off the harbor. The warehouse door is propped open.</span></a>
       <nav class="home-list" aria-label="Things to play">
-        <a href="#play" data-home-play="lantern hour"><b>Lantern Hour</b>A short puzzle with two characters</a>
-        <a href="#play" data-home-play="play sound lab" data-home-room="sandbox"><b>Sound Lab</b>Play a theremin over a beat</a>
-        <a href="#play" data-home-play="mural studio" data-home-room="sandbox"><b>Mural Studio</b>Paint a pixel canvas</a>
-        <a href="#play" data-home-play="play cabinet" data-home-room="sandbox"><b>Game cabinet</b>Rainbow Row and Tide Lock</a>
-        <a href="#explore" data-home-action="yarn"><b>Yarn Wall</b>See how members and characters are connected</a>
+        <a href="#play" data-home-play="lantern hour" data-home-count="play_lantern_hour"><b>Lantern Hour</b>A short puzzle with two characters</a>
+        <a href="#play" data-home-play="play sound lab" data-home-room="sandbox" data-home-count="play_sound_lab"><b>Sound Lab</b>Play a theremin over a beat</a>
+        <a href="#play" data-home-play="mural studio" data-home-room="sandbox" data-home-count="play_mural"><b>Mural Studio</b>Paint a pixel canvas</a>
+        <a href="#play" data-home-play="play cabinet" data-home-room="sandbox" data-home-count="play_cabinet"><b>Game cabinet</b>Rainbow Row and Tide Lock</a>
+        <a href="#explore" data-home-action="yarn" data-home-count="play_yarn_wall"><b>Yarn Wall</b>See how members and characters are connected</a>
       </nav>
       <p class="home-note">Your adventure saves in this browser.</p>
     </main>

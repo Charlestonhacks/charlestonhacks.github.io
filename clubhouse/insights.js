@@ -53,6 +53,11 @@ function render(data){
   const names={guestbook_open:"Guestbook opens",guestbook_post:"Guestbook posts",yarn_wall_open:"Yarn Wall opens",workshop_action:"Workshop actions",coop_activity:"Cooperative activity events"};
   if(data.participationTypes)for(const item of data.participationTypes){if(names[item.name])line(part,names[item.name],item.events);}
   else line(part,"Recorded participation events",data.participation);
+  const homeNames={home_guestbook:"Say hello",home_build:"Find something to build",home_event:"Attend an event",home_explore:"Explore the old clubhouse",home_newsletters:"Newsletters",home_desk:"Member Desk",play_adventure:"Start the adventure",play_lantern_hour:"Lantern Hour",play_sound_lab:"Sound Lab",play_mural:"Mural Studio",play_cabinet:"Game cabinet",play_yarn_wall:"Yarn Wall"};
+  const home=$("home-actions");
+  if(home){home.replaceChildren();
+    if(!Array.isArray(data.homeActions))note(home,data.reportVersion>=3?"Home screen report unavailable.":"Needs the updated Edge Function.");
+    else for(const item of data.homeActions)if(homeNames[item.name])line(home,homeNames[item.name],item.events);}
   $("report").hidden=false;
   message((data.periodLabel||("Last "+data.days+" days"))+" · Updated "+new Date(data.updatedAt).toLocaleString()+" · Consent-based counts only."+(!data.reportVersion?" Expanded reporting requires the updated Edge Function.":(days==="baseline"?" Earlier activity is not included.":" Includes today; the current period may be incomplete.")));
 }

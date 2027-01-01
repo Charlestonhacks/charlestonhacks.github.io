@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { viewFor, homeView } from '../clubhouse/home.js';
+import { EVENTS, clean } from '../clubhouse/analytics.js';
 
 const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
 
@@ -41,4 +42,16 @@ test('the page starts on home, and every home link works without the adventure',
   assert.ok(links.length >= 15 && links.every((h) => /^(#(home|build|explore|account|play)|\/|https:\/\/|mailto:)/.test(h)), links.join(' '));
   assert.equal((block.match(/class="home-big"/g) || []).length, 5, 'three choices on home, one on each of build and explore');
   assert.doesNotMatch(block, / style=| on[a-z]+=/, 'the page\'s security policy blocks inline styles and handlers');
+});
+
+test('every home button is counted as its own listed event, and the insights page and report know each one', () => {
+  const counted = [...html.matchAll(/data-home-count="([^"]+)"/g)].map((m) => m[1]);
+  const listed = Object.keys(EVENTS).filter((e) => /^(home|play)_/.test(e));
+  assert.deepEqual([...counted].sort(), [...listed].sort());
+  assert.equal(new Set(counted).size, counted.length);
+  for (const e of counted) { assert.deepEqual(clean(e), {}); assert.equal(clean(e, { who: 'Ada' }), null, 'nothing can travel with it'); }
+  for (const f of ['../clubhouse/insights.js', '../supabase/functions/clubhouse-insights/index.ts']) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    for (const e of counted) assert.ok(src.includes(e), `${f} reports ${e}`);
+  }
 });

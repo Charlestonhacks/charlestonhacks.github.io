@@ -7,10 +7,12 @@ Run: python3 tests/clubhouse_home_preview.py [--shots DIR]
 import argparse
 import functools
 import http.server
+import json
 import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clubhouse_preview as cp  # noqa: E402
@@ -137,6 +139,29 @@ def main():
                 ctx, page, errors = visit(url=URL + address)
                 check(page.locator(what).is_visible() and page.locator('#home').is_visible() == (address == '#desk'), f'{at}: {address} still opens what it did')
                 ctx.close()
+
+        # Counts: nothing without a yes; after one, the button's own event and nothing about the person. The collector
+        # only runs on the live address, so these files answer for it here and Google is never reached.
+        for consent in (None, 'granted'):
+            ctx = b.new_context(); page = ctx.new_page(); sent = []
+            def serve(r):
+                url = urlparse(r.request.url)
+                if url.hostname == 'www.google-analytics.com':
+                    sent.append({k: v[0] for k, v in parse_qs(url.query).items()}); return r.fulfill(status=204, body='')
+                if url.hostname == 'esm.sh': return r.fulfill(content_type='application/javascript', body=cp.FAKE_SUPABASE)
+                f = ROOT / (url.path.lstrip('/') + ('index.html' if url.path.endswith('/') else ''))
+                return r.fulfill(path=f) if url.hostname == 'charlestonhacks.com' and f.is_file() else r.abort()
+            ctx.route('**/*', serve)
+            ctx.add_init_script('window.__fake = ' + json.dumps(VISITOR) + ';' + ("localStorage.setItem('ch:clubhouse:analytics:v1','granted');" if consent else ''))
+            page.goto('https://charlestonhacks.com/clubhouse/'); page.locator('#homeAccountText', has_text='Sign in').wait_for(); page.wait_for_timeout(300)
+            page.locator('#home a:visible', has_text='Find something to build').click(); page.go_back(); page.wait_for_timeout(80)
+            page.locator('#home a:visible', has_text='Explore the old clubhouse').click(); page.locator('#home a:visible', has_text='Lantern Hour').click(); page.wait_for_timeout(200)
+            names = [h['en'] for h in sent]
+            if not consent: check(not sent, f'no counts without a yes ({names})')
+            else:
+                check([n for n in names if n.startswith(('home_', 'play_'))] == ['home_build', 'home_explore', 'play_lantern_hour'], f'after a yes, each press is counted once ({names})')
+                check(all(h['dl'] == 'https://charlestonhacks.com/clubhouse/' and not [k for h_ in [h] for k in h_ if k.startswith('ep.')] for h in sent if h['en'].startswith(('home_', 'play_'))), 'and nothing travels with it')
+            ctx.close()
 
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)

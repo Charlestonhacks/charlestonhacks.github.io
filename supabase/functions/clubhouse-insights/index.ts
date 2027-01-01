@@ -24,6 +24,8 @@ try {
   const eventFilter=(names:string[])=>({filter:{fieldName:"eventName",inListFilter:{values:names}}});
   const visitFilter=eventFilter(["clubhouse_visit"]);
   const activityNames=["clubhouse_visit","clubhouse_room","guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"];
+  // Home screen buttons are reported on their own and never added to participation: a press isn't taking part.
+  const homeNames=["home_guestbook","home_build","home_event","home_explore","home_newsletters","home_desk","play_adventure","play_lantern_hour","play_sound_lab","play_mural","play_cabinet","play_yarn_wall"];
   const report=(body:Record<string,unknown>)=>runReport(token,property,{dateRanges,...body});
   const optional=async(body:Record<string,unknown>)=>{try{return await report(body);}catch(_){return null;}};
   const base=await report({dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames),limit:100});
@@ -31,14 +33,16 @@ try {
   const participationTypes=activityNames.slice(2).map(name=>({name,events:val(find(name))}));
   const participation=participationTypes.reduce((sum,item)=>sum+item.events,0);
   const split=(parameter:string)=>optional({dimensions:[{name:"customEvent:"+parameter}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,limit:100});
-  const [prior,daily,roomReport,visitReport,memberReport,engagement]=await Promise.all([
+  const [prior,daily,roomReport,visitReport,memberReport,engagement,homeReport]=await Promise.all([
     previousRange?optional({dateRanges:previousRange,metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:visitFilter}):Promise.resolve(null),
     optional({dimensions:[{name:"date"}],metrics:[{name:"eventCount"}],dimensionFilter:visitFilter,orderBys:[{dimension:{dimensionName:"date"}}],limit:100}),
     optional({dimensions:[{name:"customEvent:room"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(["clubhouse_room"]),limit:100}),
     split("visit"),
     split("member"),
-    optional({metrics:[{name:"userEngagementDuration"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames)})
+    optional({metrics:[{name:"userEngagementDuration"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames)}),
+    optional({dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],dimensionFilter:eventFilter(homeNames),limit:100})
   ]);
+  const homeActions=homeReport?homeNames.map(name=>({name,events:val((homeReport.rows||[]).find((row:any)=>dim(row)===name))})):null;
   const breakdown=(result:any,keys:string[])=>{
     if(!result)return null;
     const counts=Object.fromEntries(keys.map(key=>[key,0])) as Record<string,number>;
@@ -56,9 +60,9 @@ try {
   return json({configured:true,days,periodLabel:days==="baseline"?"Since Dec 19, 2026":"Last "+days+" days",visits:val(visits),visitors:val(visits,1),sessions:val(visits,2),
     returningVisits:knownVisits?types!.counts.returning:null,returnBreakdownAvailable:!!visitReport,visitTypes:types,
     roomEvents:val(roomEvent),rooms,roomsAvailable:!!roomReport,unknownRooms:roomTypes?.unknown??null,
-    participation,participationTypes,memberTypes,engagementSeconds,
+    participation,participationTypes,homeActions,memberTypes,engagementSeconds,
     previous:prior?{visits:val(prior.rows?.[0]),visitors:val(prior.rows?.[0],1),sessions:val(prior.rows?.[0],2)}:null,
     daily:daily?(daily.rows||[]).filter((row:any)=>/^\d{8}$/.test(dim(row))).map((row:any)=>({date:dim(row),visits:val(row)})):null,
-    reportVersion:2,updatedAt:new Date().toISOString()});
+    reportVersion:3,updatedAt:new Date().toISOString()});
 }catch(error){console.error("[clubhouse-insights] report failed:",error);return json({error:error instanceof Error?error.message:"Unable to retrieve Google Analytics data."},502);}
 });

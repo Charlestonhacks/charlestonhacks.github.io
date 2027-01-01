@@ -82,12 +82,14 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
   win.addEventListener('hashchange', follow);
 
   function act(el) {
+    if (el.dataset.homeCount) hooks.count(el.dataset.homeCount); // only counted for visitors who said yes (analytics.js)
     if (el.dataset.homePlay !== undefined) hooks.play(el.dataset.homePlay, el.dataset.homeRoom || '');
     else hooks[el.dataset.homeAction]?.();
   }
   root.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-home-action], [data-home-play]');
+    const el = e.target.closest('[data-home-action], [data-home-play], [data-home-count]');
     if (!el || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!el.dataset.homeAction && el.dataset.homePlay === undefined) { hooks?.count(el.dataset.homeCount); return; } // a page of this screen
     if (hooks) { e.preventDefault(); act(el); return; }
     // The Member Desk starts by itself (desk-boot.js), with or without the adventure.
     if (el.dataset.homeAction === 'desk') { e.preventDefault(); $('deskBtn')?.click(); return; }
@@ -142,7 +144,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     go, render, fail, rememberForSignIn,
     playing: () => view === 'play',
     connected: () => !!hooks,
-    /** app.js, once the adventure is running: { guestbook, events, newsletters, desk, signOut, play(command, room), entered }. */
+    /** app.js, once the adventure is running: { count, guestbook, events, newsletters, desk, signOut, play(command, room), entered }. */
     connect(h) {
       hooks = h; failed = false; $('homeProblem').hidden = true;
       if (pending) { const el = pending; pending = null; act(el); }
