@@ -54,7 +54,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
   /** One making room. `id` is the prefix of its elements in index.html. */
   function maker(kind, { wide, label, paint }) {
     const box = $(kind + 'Grid'); const key = 'ch:clubhouse:making:' + kind;
-    let squares = blank(kind); let past = []; let busy = false; let era = 0; let wallFor = null;
+    let squares = blank(kind); let past = []; let busy = false; let era = 0; let asked = 0;
     const told = (text, link = null) => { const s = $(kind + 'Status'); s.replaceChildren(); s.hidden = !text; if (text) s.append(text); if (link) s.append(' ', link); };
     const cells = squares.map((_, i) => {
       const b = el('button', { type: 'button', className: 'cell', tabIndex: i ? -1 : 0 });
@@ -110,7 +110,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       if (at !== era) return;
       busy = false; show();
       const see = el('a', { href: '#lounge', textContent: 'See it in the Lounge' });
-      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); wallFor = null; wall(); }
+      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); wall(); }
       else if (r.why === 'duplicate') told('This one is already up.', see);
       else if (r.why === 'unknown') told('The connection dropped, so it may or may not be up.', see);
       else if (r.why === 'unreachable') told('The Lounge couldn\'t be reached, so it isn\'t up yet. Try again in a moment.');
@@ -120,12 +120,12 @@ export function createMaking({ doc = document, win = window, identity, notes, on
 
     /** What other members hung lately: press one to start from it. */
     async function wall() {
-      const me = member() ? identity().userId : null;
-      if (!me || wallFor === me) return;
-      const at = era; wallFor = me;
+      // Read again on every visit, like the Lounge: new pieces appear, and ones a moderator removed go.
+      if (!member()) return;
+      const at = era; const turn = (asked += 1);
       try {
         const page = await notes.latest();
-        if (at !== era || !page) { if (at === era) wallFor = null; return; }
+        if (at !== era || turn !== asked || !page) return;
         const seen = new Set(); const pieces = [];
         for (const n of [...page.entries].reverse()) {
           const p = pieceIn(n.text);
@@ -138,7 +138,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
           return b;
         }));
         $(kind + 'Others').hidden = !pieces.length;
-      } catch (_) { if (at === era) wallFor = null; /* the room works without it */ }
+      } catch (_) { /* the room works without it */ }
     }
     return {
       enter() {
@@ -152,7 +152,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
         show(); wall();
       },
       wall,
-      forget() { era += 1; busy = false; wallFor = null; $(kind + 'Wall').replaceChildren(); $(kind + 'Others').hidden = true; told(''); show(); },
+      forget() { era += 1; busy = false; $(kind + 'Wall').replaceChildren(); $(kind + 'Others').hidden = true; told(''); show(); },
       squares: () => squares,
     };
   }

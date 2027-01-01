@@ -178,6 +178,10 @@ def main():
             first.locator('a', has_text='Add to it').click(); page.wait_for_timeout(300)
             check(values('paint') == drawn and page.url.endswith('#paint'), f'{at}: Add to it starts from that picture')
 
+            page.evaluate("window.__fake.ws.bbs_messages = window.__fake.ws.bbs_messages.filter(m => !m.text.includes('#paint='))")
+            press(page, 'Play'); page.wait_for_timeout(200); press(page, 'Paint'); page.wait_for_timeout(500)
+            check(not page.locator('#paintOthers').is_visible(), f'{at}: a picture a moderator took down leaves the wall on the next visit')
+
             # A tune: squares on, play, follow along, stop; leaving the room stops it.
             page.goto(URL + '#tune'); page.wait_for_timeout(300)
             for i in (0, 10, 20, 30, 56, 60): page.locator('#tuneGrid .cell').nth(i).click()
