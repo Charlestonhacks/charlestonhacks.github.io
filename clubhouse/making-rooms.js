@@ -101,11 +101,12 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     });
     $(kind + 'Hang').addEventListener('click', async () => {
       if (busy || isBlank(squares) || !member()) return;
+      const note = noteFor(kind, squares); // the piece as it is now, whatever happens to the grid meanwhile
       const at = era; busy = true; show(); told('Hanging it up…');
       let r;
       try {
         const who = await notes.me();
-        r = who && who.userId === identity().userId ? await notes.post(noteFor(kind, squares), who) : { ok: false, why: 'signin' };
+        r = who && who.userId === identity().userId ? await notes.post(note, who) : { ok: false, why: 'signin' };
       } catch (e) { r = { ok: false, why: e instanceof Stale ? 'account' : 'unknown' }; }
       if (at !== era) return;
       busy = false; show();

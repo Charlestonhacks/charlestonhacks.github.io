@@ -170,9 +170,11 @@ def main():
             page.locator('#paintGrid .cell').nth(60).focus(); page.keyboard.press('ArrowRight'); page.keyboard.press('Enter'); drawn = values('paint')
             check(drawn[61] == 7, f'{at}: the keyboard paints too'); shot(page, 'paint')
             page.reload(); page.wait_for_timeout(700); check(values('paint') == drawn, f'{at}: a reload keeps the picture')
-            press(page, 'Hang it in the Lounge'); page.wait_for_timeout(500)
-            check("It's up" in page.inner_text('#paintStatus') and gp.writes(page)[-1]['row']['text'].startswith('I painted this in the Clubhouse: https://charlestonhacks.com/clubhouse/#paint='), f'{at}: a picture is hung as an ordinary note')
-            check(page.locator('#paintWall .hanging').count() == 1, f'{at}: and joins the wall'); press(page, 'See it in the Lounge'); page.wait_for_timeout(500); shot(page, 'lounge-hung')
+            page.evaluate("document.getElementById('paintHang').click(); document.getElementById('paintClear').click()"); page.wait_for_timeout(500)  # cleared while it was being hung
+            up = page.inner_text('#paintStatus'); sent = gp.writes(page)[-1]['row']['text'].split('#paint=')[1]; page.locator('#paintUndo').click()
+            check("It's up" in up and values('paint') == drawn and sent == page.evaluate("sessionStorage.getItem('ch:clubhouse:making:paint')"), f'{at}: what is hung is what was there when Hang was pressed')
+            check(gp.writes(page)[-1]['row']['text'].startswith('I painted this in the Clubhouse: https://charlestonhacks.com/clubhouse/#paint='), f'{at}: a picture is hung as an ordinary note')
+            check(page.locator('#paintWall .hanging').count() == 1, f'{at}: and joins the wall'); page.goto(URL + '#lounge'); page.wait_for_timeout(500); shot(page, 'lounge-hung')
             first = page.locator('#loungeNotes li').first
             check(first.locator('svg.piece rect').count() == 13 and 'https:' not in first.inner_text(), f'{at}: the Lounge shows the picture, not its link')
             first.locator('a', has_text='Add to it').click(); page.wait_for_timeout(300)
