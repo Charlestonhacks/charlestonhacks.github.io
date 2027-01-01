@@ -61,6 +61,14 @@ test('a note posted while the list was being read again is not lost from it', as
   assert.match(a.$('loungeNotes').textContent, /During.*First/);
 });
 
+test('coming back to an opened-up list drops a note that was removed, however old', async () => {
+  const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [1, 2, 3, 4].map((n) => note(n, 'Note ' + n)), more: false }), span: async (from) => { assert.equal(from.id, 1); return { who: { userId: 'u1', name: 'Ada' }, entries: [2, 3, 4].map((n) => note(n, 'Note ' + n)), complete: true }; } } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/, 'the newest three first'); a.$('loungeMore').press(); assert.match(a.$('loungeNotes').textContent, /Note 1/);
+  a.rooms.enter('porch'); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeNotes').textContent, /Note 2/); assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/);
+});
+
 test('a failed read says so and keeps what was there; it is never "no notes"', async () => {
   let down = true;
   const a = setup({ notes: { latest: async () => { if (down) throw new Error('down'); return { who: { userId: 'u1', name: 'Ada' }, entries: [], more: false }; } } });

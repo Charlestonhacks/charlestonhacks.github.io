@@ -10,7 +10,7 @@
  * A failed read is never shown as an empty list: what was loaded stays, with Try again.
  * Signing out or switching accounts empties the private rooms and drops anything still in flight.
  */
-import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
+import { createGuestbookData, checkEntry, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
 import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
 import { loadReal, initials } from './yarnwall.js?v=20261228h';
 import { upcomingEvent } from './arrival-ui.js?v=20261228h';
@@ -78,13 +78,12 @@ export function createRooms({
   }
   const lounge = privateList({
     status: 'loungeStatus', loading: 'Opening the guestbook…', failed: 'The guestbook couldn\'t be read just now.',
-    read: () => { landed = []; return notes.latest(); },
+    // Everything already opened is read again, so a note a moderator removed goes, however old it is.
+    read: () => { landed = []; return all && entries.length ? notes.span(entries[0]) : notes.latest(); },
     draw(page) {
       who = page.who;
-      // A fresh latest page replaces what it covers; older pages already opened stay below it.
-      const first = page.entries[0];
-      entries = merge([...(all && first ? entries.filter((e) => compare(e, first) < 0) : []), ...landed], page.entries);
-      if (!all || !entries.length) more = page.more;
+      entries = merge(landed, page.entries);
+      if (page.more !== undefined) more = page.more; // a re-read range says nothing about older pages
       $('loungeWrite').hidden = !$('loungeForm').hidden;
       drawNotes();
       if (!counted) { counted = true; onEvent('guestbook_open', { via: 'panel' }); }
