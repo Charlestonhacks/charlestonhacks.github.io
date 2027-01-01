@@ -84,10 +84,11 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     for (const f of floors.querySelectorAll('[data-floor]')) f.inert = f.dataset.floor !== view; // only the building in view takes focus
     for (const d of root.querySelectorAll('[data-floor-dot]')) { if (d.dataset.floorDot === view) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); }
   }
+  const apart = () => floor('more').offsetLeft - floor('home').offsetLeft;
   function toFloor(glide) {
     mark();
     const still = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    floors.scrollTo({ left: floor(view).offsetLeft - floor('home').offsetLeft, behavior: glide && !still ? 'smooth' : 'instant' });
+    floors.scrollTo({ left: view === 'more' ? apart() : 0, behavior: glide && !still ? 'smooth' : 'instant' });
   }
   let seenMore = false;
   function seen() {
@@ -99,7 +100,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     clearTimeout(settling);
     settling = setTimeout(() => {
       if (!FLOORS[view]) return;
-      const here = floors.scrollLeft > floor('more').offsetLeft / 2 ? 'more' : 'home';
+      const here = floors.scrollLeft > apart() / 2 ? 'more' : 'home';
       if (here === view) return;
       // A swipe changes the address without adding a step to Back.
       try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search + (here === 'more' ? '#more' : '')); } catch (_) {}

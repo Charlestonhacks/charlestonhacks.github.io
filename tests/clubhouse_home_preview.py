@@ -87,8 +87,16 @@ def main():
 
             # Swipe to the second building, and back.
             floors = page.locator('#floors').bounding_box(); steps = page.evaluate('history.length')
+            def swipe(start, end):
+                touch = lambda kind, x=None: finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if x is None else [{'x': x, 'y': floors['y'] + 200}]})
+                touch('touchStart', start)
+                for k in range(1, 11): touch('touchMove', start + (end - start) * k / 10); page.wait_for_timeout(16)
+                touch('touchEnd')
             if mobile:
-                ctx.new_cdp_session(page).send('Input.synthesizeScrollGesture', {'x': 300, 'y': floors['y'] + 200, 'xDistance': -260, 'yDistance': 0, 'speed': 1200, 'gestureSourceType': 'touch'})
+                finger = ctx.new_cdp_session(page)
+                swipe(300, 90); page.wait_for_timeout(900); swipe(90, 300); page.wait_for_timeout(900)
+                check('What brings you in?' in heading(page) and page.evaluate('history.length') == steps, f'{at}: and a swipe the other way comes back')
+                swipe(300, 90)
             else:
                 page.locator('[data-floor-dot="more"]').click()
             page.wait_for_timeout(900); shot(page, 'second')
@@ -241,6 +249,12 @@ def main():
                 check([n for n in names if n.startswith(('home_', 'play_'))] == ['home_build', 'home_explore', 'play_lantern_hour'], f'after a yes, each press is counted once ({names})')
                 check(all(h['dl'] == 'https://charlestonhacks.com/clubhouse/' and not [k for h_ in [h] for k in h_ if k.startswith('ep.')] for h in sent if h['en'].startswith(('home_', 'play_'))), 'and nothing travels with it')
             ctx.close()
+
+        # A very wide screen: the second building stays reachable.
+        ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS); page.set_viewport_size({'width': 3840, 'height': 1400})
+        page.goto('about:blank'); page.goto(URL); page.wait_for_timeout(600); page.locator('[data-floor-dot="more"]').click(); page.wait_for_timeout(1200)
+        check(page.url.endswith('#more') and not page.evaluate("document.querySelector('[data-floor=more]').inert"), 'the second building stays open on a very wide screen')
+        ctx.close()
 
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
