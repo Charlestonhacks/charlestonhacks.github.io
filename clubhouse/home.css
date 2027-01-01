@@ -60,6 +60,8 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .room-pair { display: flex; gap: 10px; }
 .room-pair > * { flex: 1; }
 #home .room-link, #home .room-list li > a:not(.room-go), #home .room-card > a:not(.room-go) { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
+#home button.room-link { padding: 0; border: 0; background: none; color: var(--hi); text-decoration: underline; }
+#usageBox { display: flex; flex-direction: column; gap: 14px; }
 .room-retry { min-height: 44px; padding: 0 12px; border: 1px solid #c08a4a; border-radius: 8px; background: none; color: var(--hi); }
 #loungeText { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #c08a4a; border-radius: 8px; background: #1e1208; color: var(--hi); font: inherit; font-size: 23px; resize: vertical; }
 #loungeLeft:empty { display: none; }

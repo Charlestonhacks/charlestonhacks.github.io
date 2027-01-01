@@ -82,8 +82,8 @@ def main():
                 page.go_back(); page.wait_for_timeout(80)
             check('What brings you in?' in heading(page) and page.locator('dialog[open]').count() == 0, f'{at}: Back returns to the building')
             check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads no notes or connections')
-            press(page, 'Everything else'); press(page, 'News and newsletters')
-            check(page.locator('#bulletinBoardView').is_visible(), f'{at}: News and newsletters opens the bulletin board')
+            press(page, 'Everything else'); press(page, 'Newsletters')
+            check(page.locator('#bulletinBoardView').is_visible(), f'{at}: Newsletters opens the bulletin board')
             page.keyboard.press('Escape'); press(page, 'Places to learn'); page.wait_for_timeout(80)
             check('Reforge' in page.inner_text('#home'), f'{at}: local places are listed')
 
@@ -120,6 +120,9 @@ def main():
             page.goto(URL + '#roof'); page.locator('#roofPeople li').first.wait_for(); shot(page, 'roof')
             people = page.inner_text('#roofPeople')
             check('Grace' in people and page.locator('#roofPeople li').count() == 2 and 'Linus' in people and 'Hidden Person' not in people, f'{at}: the Roof lists your people, not hidden ones')
+            page.goto(URL + '#more'); page.wait_for_timeout(200); press(page, "The Editor's Desk"); page.wait_for_timeout(200)
+            check(page.locator('.newsletter-desk').is_visible(), f'{at}: members can open the newsletter desk')
+            page.keyboard.press('Escape'); page.goto(URL + '#roof'); page.wait_for_timeout(200)
             press(page, 'See it as a map'); page.wait_for_timeout(200)
             check(page.locator('#yarnwall').is_visible(), f'{at}: the map opens from the Roof')
             page.goto('about:blank'); page.goto(URL + '#workshop'); page.wait_for_timeout(700); shot(page, 'workshop')
@@ -176,7 +179,7 @@ def main():
                 check(page.locator(lands).is_visible() and page.locator('#homeAccountText').text_content() == 'Ada Test' and 'code=' not in page.url, f'{at}: signing in from {start} comes back to {lands}')
                 ctx.close()
 
-            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '#desk')):
+            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '.building')):
                 ctx, page, errors = visit(url=URL + address)
                 check(page.locator(what).is_visible() and page.locator('#home').is_visible() == (address == '#desk'), f'{at}: {address} still opens what it did')
                 ctx.close()
@@ -203,7 +206,7 @@ def main():
                 page.goto('https://charlestonhacks.com/clubhouse/#home'); page.locator('#homeAsk button', has_text='No thanks').click()
                 check(not page.locator('#homeAsk').is_visible() and page.evaluate("localStorage.getItem('ch:clubhouse:analytics:v1')") == 'denied', 'the building asks once, quietly, and takes no for an answer')
                 page.evaluate("location.hash = '#settings'"); page.wait_for_timeout(100)
-                check('counts are off' in page.inner_text('#homeUsageText') and page.locator('#home [data-usage="yes"]:visible').inner_text() == 'Turn on' and not sent, 'and Settings can change it later')
+                check('counts are off' in page.inner_text('#usageText') and page.locator('#home [data-usage="yes"]:visible').inner_text() == 'Turn on' and not sent, 'and Settings can change it later')
             else:
                 check([n for n in names if n.startswith(('home_', 'play_'))] == ['home_build', 'home_explore', 'play_lantern_hour'], f'after a yes, each press is counted once ({names})')
                 check(all(h['dl'] == 'https://charlestonhacks.com/clubhouse/' and not [k for h_ in [h] for k in h_ if k.startswith('ep.')] for h in sent if h['en'].startswith(('home_', 'play_'))), 'and nothing travels with it')

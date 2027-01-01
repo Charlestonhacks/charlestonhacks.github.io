@@ -1,5 +1,7 @@
 # The Clubhouse as the CharlestonHacks Member Portal
 
+> **Since January 2027** the Member Desk described below has been replaced by the rooms on the Clubhouse's first screen ([README](README.md#the-home-screen)). This page is kept as the record of where each card of the old portal went.
+
 Status: draft for review, not deployed. Multiplayer and room conversation stay off.
 
 The swipeable card portal at `/hub.html` is replaced by the Clubhouse (`/clubhouse/`). Members reach

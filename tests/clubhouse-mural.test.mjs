@@ -227,12 +227,12 @@ test('blocked local storage is disclosed; prompts and export do not claim a comm
   f.ui.close();
 });
 
-test('the live HTML exposes the local studio, export, accessible grid, and HOST entry', () => {
+test('the live HTML exposes the local studio, export, accessible grid, and its way in from the Sandbox', () => {
   const html=readFileSync(new URL('../clubhouse/index.html',import.meta.url),'utf8');
   assert.match(html,/<dialog id="muralStudio"[^>]*aria-labelledby="muralTitle"/);
   assert.match(html,/role="grid" aria-label="Mural painting grid" aria-rowcount="32" aria-colcount="64"/);
   for (const id of ['muralErase','muralUndo','muralZoom','muralExport','muralPalette','muralClose','muralStatus']) assert.ok(html.includes('id="'+id+'"'));
-  assert.match(html,/data-go="sandbox" data-thing="mural">Paint with Rosa/);
+  assert.match(html,/data-home-play="mural studio" data-home-room="sandbox"/);
 });
 
 test('gallery prevents accidental painting, exposes artwork, and editing restores a single tab stop',()=>{

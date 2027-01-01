@@ -1,12 +1,13 @@
 /**
  * clubhouse/desk.js
- * The Member Desk: every CharlestonHacks member service, one tap away, and where
- * each one lives inside the Clubhouse. No DOM, no network: data and small helpers.
+ * Every CharlestonHacks member service, and where each one lives: in the rooms of the building
+ * (index.html, home.js, rooms.js) and in the adventure (engine.js). No DOM, no network: data and small helpers.
+ * The Member Desk dialog this file was named for was replaced by the rooms (docs/clubhouse/README.md).
  *
  * The Clubhouse replaced the swipeable card portal at /hub.html (docs/clubhouse/MEMBER_PORTAL.md).
  * Every card and control of that portal is listed in HUB_MAP with the place it moved to,
  * so nothing is dropped without saying so. tests/clubhouse.test.mjs checks the map, the
- * catalog and the desk in index.html against each other.
+ * catalog and the rooms in index.html against each other.
  */
 
 /** Where the services live. Same-site pages get ?returnTo=clubhouse, so their home link comes back here. */
@@ -76,11 +77,11 @@ export const HUB_MAP = {
   'quick:donations': 'service:donations', 'quick:newsletter': 'service:newsletter', 'quick:linkedin': 'follow:linkedin',
   'quick:instagram': 'follow:instagram', 'quick:email': 'follow:email', 'quick:facebook': 'follow:facebook',
   // controls
-  'next-event-countdown': 'desk:upcoming events and their calendar badges',
+  'next-event-countdown': 'kept: the Front Porch, upcoming events and their calendar badges',
   'sign-in': 'kept: account controls in the panel, Google or GitHub, the same accounts',
   'sign-out': 'kept: account controls in the panel',
   'account-name': 'kept: account status in the panel',
-  'event-follow-up': 'desk:next event → Follow up in Innovation Engine (carries the event into the workspace)',
+  'event-follow-up': 'kept: the Front Porch, last event → Follow up in Innovation Engine (carries the event into the workspace)',
   'innovation-sign-in-return': 'kept: sign-in from the workspace returns to the workspace',
   'neuron-redirect': 'kept: /hub.html?source=neuron still goes to /neural.html',
   'deck-manager': 'retired: there is no deck to reorder. Your saved card order is left untouched in your account',
@@ -94,23 +95,11 @@ export const service = (id) => BY_ID.get(id) || null;
 /** Services that live in a room, so the engine can describe and open them from there. */
 export function servicesIn(room) { return SERVICES.filter((s) => s.place && s.place.room === room); }
 
-/** The words that open the desk from the command line. */
+/** The words that lead from the adventure back to the building. */
 export const DESK_WORDS = /^(desk|member desk|the desk|open desk|open the desk|portal|member portal|members|menu|services|hub|member services|go to desk|use desk|ring bell|ring the bell)$/;
 
-/** HOST's optional guide, from anywhere; DESK still goes directly to member services. */
+/** Asking HOST, from anywhere, also leads to the building (to one room when the topic is known). */
 export const HOST_WORDS = /^(host|guide me|ask host for help|open host)$/;
-
-/** Legacy briefing helper, retained for compatibility with cached releases.
- * A short greeting from the already-loaded public feeds, not from account,
- * presence or message history. Loading, failed and empty feeds supply no claims.
- * The featured event is not necessarily the first in chronological order. */
-export function hostBriefing(events, needs) {
-  const e = ['ok', 'partial'].includes(events?.status) ? (events.featured || events.all?.[0] || events.others?.[0]) : null;
-  const n = needs?.status === 'ok' && Array.isArray(needs.items) ? needs.items[0] : null;
-  const event = e?.title && e.when ? `On the calendar: ${e.title} · ${e.when}` : '';
-  const need = n?.title ? `Published community need: ${n.title}${n.organization ? ' · ' + n.organization : ''}` : '';
-  return { event, need };
-}
 
 /** Map a known conversational topic to a fixed guide choice. Unknown topics open
  * the question rather than triggering an arbitrary command or a recommendation. */

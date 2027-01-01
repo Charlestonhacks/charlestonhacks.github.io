@@ -2,7 +2,7 @@
  * clubhouse/home.js
  * The Clubhouse's front page: a building whose rooms are the menu. This file moves between them;
  * what happens inside (notes, needs, events, people) is rooms.js. It is a layer in front of the
- * adventure (the `at-home` class on <body>), not another copy of it. index.html loads this on its own, like desk-boot.js, so the
+ * adventure (the `at-home` class on <body>), not another copy of it. index.html loads this on its own, so the
  * page works while the adventure loads, and its links still lead somewhere if the adventure fails.
  *
  * Addresses: /clubhouse/ the building · #lounge #workshop #porch #roof #sandbox · #more #charleston
@@ -76,7 +76,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     try { win.history.pushState(null, '', win.location.pathname + win.location.search + (next === 'home' ? '' : '#' + next)); } catch (_) {}
     show(next, true);
   }
-  const follow = () => { if (win.location.hash !== '#desk') show(viewFor(win.location), true); };
+  const follow = () => show(viewFor(win.location), true);
   win.addEventListener('popstate', follow);
   win.addEventListener('hashchange', follow);
 
@@ -121,7 +121,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     go, render, fail, rememberForSignIn,
     playing: () => view === 'play',
     connected: () => !!hooks,
-    /** app.js, once the adventure is running: { count, newsletters, yarn, signOut, play(command, room), room(view), entered }. */
+    /** app.js, once the adventure is running: { count, newsletters, editor, yarn, signOut, play(command, room), room(view), entered }. */
     connect(h) {
       hooks = h; failed = false; $('homeProblem').hidden = true;
       for (const n of root.querySelectorAll('[data-room-failed]')) n.hidden = true;
