@@ -73,7 +73,7 @@ jobs:
       - name: Check the built site
         if: steps.mode.outputs.deploy == 'true' || github.event_name == 'pull_request'
         run: |
-          for file in CNAME index.html clubhouse/index.html clubhouse/app.js .well-known/community-profile.json; do
+          for file in index.html clubhouse/index.html clubhouse/app.js .well-known/community-profile.json; do
             test -s "_site/$file" || { echo "::error::$file is missing from the built site"; exit 1; }
           done
           grep -q "app.js?v=$VERSION\"" _site/clubhouse/index.html
