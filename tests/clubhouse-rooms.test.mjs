@@ -2,7 +2,7 @@
 // How they look and feel is exercised in a browser by clubhouse_home_preview.py. Run: node --test tests/clubhouse-rooms.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRooms } from '../clubhouse/rooms.js';
+import { createRooms, needAction } from '../clubhouse/rooms.js';
 
 class Node {
   constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; }
@@ -10,6 +10,7 @@ class Node {
   set textContent(v) { this.own = v; this.kids = []; } get textContent() { return this.own + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(' '); }
   addEventListener(t, f) { this.on[t] = f; } setAttribute(k, v) { this[k] = v; } focus() {} remove() {}
   find(tag) { return this.kids.flatMap((k) => (typeof k === 'string' ? [] : [...(k.tag === tag ? [k] : []), ...k.find(tag)])); }
+  querySelectorAll(tag) { return this.find(tag); }
   querySelector(tag) { return this.find(tag)[0] || null; }
   press(type = 'click') { return this.on[type]({ preventDefault() {} }); }
 }
@@ -119,6 +120,26 @@ test('the Workshop flips through needs, and offers only projects you are not on'
   assert.match(a.$('workshopNeed').textContent, /One/); a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /Two/);
   a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /One/, 'and round again');
   const shown = a.$('workshopProjects').textContent; assert.match(shown, /Open.*Looking for: React.*Asked.*asked to join/); assert.doesNotMatch(shown, /Mine|Joined/);
+});
+
+test('a need that only links to our front page becomes an email about that need', () => {
+  const n = (actionUrl) => needAction({ title: 'More & better', actionLabel: 'Learn more', actionUrl });
+  for (const u of ['https://charlestonhacks.com/', 'https://www.charlestonhacks.com/index.html']) assert.deepEqual(n(u), { label: 'I can help', href: 'mailto:hello@charlestonhacks.com?subject=I%20can%20help%3A%20More%20%26%20better' });
+  for (const u of ['https://charlestonhacks.com/news.html', 'https://charlestonhacks.com/#join', 'https://example.org/']) assert.deepEqual(n(u), { label: 'Learn more', href: u, outside: true });
+});
+
+test('asking to join takes two presses, is sent once as you, and an unclear answer is not called sent', async () => {
+  const sent = []; let answer = { ok: true };
+  const project = { id: 'p1', title: 'Porch Radio', description: 'Radio', skills: [], creator: 'Grace' };
+  const a = setup({ board: { reset() {}, loadBoard: async () => ({ me: { id: 'c1', userId: 'u1' }, projects: [project] }), askToJoin: async (...x) => { sent.push(x); return answer; } } });
+  a.rooms.identityChanged(); a.rooms.enter('workshop'); await tick();
+  const press = (i = 0) => a.$('workshopProjects').find('button')[i].press();
+  press(); assert.equal(sent.length, 0); press(1); assert.equal(sent.length, 0, 'Not now sends nothing');
+  answer = { ok: false, why: 'unknown' }; press(); press(); await tick();
+  assert.match(a.$('workshopProjects').textContent, /may or may not/); assert.deepEqual(a.counts, []);
+  answer = { ok: true }; press(); press(); await tick();
+  assert.deepEqual(sent.at(-1), [{ id: 'p1' }, { communityId: 'c1', userId: 'u1' }]); assert.equal(sent.length, 2);
+  assert.match(a.$('workshopProjects').textContent, /You've asked to join/); assert.deepEqual(a.counts, [['workshop_action', { action: 'join_request' }]]);
 });
 
 test('the Front Porch leads with the next CharlestonHacks event and never offers a past one', () => {

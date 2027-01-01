@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clubhouse_preview as cp  # noqa: E402
 import clubhouse_guestbook_preview as gp  # noqa: E402  (its notes, and the recording fake database)
+import clubhouse_workshop_preview as wp  # noqa: E402
 import clubhouse_yarnwall_preview as yp  # noqa: E402  (its people)
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -128,6 +129,13 @@ def main():
             page.goto('about:blank'); page.goto(URL + '#workshop'); page.wait_for_timeout(700); shot(page, 'workshop')
             check(not page.locator('#workshopNext').is_visible(), f'{at}: no Show me another when there is only one need')
             check('Synthetic need' in page.inner_text('#workshopNeed') and page.locator('#workshopNeed .room-go').get_attribute('href') == NEED['action_url'], f'{at}: the Workshop shows a real published need')
+
+            page.goto('about:blank'); ctx.add_init_script('window.__fake.ws = ' + json.dumps(wp.WS)); page.goto(URL + '#workshop'); page.locator('#workshopProjects li').first.wait_for()
+            press(page, 'Ask to join'); page.locator('#workshopProjects').scroll_into_view_if_needed(); shot(page, 'workshop-join')
+            check(not gp.writes(page), f'{at}: asking to join sends nothing until it is confirmed')
+            press(page, 'Yes, ask'); page.wait_for_timeout(300)
+            check([w['table'] for w in gp.writes(page)] == ['project_members'] and gp.writes(page)[0]['row']['role'] == 'pending' and "You've asked to join" in page.inner_text('#workshopProjects'), f'{at}: a request to join is sent once, from the Workshop')
+            ctx.close(); ctx, page, errors = visit(MEMBER)
 
             # Someone else signs in while a draft and notes are open.
             page.goto('about:blank'); page.goto(URL + '#lounge'); page.locator('#loungeNotes li').first.wait_for()

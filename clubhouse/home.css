@@ -46,7 +46,9 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .room-card, #home .room-list { border-bottom: 1px solid #6b4620; }
 #home .room-list { list-style: none; padding: 0; }
 #home .room-list:empty { display: none; }
-#home .room-list h3 { margin: 0; font-weight: 400; font-size: 25px; }
+#home .room-list h3 { margin: 0; font-weight: 400; font-size: 25px; color: var(--hi); }
+#workshopOpen h2 { padding-bottom: 12px; }
+#home .room-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #home h2 { color: var(--hi); font-size: 28px; line-height: 1.05; }
 .room-words { white-space: pre-wrap; font-size: 24px; color: var(--hi); }
 .room-by { color: #c99755; }
