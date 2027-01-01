@@ -50,11 +50,11 @@ def main():
             def visit(fake=VISITOR, url=URL, **kw):
                 ctx, page, _, _ = cp.page_for(b, fake, events=EVENTS, mobile=mobile, **kw)
                 # Faults on the page under test. Two are expected: outside requests are blocked on purpose, and older
-                # Chromium reports news.html's own inline styles when real.js reads that page for its stories.
+                # Chromium reports the News and newsletter pages' own inline styles when they are read for their stories.
                 faults = []
                 page.on('pageerror', lambda e: faults.append(str(e)))
                 page.on('console', lambda m: faults.append(f"{m.text[:160]} at {m.location.get('url')}:{m.location.get('lineNumber')}")
-                        if m.type == 'error' and 'ERR_FAILED' not in m.text and not ('inline style' in m.text and '/clubhouse/real.js' in m.location.get('url', '')) else None)
+                        if m.type == 'error' and 'ERR_FAILED' not in m.text and not ('inline style' in m.text and any(f in m.location.get('url', '') for f in ('/clubhouse/real.js', '/clubhouse/bulletinboard-view.js'))) else None)
                 page.goto('about:blank'); page.goto(url); page.wait_for_timeout(700)
                 return ctx, page, faults
             press = lambda page, name: page.locator('#home a:visible, #home button:visible').filter(has_text=name).first.click()
@@ -99,6 +99,16 @@ def main():
             press(page, 'Sound Lab'); page.wait_for_timeout(200)
             check(page.locator('dialog#theremin').is_visible(), f'{at}: Sound Lab opens from the middle of Lantern Hour')
             check(not errors, f'{at}: no errors ({errors[:4]})')
+            ctx.close()
+
+            # Left at the question card, then a game from home: the question is put down, never answered with a command.
+            ctx, page, errors = visit(url=URL + '#play')
+            cp.type_cmds(page, ['enter', 'go to lounge', 'answer'])
+            asked = 'Your answer? It stays in this browser.' in out(page)
+            page.locator('#homeBtn').click(); press(page, 'Explore the old clubhouse'); page.wait_for_timeout(80)
+            press(page, 'Sound Lab'); page.wait_for_timeout(250)
+            saved = page.evaluate("JSON.parse(localStorage.getItem('ch:clubhouse:v2:guest')).state.answers")
+            check(asked and page.locator('dialog#theremin').is_visible() and not saved, f'{at}: a game started from home never answers an open question ({saved})')
             ctx.close()
 
             for name, ok in (('Mural Studio', lambda pg: pg.locator('dialog[open]').count() == 1), ('Game cabinet', lambda pg: 'THE GAME CABINET' in out(pg)), ('Yarn Wall', lambda pg: pg.locator('#yarnwall').is_visible())):

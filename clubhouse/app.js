@@ -888,6 +888,7 @@ function playFromHome(command, room) {
   home.go('play');
   if (!command || game.mode === 'lantern-shared') return;
   if (command === 'lantern hour' && ['name', 'tags', 'lantern'].includes(game.mode)) { if (game.mode !== 'lantern') run(command); return; }
+  game.dropQuestion(); // whatever is typed at an open question becomes its answer, 'quit' included
   for (let i = 0; i < 3 && game.mode !== 'normal'; i++) run(game.mode === 'name' ? 'enter' : game.mode === 'tags' ? 'skip' : 'quit');
   if (game.mode !== 'normal') return;
   if (room && game.state.room !== room) run('go to ' + room);
