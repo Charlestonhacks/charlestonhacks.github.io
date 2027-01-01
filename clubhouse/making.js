@@ -131,6 +131,7 @@ export function createPlayer({ win = window, beat = 0.27 } = {}) {
   // purpose, as a video does. Someone pressed Play or a square, so it is; afterwards that is given back.
   const session = (type) => { try { if (win.navigator?.audioSession) win.navigator.audioSession.type = type; } catch (_) { /* older phones follow the switch */ } };
   let giveBack = null;
+  let bus = null; // this tune's own way out, so Stop silences notes that are still ringing
   function ready() {
     win.clearTimeout(giveBack); session('playback');
     if (!ctx) {
@@ -144,6 +145,7 @@ export function createPlayer({ win = window, beat = 0.27 } = {}) {
   function stop() {
     if (!timer) { win.clearTimeout(giveBack); if (ctx) session('auto'); return; }
     win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto');
+    const old = bus; bus = null; old.gain.setTargetAtTime(0, ctx.currentTime, 0.02); win.setTimeout(() => old.disconnect(), 200);
     const say = told; told = () => {}; say(-1);
   }
   return {
@@ -155,13 +157,13 @@ export function createPlayer({ win = window, beat = 0.27 } = {}) {
     play(squares, { rounds = 0, onStep = () => {} } = {}) {
       stop();
       if (!ready()) return false;
-      read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
+      bus = ctx.createGain(); bus.connect(out); read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
       timer = win.setInterval(() => {
         while (timer && at < ctx.currentTime + 0.12) {
-          if (left <= 0) { waiting.push(win.setTimeout(stop, 250)); left = NaN; }
+          if (left <= 0) { waiting.push(win.setTimeout(stop, 900)); left = NaN; }
           if (!(left > 0)) return;
           const col = step % STEPS;
-          playStep(ctx, out, read(), step, at, beat);
+          playStep(ctx, bus, read(), step, at, beat);
           waiting.push(win.setTimeout(() => told(col), Math.max(0, (at - ctx.currentTime) * 1000)));
           if (waiting.length > 64) waiting.splice(0, 32);
           step += 1; left -= 1; at += beat;
