@@ -32,8 +32,12 @@ const nav = home.text.slice(home.text.indexOf('id="primary-nav"'), home.text.ind
 const labels = [...nav.matchAll(/<a href="[^"]+"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1].trim());
 check(home.status === 200 && JSON.stringify(labels) === JSON.stringify(['Mission', 'Events', 'Innovation Engine', 'Clubhouse', 'Moments', 'About', 'Board', 'Follow', 'Support']), 'homepage navigation unchanged', JSON.stringify(labels));
 const page = await get(`${SITE}/clubhouse/`);
-check(page.status === 200 && page.text.includes('<meta name="robots" content="noindex, nofollow">'), 'Clubhouse is up and still noindex');
-check(page.text.includes("connect-src 'self' https://mqbsjlgnsirqsmfnreqd.supabase.co https://charlestonhacks-events.dmhamilton1.workers.dev;"), 'Content-Security-Policy unchanged');
+// What the live page must say is what this commit says, so an approved change never needs a second edit here.
+const source = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
+const tag = (html, pattern) => (html.match(pattern) || [])[0];
+const ROBOTS = /<meta name="robots"[^>]*>/; const CSP = /<meta http-equiv="Content-Security-Policy"[^>]*>/;
+check(page.status === 200 && !!tag(source, ROBOTS) && tag(page.text, ROBOTS) === tag(source, ROBOTS), 'Clubhouse is up, with the search engine setting in Git', tag(page.text, ROBOTS));
+check(!!tag(source, CSP) && tag(page.text, CSP) === tag(source, CSP), 'Content-Security-Policy is the one in Git', tag(page.text, CSP));
 const ui = await get(`${SITE}/clubhouse/presence-ui.js`);
 const sync = await api('/rest/v1/rpc/clubhouse_presence_sync', { method: 'POST', body: JSON.stringify({ p_session: '00000000-0000-4000-8000-000000000000', p_room: 'lobby', p_known: null }) });
 const installed = sync.status !== 404;

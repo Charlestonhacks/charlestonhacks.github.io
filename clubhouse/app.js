@@ -282,9 +282,9 @@ function renderUsage() {
   else if (analytics.testing()) say('Testing mode: this browser sends no usage counts, even when signed out.');
   else if (real.identity().isAdmin) say('Admin activity is excluded from Clubhouse Insights. For signed-out testing, enable testing mode.');
   else if (excluded) say('Usage counts are unavailable while sign-in is unverified or this page is outside the live site.');
-  else if (c === 'granted') say('Anonymous usage counts are on: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type, and nothing while you explore privately.');
+  else if (c === 'granted') say('Anonymous usage counts are on: rooms visited, home screen buttons pressed, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type, and nothing while you explore privately.');
   else if (c === 'denied') say('Usage counts are off.');
-  else say('Help us see which parts of the Clubhouse people choose to use? Anonymous counts on CharlestonHacks\' Google Analytics: rooms visited, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type.');
+  else say('Help us see which parts of the Clubhouse people choose to use? Anonymous counts on CharlestonHacks\' Google Analytics: rooms visited, home screen buttons pressed, and whether the Guestbook, Yarn Wall and Workshop get used. Never names, messages, relationships or what you type.');
 }
 function countUsage() {
   if (returningVisit === null) return;
@@ -895,6 +895,7 @@ function playFromHome(command, room) {
   run(command);
 }
 home.connect({
+  count,
   guestbook: () => guestbook.open({ via: 'panel', compose: true }),
   events: () => desk.open('events'),
   newsletters: () => bulletinBoard.open(),
