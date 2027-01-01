@@ -85,7 +85,12 @@ function pluck(ctx, out, { type = 'triangle', from, to = from, drop = 0.18, leve
 function voice(ctx, out, s, when, loud = 1) {
   if (s.drum === 'tick') pluck(ctx, out, { type: 'square', from: 6200, level: 0.12 * loud, long: 0.05, when });
   else if (s.drum) pluck(ctx, out, { type: 'sine', from: 150, to: 45, level: 0.9 * loud, long: 0.25, when });
-  else pluck(ctx, out, { from: s.hz, level: 0.5 * loud, long: 0.5, when });
+  else {
+    // Ambient: two soft tones a hair apart, so they shimmer, and a faint bell an octave up. It swells in and takes its time to go.
+    pluck(ctx, out, { type: 'sine', from: s.hz * 0.9985, level: 0.2 * loud, attack: 0.045, long: 1.9, when });
+    pluck(ctx, out, { type: 'triangle', from: s.hz * 1.0015, level: 0.13 * loud, attack: 0.06, long: 1.5, when });
+    pluck(ctx, out, { type: 'sine', from: s.hz * 2, level: 0.05 * loud, attack: 0.012, long: 0.9, when });
+  }
 }
 const hiss = new WeakMap();
 function noise(ctx, out, { freq, level, long, when }) {
@@ -146,7 +151,7 @@ export function playStep(ctx, out, squares, step, at, beat, late = false) {
   SOUNDS.forEach((s, row) => {
     if (!squares[row * STEPS + col]) return;
     voice(ctx, out, s, when);
-    if (s.hz) voice(ctx, out, s, when + beat * 1.5, 0.2);
+    if (s.hz) for (const [later, level] of [[1.5, 0.085], [3, 0.05], [4.5, 0.025]]) pluck(ctx, out, { type: 'sine', from: s.hz, level, attack: 0.07, long: 1.4, when: when + beat * later }); // drifting off
   });
 }
 
@@ -194,7 +199,7 @@ export function createPlayer({ win = window, hour = () => new Date().getHours() 
       if (timer && ctx.state !== 'running') stop();
     },
     /** One sound, straight away: what a square does. */
-    touch(row) { if (!ready()) return; voice(ctx, out, SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 900); },
+    touch(row) { if (!ready()) return; voice(ctx, out, SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 2100); },
     /** squares() is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
     play(squares, { rounds = 0, onStep = () => {} } = {}) {
       stop();
@@ -207,7 +212,7 @@ export function createPlayer({ win = window, hour = () => new Date().getHours() 
         const ahead = ctx.currentTime + (win.document?.hidden ? 4 : 0.12);
         while (at < ctx.currentTime && left > 1) { step += 1; left -= 1; at += beat; } // held up: carry on from here, don't hurry to catch up
         while (timer && at < ahead) {
-          if (left <= 0) { waiting.push(win.setTimeout(stop, Math.max(0, (at - ctx.currentTime) * 1000) + 800)); left = NaN; }
+          if (left <= 0) { waiting.push(win.setTimeout(stop, Math.max(0, (at - ctx.currentTime) * 1000) + 1800)); left = NaN; }
           if (!(left > 0)) return;
           const col = step % STEPS;
           playStep(ctx, bus, read(), step, at, beat, late);
