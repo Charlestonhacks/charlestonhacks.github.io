@@ -75,7 +75,11 @@ export function ideaFor(kind, now = Date.now()) {
 export function createPlayer({ win = window, beat = 0.24 } = {}) {
   let ctx = null; let out = null; let timer = null; let step = 0; let at = 0; let left = 0; let read = null; let told = () => {};
   const waiting = [];
+  // iPhones mute web sound when the phone is on silent, unless the page says it is playing something on
+  // purpose, as a video does. Someone pressed Play or a square, so it is; afterwards that is given back.
+  const session = (type) => { try { if (win.navigator?.audioSession) win.navigator.audioSession.type = type; } catch (_) { /* older phones follow the switch */ } };
   function ready() {
+    session('playback');
     if (!ctx) {
       const Audio = win.AudioContext || win.webkitAudioContext;
       if (!Audio) return false;
@@ -97,8 +101,8 @@ export function createPlayer({ win = window, beat = 0.24 } = {}) {
     o.start(when); o.stop(when + long + 0.02);
   }
   function stop() {
-    if (!timer) return;
-    win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t));
+    if (!timer) { if (ctx) session('auto'); return; }
+    win.clearInterval(timer); timer = null; waiting.splice(0).forEach((t) => win.clearTimeout(t)); session('auto');
     const say = told; told = () => {}; say(-1);
   }
   return {
