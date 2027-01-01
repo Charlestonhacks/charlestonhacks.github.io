@@ -1,7 +1,7 @@
 /* The Clubhouse's front page (home.js). Same amber terminal palette and font as clubhouse.css. */
 body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: none; }
 #home { height: 100vh; height: 100dvh; overflow-y: auto; background: var(--bg); font-size: 21px; line-height: 1.2; }
-#home [hidden] { display: none; }
+#home [hidden] { display: none !important; } /* whatever a button or form is laid out as */
 .home-page { box-sizing: border-box; max-width: 430px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
   padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 #home h1, #home h2, #home p, #home ul { margin: 0; font-weight: 400; }
@@ -9,20 +9,10 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home a { color: var(--hi); }
 #home a:hover { color: #fff; }
 .home-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
-.home-name { font-size: 25px; color: var(--hi); white-space: nowrap; }
-#home .home-account { display: flex; align-items: center; max-width: 60%; min-height: 44px; padding: 0 16px; border: 1px solid var(--real); border-radius: 8px; color: var(--real); text-decoration: none; }
+#home .home-account { flex: none; display: flex; align-items: center; max-width: 50%; min-height: 44px; padding: 0 16px; border: 1px solid var(--real); border-radius: 8px; color: var(--real); text-decoration: none; }
 .home-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-art { display: block; width: 100%; height: auto; }
-.home-main, .home-intro, .home-side { display: flex; flex-direction: column; gap: 14px; }
-.home-side { gap: 10px; }
-#home .home-big { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 84px; padding: 10px 18px; border-radius: 10px; background: var(--ink); color: var(--bg); text-decoration: none; }
-#home .home-big:hover { background: #ffc266; color: var(--bg); }
-.home-big b { font-size: 30px; line-height: 1; font-weight: 400; }
-.home-hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 20px; }
-#home .home-door { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 76px; margin-top: 4px; padding: 10px 18px; border: 1px solid var(--dim); border-radius: 10px; text-decoration: none; }
-.home-door span { display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
-.home-door b, .home-list b { font-size: 26px; line-height: 1; font-weight: 400; color: var(--hi); }
-.home-door svg, .home-back svg { flex: none; }
+.home-list b { font-size: 26px; line-height: 1; font-weight: 400; color: var(--hi); }
+.home-back svg { flex: none; }
 .home-foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
 .home-foot a { display: flex; align-items: center; min-height: 44px; }
 #home .home-back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 23px; text-decoration: none; }
@@ -31,10 +21,57 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .home-list a:last-child { border-bottom: 1px solid #6b4620; }
 .home-note { color: #c99755; }
 #home .home-problem { padding: 10px 14px; border: 1px solid var(--dim); border-radius: 8px; color: var(--hi); }
-#homeNeeds ul { list-style: none; padding: 0; }
-#homeNeeds li { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid #6b4620; overflow-wrap: anywhere; }
-#homeNeeds h2 { font-size: 26px; line-height: 1; color: var(--hi); }
-#homeNeeds a { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
+/* The building: each room is a tile, and the way in. */
+#home .home-page:not(.narrow) { gap: 12px; }
+#home .home-page:not(.narrow) h1 { font-size: 34px; }
+.building { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; background: #8a4f22; }
+#home .room-tile { display: flex; flex-direction: column; min-width: 0; background: #2a170a; color: #e0a050; text-decoration: none; }
+.room-tile svg { display: block; width: 100%; height: clamp(84px, 16dvh, 136px); }
+.room-tile > span { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 10px; }
+.room-tile b { font-size: 24px; line-height: 1; font-weight: 400; color: var(--hi); }
+#home .room-roof { grid-column: 1 / -1; background: #16131f; }
+#home .room-tile.room-roof svg { height: clamp(70px, 12dvh, 100px); }
+#home .room-tile.room-roof .roof-wide { display: none; }
+.room-roof > span { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; }
+.building svg { transition: filter .15s; }
+#home .room-tile:hover svg, #home .room-tile:focus-visible svg { filter: brightness(1.25); }
+@media (prefers-reduced-motion: reduce) { .building svg { transition: none; } }
+.home-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 19px; }
+#home .home-ask p { flex: 1 1 100%; }
+.home-ask button { min-height: 44px; padding: 0 16px; border: 1px solid #6b4620; border-radius: 8px; background: none; color: var(--ink); }
+/* Inside a room. */
+.room-art { display: block; flex: none; width: 100%; height: clamp(120px, 25dvh, 212px); background: #16131f; }
+[data-room-live], [data-room-member], [data-room-guest], #loungeForm { display: flex; flex-direction: column; gap: 14px; }
+.room-card, #home .room-list li { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid #6b4620; overflow-wrap: anywhere; }
+.room-card, #home .room-list { border-bottom: 1px solid #6b4620; }
+#home .room-list { list-style: none; padding: 0; }
+#home .room-list:empty { display: none; }
+#home .room-list h3 { margin: 0; font-weight: 400; font-size: 25px; }
+#home h2 { color: var(--hi); font-size: 28px; line-height: 1.05; }
+.room-words { white-space: pre-wrap; font-size: 24px; color: var(--hi); }
+.room-by { color: #c99755; }
+#home .room-go, #home .room-main, #home .room-second { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 60px; padding: 8px 18px; border-radius: 10px; font-family: inherit; line-height: 1; text-align: center; text-decoration: none; cursor: pointer; }
+#home .room-go, #home .room-main { border: 0; background: var(--ink); color: var(--bg); font-size: 28px; }
+#home .room-go { margin-top: 6px; }
+#home .room-go:hover, #home .room-main:hover:enabled { background: #ffc266; color: var(--bg); }
+#home .room-main:disabled { opacity: .5; cursor: default; }
+#home .room-second { border: 1px solid #c08a4a; background: transparent; color: var(--hi); font-size: 24px; }
+#home .room-second:hover { border-color: var(--hi); color: #fff; }
+.room-pair { display: flex; gap: 10px; }
+.room-pair > * { flex: 1; }
+#home .room-link, #home .room-list li > a:not(.room-go), #home .room-card > a:not(.room-go) { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
+.room-retry { min-height: 44px; padding: 0 12px; border: 1px solid #c08a4a; border-radius: 8px; background: none; color: var(--hi); }
+#loungeText { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #c08a4a; border-radius: 8px; background: #1e1208; color: var(--hi); font: inherit; font-size: 23px; resize: vertical; }
+#loungeLeft:empty { display: none; }
+.room-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#home .room-games a { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 96px; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); text-decoration: none; }
+#home .room-games a:hover { background: #ffc266; }
+.room-games b { font-size: 28px; line-height: 1; font-weight: 400; }
+#home .room-people li { flex-direction: row; align-items: center; gap: 14px; }
+.room-people li > span:last-child { display: flex; flex-direction: column; min-width: 0; color: #c99755; }
+.room-people b { font-size: 26px; line-height: 1.05; font-weight: 400; color: var(--hi); }
+.room-face { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border: 1px solid #c08a4a; border-radius: 50%; color: var(--hi); }
+.room-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .home-auth { display: flex; flex-direction: column; gap: 10px; }
 .home-auth button { min-height: 56px; padding: 0 18px; border: 1px solid var(--real); border-radius: 10px; background: none; color: var(--real); font-size: 24px; }
 .home-auth button:disabled { opacity: .6; cursor: default; }
@@ -44,20 +81,16 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 
 @media (min-width: 900px) {
   #home { font-size: 24px; }
-  .home-page { max-width: 1160px; padding: 28px 32px 24px; gap: 36px; }
+  .home-page { max-width: 1080px; padding: 24px 24px 16px; }
   .home-page.narrow { max-width: 620px; gap: 22px; }
-  .home-name { font-size: 32px; }
+  #home .home-page:not(.narrow) { gap: 18px; }
+  #home .home-page:not(.narrow) h1 { font-size: 52px; }
   #home .home-account { min-height: 48px; padding: 0 22px; }
-  .home-page:not(.narrow) .home-main { flex-direction: row; gap: 48px; }
-  .home-intro, .home-side { flex: 1 1 0; min-width: 0; }
-  .home-intro { gap: 28px; }
-  .home-intro h1 { order: -1; }
-  .home-side { gap: 16px; }
-  #home .home-page:not(.narrow) h1 { font-size: clamp(50px, 5vw, 64px); }
-  #home .home-big { flex: 1; min-height: 108px; padding: 16px 28px; border-radius: 12px; gap: 6px; }
-  .home-big b { font-size: 40px; }
-  .home-hint { font-size: 24px; }
-  #home .home-door { min-height: 96px; padding: 14px 28px; border-radius: 12px; margin-top: 0; }
-  .home-door b { font-size: 32px; }
+  .room-tile svg { height: clamp(100px, 19.5dvh, 210px); }
+  #home .room-tile.room-roof svg { height: clamp(70px, 11dvh, 112px); }
+  #home .room-tile.room-roof .roof-phone { display: none; }
+  #home .room-tile.room-roof .roof-wide { display: block; }
+  .room-tile b { font-size: 34px; }
+  .room-art { height: clamp(160px, 30dvh, 300px); }
   .home-foot { justify-content: flex-start; margin-top: 0; gap: 8px 32px; }
 }

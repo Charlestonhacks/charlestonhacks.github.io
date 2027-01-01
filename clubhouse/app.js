@@ -28,6 +28,7 @@ import { createNewsletterDesk } from './newsletter-editor.js?v=20261228h';
 import { createTrophyCase } from './trophies.js?v=20261228h';
 import { createArrivalUI } from './arrival-ui.js?v=20261228h';
 import { home } from './home.js?v=20261228h';
+import { createRooms } from './rooms.js?v=20261228h';
 
 const $ = (s) => document.querySelector(s);
 const out = $('#out');
@@ -270,14 +271,22 @@ function hostGreeting() {
 function renderUsage() {
   const box = $('#usageBox'); if (!box) return;
   const c = analytics.consent();
-  const say = (t) => { $('#usageText').textContent = t; };
+  const say = (t) => { for (const n of [$('#usageText'), $('#homeUsageText')]) if (n) n.textContent = t; };
   const excluded = analytics.excluded();
   $('#usageTest').textContent = analytics.testing() ? 'End testing mode' : 'Testing mode';
   $('#usageTest').setAttribute('aria-pressed', String(analytics.testing()));
-  $('#usageYes').hidden = excluded || c === 'granted' || analytics.browserSaysNo();
-  $('#usageNo').hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
-  $('#usageYes').textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
-  $('#usageNo').textContent = c === 'granted' ? 'Turn off' : 'No thanks';
+  // The same two buttons in the adventure's panel and in Settings; the building only asks the first time.
+  $('#homeAsk').hidden = !analytics.shouldAsk();
+  for (const yes of document.querySelectorAll('[data-usage="yes"]')) {
+    if (yes.closest('#homeAsk')) continue;
+    yes.hidden = excluded || c === 'granted' || analytics.browserSaysNo();
+    yes.textContent = c === 'denied' ? 'Turn on' : 'Allow anonymous counts';
+  }
+  for (const no of document.querySelectorAll('[data-usage="no"]')) {
+    if (no.closest('#homeAsk')) continue;
+    no.hidden = excluded ? c !== 'granted' : c !== 'granted' && !analytics.shouldAsk();
+    no.textContent = c === 'granted' ? 'Turn off' : 'No thanks';
+  }
   if (analytics.browserSaysNo()) say('Your browser asks sites not to track you, so the Clubhouse sends no usage counts.');
   else if (analytics.testing()) say('Testing mode: this browser sends no usage counts, even when signed out.');
   else if (real.identity().isAdmin) say('Admin activity is excluded from Clubhouse Insights. For signed-out testing, enable testing mode.');
@@ -312,7 +321,8 @@ function renderSide() {
   $('#signinBox').hidden = !['visitor', 'unknown'].includes(id.state);
   $('#signinTop').hidden = $('#signinBox').hidden;
   $('#signoutRow').hidden = !signedIn;
-  home.render({ identity: id, who: idText, events: real.events(), needs: real.needs(), returning: returningVisit === true || !!s.name });
+  home.render({ identity: id, who: idText, returning: returningVisit === true || !!s.name });
+  rooms.render();
 
 
   presenceUI.setRoom(s.room);
@@ -550,6 +560,7 @@ function switchSlot(next) {
   out.querySelectorAll('.ws').forEach((p) => p.remove());
   workshopUI.reset();
   yarnWall.reset(); // another account's real yarn never carries over
+  rooms.reset(); // nor the home screen's rooms
   guestbook.reset(); // nor an open Guestbook or a typed SIGN waiting for POST IT
   theremin.close(); // finish the previous slot's local take before switching
   mural.close({ discard: true }); // never move an unfinished brush stroke into another account
@@ -570,7 +581,7 @@ function switchSlot(next) {
 let newsletterDesk;
 const real = createReal({ onChange: (what) => {
   if (what === 'identity-checking') { yarnWall.suspend(); }
-  if (what === 'identity') { trophies.identityChanged(); followAccount(); guestbook.identityChanged(); yarnWall.identityChanged(); resumeContinuationIfReady(); }
+  if (what === 'identity') { trophies.identityChanged(); followAccount(); guestbook.identityChanged(); yarnWall.identityChanged(); rooms.identityChanged(); resumeContinuationIfReady(); }
   renderSide();
   if (newsletterDesk && ['events', 'news', 'needs', 'github'].includes(what)) newsletterDesk.render();
   const id = real.identity();
@@ -695,6 +706,14 @@ const guestbook = createGuestbook({
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
   run: (c) => run(c),
   onSignIn: () => showSignIn(true),
+  onEvent: count,
+});
+// The rooms of the home screen's building: the same data, without the adventure around it (rooms.js).
+const rooms = createRooms({
+  identity: () => real.identity(),
+  events: () => real.events(),
+  needs: () => real.needs(),
+  getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
   onEvent: count,
 });
 function narrate() {
@@ -844,8 +863,8 @@ document.addEventListener('keydown', (e) => {
   if (home.playing() && document.activeElement === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) cmd.focus();
 });
 $('#snd').addEventListener('click', () => sound(AU.on ? 'off' : 'on'));
-$('#usageYes').addEventListener('click', () => { analytics.set('granted'); renderUsage(); countUsage(); });
-$('#usageNo').addEventListener('click', () => { analytics.set('denied'); renderUsage(); });
+document.querySelectorAll('[data-usage="yes"]').forEach((b) => b.addEventListener('click', () => { analytics.set('granted'); renderUsage(); countUsage(); }));
+document.querySelectorAll('[data-usage="no"]').forEach((b) => b.addEventListener('click', () => { analytics.set('denied'); renderUsage(); }));
 $('#usageTest').addEventListener('click', () => { analytics.setTesting(!analytics.testing()); renderUsage(); countUsage(); });
 $('#guestbookOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); guestbook.open({ via: 'panel' }); });
 $('#yarnOpen').addEventListener('click', () => { if (window.matchMedia('(max-width: 860px)').matches) togglePanel(false); count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); });
@@ -896,10 +915,8 @@ function playFromHome(command, room) {
 }
 home.connect({
   count,
-  guestbook: () => guestbook.open({ via: 'panel', compose: true }),
-  events: () => desk.open('events'),
+  room: (view) => rooms.enter(view),
   newsletters: () => bulletinBoard.open(),
-  desk: () => desk.open('services'),
   yarn: () => { count('yarn_wall_open', { via: 'panel' }); yarnWall.open(); },
   signOut: () => signOut(),
   play: playFromHome,

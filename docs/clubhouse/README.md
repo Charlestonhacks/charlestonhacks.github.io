@@ -15,13 +15,24 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 ## The home screen
 
-`/clubhouse/` opens on a home screen (`clubhouse/home.js`, `home.css`), not the adventure: one question, **Say hello**, **Find something to build**, **Attend an event**, and a door to the old clubhouse. It is a layer in front of the adventure, and every button opens what already exists.
+`/clubhouse/` opens on a building (`clubhouse/home.js`, `home.css`), not the adventure: one question, *What brings you in?*, and five rooms that are the menu. Everyday things happen inside the rooms (`clubhouse/rooms.js`), with the data, sign-in and policies the Clubhouse already had. Nothing new is stored.
 
-- **Addresses:** `/clubhouse/` home · `#build` published needs and projects · `#explore` the adventure and things to play · `#account` sign in or out · `#play` straight to the adventure.
-- **Unchanged:** event returns (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure; `#desk` opens the Member Desk. Signing in from the adventure comes back to the adventure.
-- **If the adventure can't start,** home says so and its links still work.
-- **Usage counts** record a room only when someone is in the adventure.
-- **Tests:** `tests/clubhouse-home.test.mjs` and `tests/clubhouse_home_preview.py` (both in PR checks). Browser tests of the adventure open `#play`.
+| Room | Inside it | Opens elsewhere (↗) |
+| --- | --- | --- |
+| **The Roof** · Meet people | Your accepted connections and project teammates as an alphabetical list; the Yarn Wall as *See it as a map* | Innovation Engine people, Nearify |
+| **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | Discord |
+| **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on | The need's own link, Innovation Engine |
+| **The Sandbox** · Play | Lantern Hour, Sound Lab, Mural, Arcade and the text adventure | |
+| **The Front Porch** · See what's on | The next event, then every event | RSVP on Meetup, Nearify check-in |
+
+*Everything else* holds newsletters, local places, swag, donations, social links and *Settings and privacy*.
+
+- **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the private rooms, drops a draft and ignores late answers.
+- **Addresses:** `#lounge` `#workshop` `#porch` `#roof` `#sandbox` `#more` `#charleston` `#follow` `#settings` `#account`, and `#play` for the adventure. The first home screen's `#build` and `#explore` still work.
+- **Unchanged:** event returns (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure; `#desk` opens the Member Desk. Signing in from a room, or from the adventure, comes back to it.
+- **If the adventure can't start,** the building and each room say so and give a link that still works.
+- **Usage counts** record a room only when someone is in the adventure. The building asks about counting once, for visitors who haven't answered.
+- **Tests:** `tests/clubhouse-home.test.mjs`, `tests/clubhouse-rooms.test.mjs` and `tests/clubhouse_home_preview.py` (all in PR checks). Browser tests of the adventure open `#play`.
 
 ## Saved progress
 

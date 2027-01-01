@@ -10,37 +10,30 @@ const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), '
 
 test('an ordinary visit opens home; event returns, the pilot and #play open the adventure', () => {
   for (const hash of ['', '#', '#home', '#desk', '#nonsense']) assert.equal(viewFor({ hash }), 'home', hash);
-  for (const page of ['build', 'explore', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
+  assert.equal(viewFor({ hash: '#build' }), 'workshop', 'the first home screen\'s addresses still work');
+  assert.equal(viewFor({ hash: '#explore' }), 'sandbox');
+  for (const page of ['lounge', 'workshop', 'porch', 'roof', 'sandbox', 'more', 'charleston', 'follow', 'settings', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
   assert.equal(viewFor({ hash: '#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144&slug=show-tell' }), 'play');
   assert.equal(viewFor({ search: '?coop=1' }), 'play');
   assert.equal(viewFor({ search: '?coop=1', hash: '#home' }), 'home', 'pilot members can still reach home');
-});
-
-test('it names the next real event and never an old or invented one', () => {
-  const e = (title, extra = {}) => ({ title, when: 'Fri, Jan 8', ...extra });
-  const says = (events) => homeView({ identity: { state: 'visitor' }, events }).event;
-  assert.equal(says({ status: 'ok', all: [e('Coffee'), e('Show & Tell', { isCharlestonHacks: true })] }), 'Next: Show & Tell, Fri, Jan 8');
-  assert.equal(says({ status: 'ok', all: [e('Past', { recent: true })] }), 'See dates and RSVP links');
-  for (const status of ['loading', 'unavailable']) assert.equal(says({ status }), 'See dates and RSVP links');
-  assert.equal(says(null), 'See dates and RSVP links');
 });
 
 test('it is honest about what needs an account', () => {
   const v = (identity) => homeView({ identity });
   assert.equal(v({ state: 'checking' }).account, '', 'says nothing until sign-in is known');
   assert.equal(v({ state: 'visitor' }).account, 'Sign in');
-  assert.match(v({ state: 'visitor' }).guestbook, /sign in to write/);
   assert.equal(v({ state: 'member', name: 'Ada' }).account, 'Ada');
   assert.equal(v({ state: 'no-profile' }).account, 'Account');
-  assert.equal(homeView({ returning: true }).adventure, 'Continue the adventure');
+  assert.equal(homeView({ returning: true }).adventure, 'Continue the text adventure');
 });
 
 test('the page starts on home, and every home link works without the adventure', () => {
   assert.match(html, /<body class="at-home">/);
   const block = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
   const links = [...block.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
-  assert.ok(links.length >= 15 && links.every((h) => /^(#(home|build|explore|account|play)|\/|https:\/\/|mailto:)/.test(h)), links.join(' '));
-  assert.equal((block.match(/class="home-big"/g) || []).length, 5, 'three choices on home, one on each of build and explore');
+  assert.ok(links.length >= 30 && links.every((h) => (h.startsWith('#') ? h === '#play' || block.includes(`data-home-page="${h.slice(1)}"`) : /^(\/|https:\/\/|mailto:)/.test(h))), links.join(' '));
+  const front = block.slice(0, block.indexOf('data-home-page="lounge"'));
+  assert.deepEqual([...front.matchAll(/class="room-tile [^"]+" href="#(\w+)"/g)].map((m) => m[1]), ['roof', 'lounge', 'workshop', 'sandbox', 'porch'], 'five rooms');
   assert.doesNotMatch(block, / style=| on[a-z]+=/, 'the page\'s security policy blocks inline styles and handlers');
 });
 

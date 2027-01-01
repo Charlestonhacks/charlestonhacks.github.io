@@ -1,0 +1,246 @@
+/**
+ * clubhouse/rooms.js
+ * What happens inside the rooms of the home screen's building (home.js moves between them):
+ *   lounge    read and write Guestbook notes      (guestbook.js: same board, rules and policies)
+ *   workshop  one published community need at a time, and open projects for members (workshop.js)
+ *   porch     the next event, then all of them    (real.js)
+ *   roof      the people you're connected to      (yarnwall.js)
+ * No new data, tables or permissions. Everything people wrote is placed with textContent.
+ *
+ * A failed read is never shown as an empty list: what was loaded stays, with Try again.
+ * Signing out or switching accounts empties the private rooms and drops anything still in flight.
+ */
+import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGTH } from './guestbook.js?v=20261228h';
+import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
+import { loadReal, initials } from './yarnwall.js?v=20261228h';
+import { upcomingEvent } from './arrival-ui.js?v=20261228h';
+
+const FIRST_NOTES = 3;
+const FIRST_PROJECTS = 3;
+
+export function createRooms({
+  doc = document,
+  identity, // () => real.identity()
+  events, // () => real.events()
+  needs, // () => real.needs()
+  getClient,
+  onEvent = () => {}, // usage counts (analytics.js), never content
+  notes = createGuestbookData({ getClient }),
+  board = createWorkshopData({ getClient }),
+  people = async () => loadReal(await getClient()),
+}) {
+  const $ = (id) => doc.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
+  const outside = (label, href, cls = '', about = '') => el('a', { href, target: '_blank', rel: 'noopener noreferrer', className: cls }, label + ' ↗', el('span', { className: 'sr', textContent: `${about ? ` for ${about}` : ''} (opens in a new tab)` }));
+  const say = (id, text, retry = null, label = 'Try again') => {
+    const box = $(id); box.replaceChildren(); box.hidden = !text;
+    if (text) box.append(text);
+    if (retry) { const b = el('button', { type: 'button', className: 'room-retry', textContent: label }); b.addEventListener('click', retry); box.append(' ', b); }
+  };
+  const member = () => identity().state === 'member';
+  const account = () => (member() ? identity().userId || '' : null);
+  let room = null;
+  let era = 0; // bumped when the person changes: older answers are dropped
+
+  /** One private list: loads on entering, keeps what it has when a read fails. */
+  function privateList({ status, read, draw, loading, failed }) {
+    let reading = null; let loaded = false;
+    async function load() {
+      if (!member() || reading === era) return;
+      const at = era; reading = at;
+      if (!loaded) say(status, loading);
+      try {
+        const got = await read();
+        if (at !== era) return;
+        if (!got) { say(status, 'Your sign-in couldn\'t be confirmed just now.', load); return; }
+        loaded = true; say(status, ''); draw(got);
+      } catch (e) {
+        if (at !== era || e instanceof Stale) return;
+        say(status, failed, load);
+      } finally { if (reading === at) reading = null; }
+    }
+    return { load, forget() { loaded = false; reading = null; say(status, ''); } };
+  }
+
+  /* ---------------- the Lounge: Guestbook notes */
+  let entries = []; let more = false; let who = null; let all = false; let posting = false; let older = false;
+  let landed = []; // posted while a read was under way: that read may not have them
+  let counted = false; // this visit to the Lounge
+  const when = (ms) => (ms == null ? '' : new Date(ms).toLocaleDateString(undefined, { dateStyle: 'medium' }));
+  function drawNotes() {
+    const newest = [...entries].reverse();
+    $('loungeNotes').replaceChildren(...(all ? newest : newest.slice(0, FIRST_NOTES)).map((n) => el('li', {},
+      el('p', { className: 'room-words', textContent: n.text }),
+      el('p', { className: 'room-by', textContent: [n.mine ? 'You' : n.name, when(n.at), n.verified ? '' : 'early note, name not checked'].filter(Boolean).join(', ') }))));
+    $('loungeMore').hidden = all ? !more : newest.length <= FIRST_NOTES && !more;
+    $('loungeMore').textContent = all ? 'Older notes' : 'Read more notes';
+    if (!entries.length) say('loungeStatus', 'No notes yet. Yours could be the first.');
+  }
+  const lounge = privateList({
+    status: 'loungeStatus', loading: 'Opening the guestbook…', failed: 'The guestbook couldn\'t be read just now.',
+    read: () => { landed = []; return notes.latest(); },
+    draw(page) {
+      who = page.who;
+      // A fresh latest page replaces what it covers; older pages already opened stay below it.
+      const first = page.entries[0];
+      entries = merge([...(all && first ? entries.filter((e) => compare(e, first) < 0) : []), ...landed], page.entries);
+      if (!all || !entries.length) more = page.more;
+      $('loungeWrite').hidden = !$('loungeForm').hidden;
+      drawNotes();
+      if (!counted) { counted = true; onEvent('guestbook_open', { via: 'panel' }); }
+    },
+  });
+  async function moreNotes() {
+    if (!all) { all = true; drawNotes(); return; }
+    if (older || !entries.length) return;
+    const at = era; older = true; say('loungeStatus', 'Turning back the pages…');
+    try {
+      const page = await notes.older(entries[0]);
+      if (at !== era) return;
+      if (!page) { say('loungeStatus', 'Your sign-in couldn\'t be confirmed just now.', moreNotes); return; }
+      entries = merge(entries, page.entries); more = page.more; say('loungeStatus', ''); drawNotes();
+    } catch (e) { if (at === era && !(e instanceof Stale)) say('loungeStatus', 'Older notes couldn\'t be read just now.', moreNotes); } finally { if (at === era) older = false; }
+  }
+  function counter() {
+    const ck = checkEntry($('loungeText').value);
+    const left = MAX_LENGTH - $('loungeText').value.trim().length;
+    $('loungeLeft').textContent = left < 0 ? `${-left} characters too long` : left <= 100 ? `${left} characters left` : '';
+    $('loungePost').disabled = posting || !ck.ok;
+  }
+  function writing(open) {
+    $('loungeForm').hidden = !open; $('loungeWrite').hidden = open || !who;
+    if (open) { $('loungeText').focus(); counter(); } else if (who) $('loungeWrite').focus();
+  }
+  async function post() {
+    const ck = checkEntry($('loungeText').value);
+    if (!ck.ok || !who || posting) { counter(); return; }
+    const at = era; posting = true; counter(); say('loungeStatus', 'Posting…');
+    let r;
+    try { r = await notes.post(ck.text, { userId: who.userId, name: who.name }); } catch (e) { r = { ok: false, why: 'unknown' }; }
+    if (at !== era) return;
+    posting = false;
+    if (r.ok) {
+      onEvent('guestbook_post');
+      $('loungeText').value = ''; landed.push(r.entry); entries = merge(entries, [r.entry]); drawNotes(); writing(false); say('loungeStatus', 'Posted. Every member can read it.');
+    } else if (r.why === 'unknown') say('loungeStatus', 'The connection dropped, so your note may or may not have been posted.', lounge.load, 'Check');
+    else say('loungeStatus', postProblem(r)); // the words stay whenever it isn't certain they were posted
+    counter();
+  }
+
+  /* ---------------- the Workshop: needs and projects */
+  let need = 0; let needKey = '';
+  function drawNeed() {
+    const feed = needs(); const box = $('workshopNeed');
+    const items = feed.status === 'ok' ? feed.items : [];
+    const key = JSON.stringify([feed, need]);
+    if (key === needKey) return;
+    needKey = key;
+    $('workshopNext').hidden = items.length < 2;
+    if (!items.length) {
+      box.replaceChildren(el('p', { textContent: feed.status === 'loading' ? 'Checking what people need…' : feed.status === 'ok' ? 'Nobody has asked for help right now.' : 'Community needs couldn\'t be reached just now.' }));
+      return;
+    }
+    need %= items.length; const n = items[need];
+    box.replaceChildren(
+      el('h2', { textContent: n.title }),
+      el('p', { textContent: (n.organization ? n.organization + ': ' : '') + n.summary }),
+      n.capabilities?.length ? el('p', { className: 'room-by', textContent: 'Would suit: ' + n.capabilities.join(', ') }) : '',
+      outside(n.actionLabel, n.actionUrl, 'room-go', n.title));
+    if (items.length > 1) $('workshopNext').setAttribute('aria-label', `Show me another need (${need + 1} of ${items.length} shown)`);
+  }
+  const workshop = privateList({
+    status: 'workshopStatus', loading: 'Checking open projects…', failed: 'Projects couldn\'t be read just now.',
+    read: () => board.loadBoard(),
+    draw(b) {
+      const open = b.projects.filter((p) => !p.yours && !p.member).slice(0, FIRST_PROJECTS);
+      $('workshopProjects').replaceChildren(...open.map((p) => el('li', {}, el('h3', { textContent: p.title }),
+        el('p', { className: 'room-by', textContent: p.requested ? 'You\'ve asked to join' : p.skills.length ? 'Looking for: ' + p.skills.slice(0, 4).join(', ') : p.creator ? 'Started by ' + p.creator : 'Open to new people' }))));
+      $('workshopOpen').hidden = !open.length;
+    },
+  });
+
+  /* ---------------- the Front Porch: events */
+  let everyEvent = false; let eventKey = '';
+  const facts = (e) => [e.when, e.location].filter(Boolean).join(', ');
+  const eventLinks = (e, cls) => [e.link ? outside(e.linkLabel, e.link, cls, e.title) : null, e.nearifyUrl && e.nearifyLabel ? outside(e.nearifyLabel, e.nearifyUrl, '', e.title) : null].filter(Boolean);
+  function drawEvents() {
+    const feed = events(); const key = JSON.stringify([feed, everyEvent]);
+    if (key === eventKey) return;
+    eventKey = key;
+    const ready = ['ok', 'partial'].includes(feed.status);
+    const list = ready ? (Array.isArray(feed.all) ? feed.all : [feed.featured, ...(feed.others || [])]).filter((e) => e && !e.recent) : [];
+    const first = upcomingEvent(feed);
+    const rest = list.filter((e) => e !== first);
+    $('porchNext').replaceChildren(...(first
+      ? [el('h2', { textContent: first.title }), el('p', { textContent: facts(first) }), ...eventLinks(first, 'room-go')]
+      : [el('p', { textContent: feed.status === 'loading' ? 'Checking the calendar…' : ready ? 'Nothing is on the calendar right now.' : 'The calendar couldn\'t be reached just now.' })]));
+    $('porchAll').hidden = !rest.length || everyEvent;
+    $('porchList').hidden = !everyEvent || !rest.length;
+    $('porchList').replaceChildren(...(everyEvent ? rest : []).map((e) => el('li', {}, el('h2', { textContent: e.title }), el('p', { textContent: facts(e) }), ...eventLinks(e, ''))));
+    say('porchStatus', feed.status === 'partial' ? 'Some calendars couldn\'t be reached, so this list may be incomplete.' : '');
+  }
+
+  /* ---------------- the Roof: your people */
+  const roof = privateList({
+    status: 'roofStatus', loading: 'Finding your people…', failed: 'Your connections couldn\'t be read just now.',
+    read: () => people().then((r) => (r && r.me.userId === identity().userId ? r : null)),
+    draw(r) {
+      $('roofPeople').replaceChildren(...r.people.map((p) => {
+        const face = el('span', { className: 'room-face', textContent: initials(p.name) }); face.setAttribute('aria-hidden', 'true');
+        if (p.photo) { const img = el('img', { src: p.photo, alt: '' }); img.addEventListener('error', () => img.remove()); face.append(img); }
+        return el('li', {}, face, el('span', {}, el('b', { textContent: p.name }), p.connected && p.teammate ? 'Connected, on a project together' : p.connected ? 'Connected' : 'On a project together'));
+      }));
+      say('roofStatus', [r.people.length ? '' : 'Nobody here yet. Say hello in the Lounge, or come to an event.', r.projectsOk === false ? 'Project teammates couldn\'t be checked.' : ''].filter(Boolean).join(' '), r.projectsOk === false ? roof.load : null);
+    },
+  });
+
+  /* ---------------- who may see what */
+  function gates() {
+    const state = identity().state; const yes = state === 'member';
+    const checking = state === 'checking' || !state;
+    for (const node of doc.querySelectorAll('[data-room-member]')) node.hidden = !yes;
+    for (const node of doc.querySelectorAll('[data-room-guest]')) node.hidden = yes || checking;
+    for (const node of doc.querySelectorAll('[data-room-signin]')) node.hidden = !['visitor', 'unknown'].includes(state);
+    for (const node of doc.querySelectorAll('[data-room-profile]')) node.hidden = !['no-profile', 'disabled'].includes(state);
+  }
+  function forget() {
+    era += 1; notes.reset(); board.reset();
+    entries = []; more = false; who = null; all = false; posting = false; older = false; landed = [];
+    $('loungeText').value = ''; $('loungeForm').hidden = true; $('loungeWrite').hidden = true; $('loungeMore').hidden = true;
+    for (const id of ['loungeNotes', 'roofPeople', 'workshopProjects']) $(id).replaceChildren();
+    $('workshopOpen').hidden = true;
+    lounge.forget(); roof.forget(); workshop.forget(); counter();
+  }
+  let seen; // undefined until the first answer about who is here
+  function identityChanged() {
+    if (identity().state === 'checking') { gates(); return; }
+    if (identity().state === 'unknown') { gates(); return; } // couldn't be checked: put away, not thrown away
+    const now = account();
+    if (seen !== undefined && seen !== now) forget();
+    seen = now; gates(); load();
+  }
+  function load() {
+    if (room === 'lounge') lounge.load(); else if (room === 'roof') roof.load(); else if (room === 'workshop') workshop.load();
+  }
+
+  $('loungeWrite').addEventListener('click', () => writing(true));
+  $('loungeCancel').addEventListener('click', () => writing(false));
+  $('loungeText').addEventListener('input', counter);
+  $('loungeForm').addEventListener('submit', (e) => { e.preventDefault(); post(); });
+  $('loungeMore').addEventListener('click', moreNotes);
+  $('workshopNext').addEventListener('click', () => { need += 1; drawNeed(); });
+  $('porchAll').addEventListener('click', () => { everyEvent = true; drawEvents(); $('porchList').querySelector('a')?.focus(); });
+
+  return {
+    /** home.js, whenever a room (or null) comes into view. */
+    enter(next) {
+      if (room === next) return;
+      room = next; counted = false; gates(); load();
+    },
+    /** The public feeds moved on. */
+    render() { drawNeed(); drawEvents(); },
+    identityChanged,
+    /** The saved-adventure slot moved to another account: the same people change. */
+    reset() { forget(); seen = undefined; gates(); },
+  };
+}
