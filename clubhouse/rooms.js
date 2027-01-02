@@ -308,7 +308,7 @@ export function createRooms({
     $('loungeNotes').replaceChildren(); $('loungeStrip').replaceChildren(); making.frame([]); lounge.forget(); yours.forget(); circle = []; drawPeople([]); counter();
   }
   /* ---------------- what a visitor sees: the newest pictures and tunes, without names */
-  let art = []; let fetched = false;
+  let art = []; let asking = false;
   const guest = () => ['visitor', 'unknown'].includes(identity().state);
   function drawArt() {
     if (!guest()) return;
@@ -316,9 +316,13 @@ export function createRooms({
     $('artStrip').replaceChildren(...art.filter((n) => n !== framed).slice(0, 4).map((n) => making.tile(n.text, 'a member')).filter(Boolean));
   }
   async function loadArt() {
-    if (fetched || identity().state !== 'visitor') return;
-    fetched = true;
-    try { art = (await notes.art()).filter((n) => making.tile(n.text, 'a member')); drawArt(); } catch (_) { fetched = false; } // the heart stays up; the next visit to the card asks again
+    if (asking || identity().state !== 'visitor') return;
+    asking = true;
+    // Asked on every visit to the card: new pieces appear, and ones a moderator removed go. If it fails, what was up stays.
+    try {
+      const now = (await notes.art()).filter((n) => making.tile(n.text, 'a member'));
+      if (now.map((n) => n.id).join() !== art.map((n) => n.id).join()) { art = now; drawArt(); } // unchanged, it isn't redrawn: a tune may be playing
+    } catch (_) { /* the heart, or the last art, stays up */ } finally { asking = false; }
   }
   let wants = false; // pressed Write a note before we knew who they are
   function write() {

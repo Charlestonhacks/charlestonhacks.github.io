@@ -175,6 +175,7 @@ test('a visitor sees the newest art without names, a failed read leaves the hear
   v.become(ADA); await tick(); assert.doesNotMatch(v.page.framed.join(' '), /#paint/);
   let down = true; const d = setup({ identity: { state: 'visitor' }, notes: { art: async () => { if (down) throw new Error('not installed'); return art; } } }); d.rooms.identityChanged(); d.rooms.enter('home'); await tick(); assert.deepEqual(d.page.framed, []);
   down = false; d.rooms.enter('lounge'); await tick(); assert.equal(d.page.framed.length, 2, 'asked again on the next card');
+  art.unshift({ id: 'new', text: linkTo('tune', tune.map(() => 1)), name: 'A member' }); d.rooms.enter('paint'); d.rooms.enter('lounge'); await tick(); assert.equal(d.page.framed.length, 3, 'and on every later visit');
   let asked = 0; const m = setup({ notes: { art: async () => { asked += 1; return art; } } }); m.rooms.identityChanged(); m.rooms.enter('home'); await tick(); assert.equal(asked, 0, 'a member has the Lounge itself');
 });
 
