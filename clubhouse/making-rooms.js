@@ -1,7 +1,7 @@
 /**
  * clubhouse/making-rooms.js
- * Paint and Make a tune (making.js has the rules): one grid, one or two big buttons, and what other
- * members made, ready to be added to. Also draws a piece wherever a Lounge note has one.
+ * Paint and Make a tune (making.js has the rules): one grid and one or two big buttons. Also draws the
+ * pieces that hang in the Lounge, and the newest picture in its frame.
  *
  * Nothing leaves this browser until someone presses Hang or Send. What you're making stays in this tab
  * (sessionStorage), so signing in to hang it doesn't lose it.
@@ -11,10 +11,11 @@ import { postProblem } from './guestbook.js?v=20261228h';
 import { Stale } from './workshop.js?v=20261228h';
 
 const NS = 'http://www.w3.org/2000/svg';
-const WALL = 6; // other people's pieces shown in a room
+/** What hangs in the frame before anyone has painted. */
+const HEART = decode('paint', 'AAAAAAAAAAAAAkgEkAEkkkkgEkkkkgEkkkkgAkkkkAAEkkgAAAkkAAAAEgAAAAAAAAAAAAAA');
 const KEEP = 30; // steps of Undo
 
-export function createMaking({ doc = document, win = window, identity, notes, onEvent = () => {}, player = createPlayer({ win }) }) {
+export function createMaking({ doc = document, win = window, identity, notes, onEvent = () => {}, onHung = () => {}, player = createPlayer({ win }) }) {
   const $ = (id) => doc.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
   const member = () => identity().state === 'member';
@@ -31,30 +32,41 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     });
     return svg;
   }
-  /** Plays a tune that is hanging somewhere, once through the band's four bars. */
-  function listen(squares) {
-    const b = el('button', { type: 'button', className: 'room-second', textContent: 'Play' });
-    b.addEventListener('click', () => {
-      if (b.textContent === 'Stop') { player.stop(); return; }
-      if (player.play(() => squares, { rounds: 4, onStep: (s) => { b.textContent = s < 0 ? 'Play' : 'Stop'; } })) b.textContent = 'Stop';
-    });
-    return b;
-  }
-  /** What the Lounge shows for a note: the piece, and a way to add to it. null for an ordinary note. */
-  function hung(text, by) {
+  /**
+   * A note that is a picture or a tune, as it hangs in the Lounge: press a picture to add to it, a tune to
+   * hear it (and again to stop). null for an ordinary note.
+   */
+  function hanging(text, by) {
     const p = pieceIn(text);
     if (!p) return null;
-    const box = el('div', { className: 'hung' }, drawing(p.kind, p.squares, p.kind === 'paint' ? `A picture by ${by}` : `A tune by ${by}`));
+    const href = `#${p.kind}=${p.code}`; const art = drawing(p.kind, p.squares, '');
+    const box = el('div', { className: 'hanging' });
+    if (p.kind === 'paint') { const a = el('a', { className: 'canvas', href }, art); a.setAttribute('aria-label', `Picture by ${by}. Add to it`); box.append(a); } else {
+      const b = el('button', { type: 'button', className: 'canvas' }, art, el('span', { className: 'play', textContent: '▶' })); const name = (on) => b.setAttribute('aria-label', `${on ? 'Stop' : 'Play'} the tune by ${by}`); name(false);
+      const mark = b.querySelector?.('.play') || null; let on = false;
+      b.addEventListener('click', () => {
+        if (on) { player.stop(); return; }
+        on = player.play(() => p.squares, { rounds: 4, onStep: (at) => { on = at >= 0; if (mark) mark.textContent = on ? '■' : '▶'; name(on); } });
+      });
+      box.append(b);
+    }
     if (p.words) box.append(el('p', { className: 'room-words', textContent: p.words }));
-    const add = el('a', { className: 'room-second', href: `#${p.kind}=${p.code}`, textContent: 'Add to it' });
-    box.append(el('div', { className: 'room-pair' }, p.kind === 'tune' ? listen(p.squares) : null, add));
+    box.append(el('a', { className: 'add', href, textContent: 'Add to it' }));
     return box;
+  }
+  /** Hangs the newest picture in the Lounge's frame; a small heart waits there until there is one. */
+  function frame(newest, news = '') {
+    let p = null; const n = newest.find((x) => { p = pieceIn(x.text); return p && p.kind === 'paint'; }); if (!n) p = null;
+    const link = $('homeFrame'); const wall = $('homeFrameArt');
+    wall.replaceChildren(...[...drawing('paint', p ? p.squares : HEART, '').childNodes]);
+    if (p) { link.setAttribute('href', `#paint=${p.code}`); link.setAttribute('aria-label', `The newest picture, by ${n.mine ? 'you' : n.name}. Add to it`); } else { link.setAttribute('href', '#paint'); link.setAttribute('aria-label', 'An empty frame in the Lounge. Paint something for it'); }
+    $('homeCaption').textContent = news || (p ? `${n.mine ? 'You' : n.name} painted this.` : '');
   }
 
   /** One making room. `id` is the prefix of its elements in index.html. */
   function maker(kind, { wide, label, paint }) {
     const box = $(kind + 'Grid'); const key = 'ch:clubhouse:making:' + kind;
-    let squares = blank(kind); let past = []; let busy = false; let era = 0; let asked = 0;
+    let squares = blank(kind); let past = []; let busy = false; let era = 0;
     const told = (text, link = null) => { const s = $(kind + 'Status'); s.replaceChildren(); s.hidden = !text; if (text) s.append(text); if (link) s.append(' ', link); };
     const cells = squares.map((_, i) => {
       const b = el('button', { type: 'button', className: 'cell', tabIndex: i ? -1 : 0 });
@@ -112,8 +124,8 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       } catch (e) { r = { ok: false, why: e instanceof Stale ? 'account' : 'unknown' }; }
       if (at !== era) return;
       busy = false; show();
-      const see = el('a', { href: '#lounge', textContent: 'See it in the Lounge' });
-      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); wall(); }
+      const see = el('a', { href: '#home', textContent: 'See it in the Lounge' });
+      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); onHung(kind, r.entry); }
       else if (r.why === 'duplicate') told('This one is already up.', see);
       else if (r.why === 'unknown') told('The connection dropped, so it may or may not be up.', see);
       else if (r.why === 'unreachable') told('The Lounge couldn\'t be reached, so it isn\'t up yet. Try again in a moment.');
@@ -121,28 +133,6 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       else told(postProblem(r));
     });
 
-    /** What other members hung lately: press one to start from it. */
-    async function wall() {
-      // Read again on every visit, like the Lounge: new pieces appear, and ones a moderator removed go.
-      if (!member()) return;
-      const at = era; const turn = (asked += 1);
-      try {
-        const page = await notes.latest();
-        if (at !== era || turn !== asked || !page) return;
-        const seen = new Set(); const pieces = [];
-        for (const n of [...page.entries].reverse()) {
-          const p = pieceIn(n.text);
-          if (p && p.kind === kind && !seen.has(p.code)) { seen.add(p.code); pieces.push({ ...p, by: n.mine ? 'you' : n.name }); }
-        }
-        $(kind + 'Wall').replaceChildren(...pieces.slice(0, WALL).map((p) => {
-          const b = el('button', { type: 'button', className: 'hanging' }, drawing(kind, p.squares, ''), el('span', { textContent: p.by }));
-          b.setAttribute('aria-label', `Start from ${p.by === 'you' ? 'yours' : `the one by ${p.by}`}`);
-          b.addEventListener('click', () => { put(p.squares, p.by === 'you' ? 'Here it is again.' : `This one is by ${p.by}. Add something, then hang yours.`); box.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); });
-          return b;
-        }));
-        $(kind + 'Others').hidden = !pieces.length;
-      } catch (_) { /* the room works without it */ }
-    }
     return {
       enter() {
         $(kind + 'Idea').textContent = `This week: ${ideaFor(kind)}.`;
@@ -152,10 +142,10 @@ export function createMaking({ doc = document, win = window, identity, notes, on
           try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search + '#' + kind); } catch (_) {}
           if (encode(kind, sent.squares) !== encode(kind, squares)) put(sent.squares, kind === 'paint' ? 'Someone painted this. Add to it, then pass it on.' : 'Someone made this. Press Play, add to it, then pass it on.');
         }
-        show(); wall();
+        else if (!busy) told('');
+        show();
       },
-      wall,
-      forget() { era += 1; busy = false; $(kind + 'Wall').replaceChildren(); $(kind + 'Others').hidden = true; told(''); show(); },
+      forget() { era += 1; busy = false; told(''); show(); },
       squares: () => squares,
     };
   }
@@ -192,10 +182,9 @@ export function createMaking({ doc = document, win = window, identity, notes, on
   // A link to another piece, opened while already in that room.
   win.addEventListener('hashchange', () => { if (pieceAt(win.location.hash)?.kind === room) (room === 'paint' ? paint : tune).enter(); });
   return {
-    hung,
+    hanging,
+    frame,
     enter(next) { player.stop(); room = next; if (next === 'paint') paint.enter(); else if (next === 'tune') tune.enter(); },
-    /** Who is here changed: show their wall, or none. */
-    identityChanged() { if (room === 'paint') paint.wall(); else if (room === 'tune') tune.wall(); },
     forget() { paint.forget(); tune.forget(); },
   };
 }
