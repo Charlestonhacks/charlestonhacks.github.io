@@ -3,17 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { viewFor, homeView } from '../clubhouse/home.js';
+import { viewFor, homeView, CARDS } from '../clubhouse/home.js';
 import { EVENTS, clean } from '../clubhouse/analytics.js';
 
 const html = readFileSync(new URL('../clubhouse/index.html', import.meta.url), 'utf8');
 
 test('an ordinary visit opens home; event returns, the pilot and #play open the adventure', () => {
-  // '#lounge' to '#swag' were rooms once: links to them land on the one screen.
-  for (const hash of ['', '#', '#home', '#desk', '#nonsense', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#more', '#news', '#swag', '#build', '#constructor']) assert.equal(viewFor({ hash }), 'home', hash);
+  for (const hash of ['', '#', '#home', '#desk', '#nonsense', '#more', '#swag', '#constructor']) assert.equal(viewFor({ hash }), 'home', hash);
+  for (const [was, now] of [['porch', 'next'], ['roof', 'people'], ['workshop', 'help'], ['build', 'help'], ['sandbox', 'paint'], ['explore', 'paint']]) assert.equal(viewFor({ hash: '#' + was }), now, 'a former room opens the card that took its place');
   assert.equal(viewFor({ hash: '#settings' }), 'account');
   assert.equal(viewFor({ hash: '#paint=' + 'B'.repeat(72) }), 'paint', 'a picture someone sent'); assert.equal(viewFor({ hash: '#tune=AAAAAAAAAAE' }), 'tune');
-  for (const page of ['paint', 'tune', 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
+  for (const page of [...CARDS, 'account', 'play']) assert.equal(viewFor({ hash: '#' + page }), page);
   assert.equal(viewFor({ hash: '#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144&slug=show-tell' }), 'play');
   assert.equal(viewFor({ search: '?coop=1' }), 'play');
   assert.equal(viewFor({ search: '?coop=1', hash: '#home' }), 'home', 'pilot members can still reach home');
@@ -31,11 +31,12 @@ test('the page starts on home, and every home link works without the adventure',
   assert.match(html, /<body class="at-home">/);
   const block = html.slice(html.indexOf('<div id="home">'), html.indexOf('<div id="app">'));
   const links = [...block.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
-  assert.ok(links.length && links.every((h) => (h.startsWith('#') ? block.includes(`data-home-page="${h.slice(1)}"`) : /^(\/|https:\/\/)/.test(h))), links.join(' '));
-  assert.deepEqual([...block.matchAll(/data-home-page="(\w+)"/g)].map((m) => m[1]), ['home', 'paint', 'tune', 'account'], 'one screen, two things to make, and an account');
-  const order = ['id="homeFrame"', 'href="#paint" data-home-count', 'href="#tune" data-home-count', 'id="loungeWrite"', 'id="homeEvent"', 'id="loungeNotes"'].map((x) => block.indexOf(x));
-  assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)), 'the picture, something to leave, the next event, then what people left');
+  assert.ok(links.length && links.every((h) => (h.startsWith('#') ? h === '#play' || block.includes(`data-home-page="${h.slice(1)}"`) || block.includes(`data-card="${h.slice(1)}"`) : /^(\/|https:\/\/|mailto:)/.test(h))), links.join(' '));
+  assert.deepEqual([...block.matchAll(/data-home-page="(\w+)"/g)].map((m) => m[1]), ['deck', 'account'], 'a deck, and an account');
+  assert.deepEqual([...block.matchAll(/data-card="(\w+)"/g)].map((m) => m[1]), CARDS, 'the cards, in the order home.js deals them');
+  assert.deepEqual([...block.slice(block.indexOf('id="deckDots"')).matchAll(/data-go="(\w+)"/g)].map((m) => m[1]), CARDS, 'and a dot for each');
   assert.doesNotMatch(block.replace(/<noscript>.*?<\/noscript>/gs, ''), /href="\/(?!bbs\.html|clubhouse\/)/, 'nothing leads back to the old site');
+  for (const id of ['loungeStrip', 'loungeWall', 'loungeDo']) assert.match(block, new RegExp(`id="${id}"[^>]* data-room-member hidden>`), `${id} is out of sight unless membership is confirmed`);
   assert.doesNotMatch(block, / style=| on[a-z]+=/, 'the page\'s security policy blocks inline styles and handlers');
 });
 

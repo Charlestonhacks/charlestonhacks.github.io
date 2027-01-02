@@ -695,17 +695,18 @@ const guestbook = createGuestbook({
   onSignIn: () => showSignIn(true),
   onEvent: count,
 });
-// The Clubhouse's one screen: what people left, and the next event (rooms.js).
+// What is on the Clubhouse's cards (rooms.js).
 const rooms = createRooms({
   identity: () => real.identity(),
   events: () => real.events(),
+  needs: () => real.needs(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
   onSignIn: () => home.go('account'),
-  onHung: () => home.go('home'),
+  onHung: () => home.go('lounge'),
   onEvent: count,
 });
-// From the text adventure, DESK, HOST and the event calendar lead back to it.
-const desk = { open: () => home.go('home') };
+// From the text adventure, DESK, HOST and the event calendar lead back to the deck, or to the card that was asked for.
+const desk = { open: (view, intent) => home.go(view === 'events' ? 'next' : { curiosity: 'paint', connection: 'people', creation: 'help', contribution: 'help' }[intent] || 'home') };
 function narrate() {
   const snap = presenceUI.snapshot();
   // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:

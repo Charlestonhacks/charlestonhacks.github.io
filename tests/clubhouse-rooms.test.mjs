@@ -1,12 +1,14 @@
-// The Clubhouse's one screen (clubhouse/rooms.js) and the two things to make, with a tiny stand-in page and made-up data.
+// What is on the Clubhouse's cards (clubhouse/rooms.js), and the two things to make, with a tiny stand-in page and made-up data.
 // How they look and feel is exercised in a browser by clubhouse_home_preview.py. Run: node --test tests/clubhouse-rooms.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRooms, eventCard } from '../clubhouse/rooms.js';
+import { createRooms, eventCard, needAction, copyText } from '../clubhouse/rooms.js';
 import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, mood, isLate, STEPS, BAND, SOUNDS } from '../clubhouse/making.js';
 
+import { places, ON_MAP } from '../clubhouse/yarn-map.js';
+
 class Node {
-  constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; this.classList = { toggle() {} }; }
+  constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; this.dataset = {}; this.classList = { toggle() {} }; }
   append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; this.own = ''; }
   set textContent(v) { this.own = v; this.kids = []; } get textContent() { return this.own + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(' '); }
   addEventListener(t, f) { this.on[t] = f; } setAttribute(k, v) { this[k] = v; } focus() {} remove() {}
@@ -20,15 +22,15 @@ const later = () => { let yes, no; const p = new Promise((a, b) => { yes = a; no
 const note = (id, text, extra = {}) => ({ id, ts: `2026-12-${10 + id}`, at: id * 1000, name: 'Grace', text, verified: true, mine: false, ...extra });
 const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
 
-function setup({ identity = ADA, notes = {}, events } = {}) {
+function setup({ identity = ADA, notes = {}, events, needs, people, pages } = {}) {
   const byId = {}; const counts = []; const page = { id: identity, asked: 0, home: 0, framed: null, said: '' };
   const doc = { createElement: (t) => new Node(t), createElementNS: (_n, t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
   const calls = { latest: 0, post: [] };
   const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
   const rooms = createRooms({
-    doc, identity: () => page.id, events: () => events || { status: 'loading' }, getClient: async () => { throw new Error('no network'); }, onSignIn: () => { page.asked += 1; },
+    doc, identity: () => page.id, events: () => events || { status: 'loading' }, ...(needs ? { needs: () => needs } : {}), people: people || (async () => null), fetchPage: pages || (async () => { throw new Error('no network'); }), getClient: async () => { throw new Error('no network'); }, onSignIn: () => { page.asked += 1; },
     onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
-    making: { hanging: (text) => { const p = pieceIn(text); return p && Object.assign(new Node('figure'), { own: `[${p.kind}]` }); }, frame: (newest, said) => { page.framed = newest.map((n) => n.text); page.said = said; }, enter() {}, forget() {} },
+    making: { hanging: (text) => { const p = pieceIn(text); return p && Object.assign(new Node('figure'), { own: `[${p.kind}]` }); }, tile: (text) => { const p = pieceIn(text); return p && Object.assign(new Node('button'), { own: `<${p.kind}>` }); }, frame: (newest, said) => { page.framed = newest.map((n) => n.text); page.said = said; return newest.find((n) => pieceIn(n.text)?.kind === 'paint') || null; }, enter() {}, forget() {} },
   });
   const $ = doc.getElementById;
   const become = (id) => { page.id = id; rooms.identityChanged(); };
@@ -37,25 +39,25 @@ function setup({ identity = ADA, notes = {}, events } = {}) {
 }
 
 test('the Lounge shows notes newest first, and reads nothing for a visitor', async () => {
-  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   assert.match(a.$('loungeNotes').textContent, /Second.*First/);
   assert.deepEqual(a.counts, [['guestbook_open', { via: 'panel' }]]);
-  const v = setup({ identity: { state: 'visitor' } }); v.rooms.identityChanged(); v.rooms.enter('home'); await tick();
+  const v = setup({ identity: { state: 'visitor' } }); v.rooms.identityChanged(); v.rooms.enter('lounge'); await tick();
   assert.equal(v.calls.latest, 0); assert.deepEqual(v.counts, []);
 });
 
 test('posting adds the note once and clears the box; an unclear answer keeps the words', async () => {
-  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   await a.write('Hello all');
   assert.match(a.$('loungeNotes').textContent, /^You|Hello all.*Second/); assert.equal(a.$('loungeText').value, '');
   assert.deepEqual(a.calls.post, [['Hello all', { userId: 'u1', name: 'Ada' }]]);
   assert.deepEqual(a.counts.at(-1), ['guestbook_post'], 'nothing about the note is counted');
-  const b = setup({ notes: { post: async () => ({ ok: false, why: 'unknown' }) } }); b.rooms.identityChanged(); b.rooms.enter('home'); await tick();
+  const b = setup({ notes: { post: async () => ({ ok: false, why: 'unknown' }) } }); b.rooms.identityChanged(); b.rooms.enter('lounge'); await tick();
   await b.write('Maybe'); assert.equal(b.$('loungeText').value, 'Maybe'); assert.match(b.$('loungeStatus').textContent, /may or may not/);
 });
 
 test('a note can be written before the list arrives, or after it failed; an unconfirmed writer is told', async () => {
-  const say = async (me) => { const a = setup({ notes: { latest: async () => { throw new Error('down'); }, me } }); a.rooms.identityChanged(); a.rooms.enter('home'); await tick(); await a.write('Hello'); await tick(); return a; };
+  const say = async (me) => { const a = setup({ notes: { latest: async () => { throw new Error('down'); }, me } }); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); await a.write('Hello'); await tick(); return a; };
   const a = await say(async () => ({ userId: 'u1', name: 'Ada' })); assert.deepEqual(a.calls.post, [['Hello', { userId: 'u1', name: 'Ada' }]]); assert.match(a.$('loungeNotes').textContent, /Hello/);
   for (const [me, says] of [[async () => null, /Sign in/], [async () => { throw new Error('down'); }, /nothing was posted/]]) { const b = await say(me); assert.equal(b.calls.post.length, 0); assert.match(b.$('loungeStatus').textContent, says); assert.equal(b.$('loungeText').value, 'Hello'); }
 });
@@ -63,25 +65,25 @@ test('a note can be written before the list arrives, or after it failed; an unco
 test('a note posted while the list was being read again is not lost from it', async () => {
   const slow = later(); let n = 0;
   const a = setup({ notes: { latest: () => (n++ ? slow.p : Promise.resolve({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false })) } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
-  a.rooms.enter('paint'); a.rooms.enter('home'); await a.write('During');
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  a.rooms.enter('paint'); a.rooms.enter('lounge'); await a.write('During');
   slow.yes({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false }); await tick();
   assert.match(a.$('loungeNotes').textContent, /During.*First/);
 });
 
 test('coming back to an opened-up list drops a note that was removed, however old', async () => {
   const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => note(n, 'Note ' + n)), more: false }), span: async (from) => { assert.equal(from.id, 1); return { who: { userId: 'u1', name: 'Ada' }, entries: [2, 3, 4, 5, 6, 7, 8, 9].map((n) => note(n, 'Note ' + n)), complete: true }; } } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/, 'the newest eight first'); a.$('loungeMore').press(); assert.match(a.$('loungeNotes').textContent, /Note 1/);
-  a.rooms.enter('paint'); a.rooms.enter('home'); await tick();
+  a.rooms.enter('paint'); a.rooms.enter('lounge'); await tick();
   assert.match(a.$('loungeNotes').textContent, /Note 2/); assert.doesNotMatch(a.$('loungeNotes').textContent, /Note 1/);
 });
 
 test('older notes that arrive while the list is being read again stay in it', async () => {
   const slow = later(); const who = { userId: 'u1', name: 'Ada' };
   const a = setup({ notes: { latest: async () => ({ who, entries: [3, 4].map((n) => note(n, 'Note ' + n)), more: true }), older: async () => ({ who, entries: [1, 2].map((n) => note(n, 'Note ' + n)), more: false }), span: () => slow.p } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick(); a.$('loungeMore').press();
-  a.rooms.enter('paint'); a.rooms.enter('home'); a.$('loungeMore').press(); await tick();
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); a.$('loungeMore').press();
+  a.rooms.enter('paint'); a.rooms.enter('lounge'); a.$('loungeMore').press(); await tick();
   slow.yes({ who, entries: [note(4, 'Note 4')], complete: true }); await tick();
   const shown = a.$('loungeNotes').textContent; assert.match(shown, /Note 4.*Note 2.*Note 1/); assert.doesNotMatch(shown, /Note 3/, 'and the removed one still goes');
 });
@@ -89,14 +91,14 @@ test('older notes that arrive while the list is being read again stay in it', as
 test('a failed read says so and keeps what was there; it is never "no notes"', async () => {
   let down = true;
   const a = setup({ notes: { latest: async () => { if (down) throw new Error('down'); return { who: { userId: 'u1', name: 'Ada' }, entries: [], more: false }; } } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   assert.match(a.$('loungeStatus').textContent, /couldn't be read.*Try again/);
   down = false; a.$('loungeStatus').find('button')[0].press(); await tick();
   assert.match(a.$('loungeStatus').textContent, /Nothing here yet/);
 });
 
 test('a sign-in check that fails for a moment does not throw the draft away', async () => {
-  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   a.$('loungeText').value = 'Half a thought';
   a.become({ state: 'checking' }); a.become({ state: 'unknown' }); a.become(ADA); await tick();
   assert.equal(a.$('loungeText').value, 'Half a thought');
@@ -159,37 +161,93 @@ test('a tune is heard on a phone set to silent, and only while it plays', () => 
 test('the Lounge shows a hung picture as itself, other notes as words, and hands the newest to the frame', async () => {
   const squares = blank('paint'); squares[5] = 3;
   const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'Plain words'), note(2, noteFor('paint', squares))], more: false }) } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick();
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
   assert.match(a.$('loungeNotes').textContent, /\[paint\].*Plain words/); assert.doesNotMatch(a.$('loungeNotes').textContent, /https:/);
   assert.deepEqual(a.page.framed, [noteFor('paint', squares), 'Plain words']);
-  const card = a.$('loungeNotes').kids[0]; a.rooms.enter('tune'); a.rooms.enter('home'); await tick();
+  const card = a.$('loungeNotes').kids[0]; a.rooms.enter('tune'); a.rooms.enter('lounge'); await tick();
   assert.equal(a.$('loungeNotes').kids[0], card, 'a card is not rebuilt, so a playing tune keeps its Stop');
 });
 
 test('changing account empties the Lounge and its frame, drops the draft, and ignores the old answer', async () => {
   const slow = later(); let n = 0;
   const a = setup({ notes: { latest: () => (n++ ? slow.p : Promise.resolve({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false })) } });
-  a.rooms.identityChanged(); a.rooms.enter('home'); await tick(); a.$('loungeText').value = 'Ada\'s draft';
-  a.rooms.enter('paint'); a.rooms.enter('home'); a.become({ state: 'visitor' });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); a.$('loungeText').value = 'Ada\'s draft';
+  a.rooms.enter('paint'); a.rooms.enter('lounge'); a.become({ state: 'visitor' });
   slow.yes({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false }); await tick();
   assert.equal(a.$('loungeText').value, ''); assert.equal(a.$('loungeNotes').kids.length, 0); assert.deepEqual(a.page.framed, []);
 });
 
 test('Write a note opens the box for a member, leads a visitor to sign in, and waits while that is being checked', () => {
-  const a = setup(); a.rooms.enter('home'); a.$('loungeWrite').press(); assert.equal(a.$('loungeForm').hidden, false); assert.equal(a.page.asked, 0);
-  const v = setup({ identity: { state: 'visitor' } }); v.rooms.enter('home'); v.$('loungeWrite').press(); assert.equal(v.page.asked, 1);
-  const w = setup({ identity: { state: 'checking' } }); w.$('loungeForm').hidden = true; w.rooms.enter('home'); w.$('loungeWrite').press(); assert.equal(w.page.asked, 0);
-  w.become(ADA); assert.equal(w.$('loungeForm').hidden, false); assert.equal(w.page.asked, 0);
+  const a = setup(); a.rooms.enter('lounge'); a.$('loungeWrite').press(); assert.equal(a.$('loungeCard').dataset.side, 'write'); assert.equal(a.page.asked, 0);
+  const v = setup({ identity: { state: 'visitor' } }); v.rooms.enter('lounge'); v.$('loungeWrite').press(); assert.equal(v.page.asked, 1);
+  const w = setup({ identity: { state: 'checking' } }); w.rooms.enter('lounge'); w.$('loungeWrite').press(); assert.equal(w.page.asked, 0);
+  w.become(ADA); assert.equal(w.$('loungeCard').dataset.side, 'write'); assert.equal(w.page.asked, 0);
 });
 
 const e = (title, extra = {}) => ({ title, when: 'Fri, Jan 8', location: 'Library', link: 'https://example.org/' + title, linkLabel: 'RSVP', ...extra });
 test('the one event is the next CharlestonHacks one, never a past one', () => {
-  assert.deepEqual(eventCard({ status: 'partial', all: [e('Coffee'), e('Past', { recent: true }), e('Hack', { isCharlestonHacks: true })] }), { title: 'Hack', facts: 'Fri, Jan 8, Library', href: 'https://example.org/Hack', label: 'RSVP' });
+  assert.deepEqual(eventCard({ status: 'partial', all: [e('Coffee'), e('Past', { recent: true }), e('Hack', { isCharlestonHacks: true, when: 'Mon, Jan 18 · 5:00 PM EST' })] }), { title: 'Hack', above: 'Monday, January', day: '18', below: '5:00 PM EST', about: 'Library', href: 'https://example.org/Hack', label: 'RSVP' });
+  assert.equal(eventCard({ status: 'ok', all: [e('Camp', { when: 'All weekend' })] }).below, 'All weekend', 'a date it cannot take apart is shown as it is');
   const on = { nearifyUrl: 'https://nearify.org/x', nearifyLabel: 'Check in' };
-  assert.equal(eventCard({ status: 'ok', all: [e('Hack', { ...on, phase: 'during' })] }).href, on.nearifyUrl, 'check-in while it is on');
+  const now = eventCard({ status: 'ok', all: [e('Hack', { ...on, phase: 'during' })] }); assert.equal(now.href, on.nearifyUrl, 'check-in while it is on'); assert.match(now.about, /Happening now/);
   assert.equal(eventCard({ status: 'ok', all: [e('Hack', { ...on, phase: 'before' })] }).label, 'RSVP', 'RSVP before');
-  assert.equal(eventCard({ status: 'ok', all: [e('Past', { recent: true })] }), null); assert.equal(eventCard({ status: 'loading' }), null);
+  assert.match(eventCard({ status: 'ok', all: [e('Past', { recent: true })] }).about, /Nothing is planned/); assert.equal(eventCard({ status: 'loading' }), null);
   assert.match(eventCard({ status: 'ok', all: [e('Hack', { link: '', linkLabel: '' })] }).href, /meetup\.com/, 'an event with no page of its own is still shown');
-  assert.match(eventCard({ status: 'unavailable' }).href, /meetup\.com/, 'a calendar that is down still leads somewhere');
-  const a = setup({ events: { status: 'ok', all: [e('Hack')] } }); a.rooms.render(); assert.match(a.$('homeEvent').textContent, /Meet in person.*Hack.*RSVP/); assert.equal(a.$('homeEvent').hidden, false);
+  const down = eventCard({ status: 'unavailable' }); assert.match(down.about, /couldn't be reached/); assert.match(down.href, /meetup\.com/);
+  const a = setup({ events: { status: 'ok', all: [e('Hack')] } }); a.rooms.render(); assert.equal(a.$('nextTitle').textContent, 'Hack'); assert.match(a.$('homeEvent').textContent, /RSVP/); assert.equal(a.$('homeEvent').hidden, false);
+});
+
+test('the row under the frame has the newest few, without the picture that is in it, and a note there opens the list', async () => {
+  const squares = blank('paint'); squares[5] = 3; const tune = blank('tune'); tune[0] = 1;
+  const a = setup({ notes: { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [1, 2, 3].map((n) => note(n, 'Note ' + n)).concat(note(4, noteFor('tune', tune)), note(5, noteFor('paint', squares)), note(6, 'Newest')), more: false }) } });
+  a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick();
+  assert.match(a.$('loungeStrip').textContent, /^Newest <tune> Note 3 Note 2$/); a.$('loungeStrip').kids[0].press(); assert.equal(a.$('loungeCard').dataset.side, 'list');
+  a.$('loungeAll').press(); assert.equal(a.$('loungeCard').dataset.side, '');
+});
+
+test('Your people are on the map for a member, and leave it with them', async () => {
+  const slow = later(); let n = 0; const list = [{ id: '1', name: 'Grace Hopper', connected: true, teammate: true }, { id: '2', name: 'Linus', teammate: true }];
+  const a = setup({ people: () => (n++ ? slow.p : Promise.resolve({ me: { userId: 'u1' }, projectsOk: false, people: list })) });
+  a.rooms.identityChanged(); a.rooms.enter('people'); await tick();
+  assert.match(a.$('peopleList').textContent, /Grace Hopper: connected, on a project together.*Linus: on a project together/); assert.match(a.$('peopleMap').textContent, /GH/); assert.match(a.$('peopleStatus').textContent, /couldn't be checked/);
+  for (const state of ['checking', 'unknown']) { a.become({ state }); assert.doesNotMatch(a.$('peopleMap').textContent + a.$('peopleList').textContent, /GH|Grace/, `out of sight while ${state}`); }
+  a.become(ADA); assert.match(a.$('peopleMap').textContent, /GH/, 'and back at once when it is still her'); await tick();
+  a.rooms.enter('help'); a.rooms.enter('people'); a.become({ state: 'member', userId: 'u2', name: 'Ben' });
+  slow.yes({ me: { userId: 'u1' }, people: list }); await tick();
+  assert.doesNotMatch(a.$('peopleMap').textContent + a.$('peopleList').textContent, /GH|Grace/);
+  let read = 0; const v = setup({ identity: { state: 'visitor' }, people: async () => { read += 1; return null; } }); v.rooms.identityChanged(); v.rooms.enter('people'); await tick(); assert.equal(read, 0); assert.match(v.$('peopleMap').textContent, /You/);
+});
+
+test('Lend a hand shows one need at a time, and says when it could not ask', () => {
+  const need = (title) => ({ title, summary: 'Why', organization: 'Org', capabilities: ['web'], actionLabel: 'Help', actionUrl: 'https://example.org/' });
+  const a = setup({ needs: { status: 'ok', items: [need('One'), need('Two')] } }); a.rooms.render();
+  assert.equal(a.$('helpTitle').textContent, 'One'); a.$('helpNext').press(); assert.equal(a.$('helpTitle').textContent, 'Two'); a.$('helpNext').press(); assert.equal(a.$('helpTitle').textContent, 'One', 'and round again');
+  const none = setup({ needs: { status: 'ok', items: [] } }); none.rooms.render(); assert.match(none.$('helpTitle').textContent, /Nobody has asked/); assert.equal(none.$('helpGo').hidden, true);
+  const down = setup({ needs: { status: 'unavailable', items: [] } }); down.rooms.render(); assert.match(down.$('helpTitle').textContent, /couldn't be reached/);
+});
+
+test('a need that only links to our front page becomes an email about that need', () => {
+  const n = (actionUrl) => needAction({ title: 'More & better', actionLabel: 'Learn more', actionUrl });
+  for (const u of ['https://charlestonhacks.com/', 'https://www.charlestonhacks.com/index.html']) assert.deepEqual(n(u), { label: 'I can help', href: 'mailto:hello@charlestonhacks.com?subject=I%20can%20help%3A%20More%20%26%20better' });
+  for (const u of ['https://charlestonhacks.com/news.html', 'https://charlestonhacks.com/#join', 'https://example.org/']) assert.deepEqual(n(u), { label: 'Learn more', href: u, outside: true });
+});
+
+test('a newsletter is copied as plain text, headings and safe links only', () => {
+  const t = (v) => ({ nodeType: 3, textContent: v }); const n = (tagName, kids = [], href) => ({ nodeType: 1, tagName, childNodes: kids, getAttribute: () => href || null });
+  const doc = { createElement: (x) => new Node(x) };
+  const out = copyText(doc, [n('P', [t('Read '), n('A', [t('this')], 'https://example.org/'), n('A', [t('not')], 'javascript:alert(1)')]), n('SCRIPT', [t('bad()')]), n('SECTION', [n('H3', [t('Next')])])]);
+  assert.deepEqual(out.map((x) => x.tag), ['p', 'h3']); assert.match(out[0].textContent, /Read\s+this\s+not/); assert.equal(out[0].find('a').length, 1); assert.equal(out[0].find('a')[0].href, 'https://example.org/');
+});
+
+test('newsletters that cannot be reached say so and can be tried again', async () => {
+  let n = 0; const a = setup({ pages: async () => { n += 1; throw new Error('down'); } });
+  a.rooms.enter('news'); await tick(); assert.match(a.$('newsStatus').textContent, /couldn't be reached/); a.$('newsStatus').find('button')[0].press(); await tick(); assert.equal(n, 2);
+});
+
+test('the map keeps everyone on the board, apart from each other', () => {
+  for (const n of [1, 2, 10, 11, 24, 200]) {
+    const at = places(n); assert.equal(at.length, Math.min(n, ON_MAP)); const r = at.length > 10 ? 13 : 20;
+    for (const p of at) assert.ok(p.x >= r && p.x <= 300 - r && p.y >= r && p.y <= 330 - r, `${n} people: on the board`);
+    at.forEach((p, i) => at.slice(i + 1).forEach((q) => assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > r * 2, `${n} people: not on top of each other`)));
+  }
 });

@@ -19,74 +19,110 @@
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="preload" href="/clubhouse/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/clubhouse/fonts/limelight-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/clubhouse/clubhouse.css?v=20261228h">
   <link rel="stylesheet" href="/clubhouse/home.css?v=20261228h">
 </head>
 <body class="at-home">
   <a class="skip sr-focus" href="#cmd">Skip to the command line</a>
   <div id="home">
-    <main class="home-page" data-home-page="home">
+    <main class="home-page" data-home-page="deck">
       <div class="home-head">
-        <h1 tabindex="-1">The Clubhouse</h1>
+        <img src="/images/charlestonhackslogo.svg" alt="CharlestonHacks" width="130" height="44">
         <a id="homeAccount" class="home-account" href="#account" hidden><span id="homeAccountText">Sign in</span></a>
       </div>
       <p id="homeProblem" class="home-problem" role="status" hidden>Some of the Clubhouse couldn't start in this browser. Please reload the page, or visit <a href="/bbs.html">the community board</a>.</p>
-      <a id="homeFrame" class="home-frame" href="#paint" aria-label="Paint something for the Lounge"><svg aria-hidden="true" viewBox="0 -12 176 112" shape-rendering="crispEdges" preserveAspectRatio="xMidYMax meet"><rect x="-400" y="-60" width="976" height="150" fill="#4a2712"/><rect x="-400" y="90" width="976" height="14" fill="#3b2110"/><rect x="8" y="62" width="46" height="20" fill="#2f8f86"/><rect x="8" y="50" width="8" height="32" fill="#1f625c"/><rect x="46" y="58" width="8" height="24" fill="#1f625c"/><rect x="16" y="56" width="30" height="8" fill="#1f625c"/><rect x="122" y="62" width="46" height="20" fill="#2f8f86"/><rect x="160" y="50" width="8" height="32" fill="#1f625c"/><rect x="122" y="58" width="8" height="24" fill="#1f625c"/><rect x="130" y="56" width="30" height="8" fill="#1f625c"/><rect x="12" y="82" width="4" height="8" fill="#1e1208"/><rect x="48" y="82" width="4" height="8" fill="#1e1208"/><rect x="126" y="82" width="4" height="8" fill="#1e1208"/><rect x="162" y="82" width="4" height="8" fill="#1e1208"/><rect x="74" y="76" width="28" height="4" fill="#a8662e"/><rect x="78" y="80" width="4" height="10" fill="#7a4820"/><rect x="94" y="80" width="4" height="10" fill="#7a4820"/><rect x="84" y="66" width="8" height="10" fill="#ffe2a8"/><rect x="92" y="68" width="3" height="5" fill="#ffe2a8"/><rect x="30" y="-80" width="1" height="100" fill="#1e1208"/><rect x="24" y="20" width="13" height="5" fill="#ffb347"/><rect x="27" y="25" width="7" height="2" fill="#ffe2a8"/><rect x="145" y="-80" width="1" height="100" fill="#1e1208"/><rect x="139" y="20" width="13" height="5" fill="#ffb347"/><rect x="142" y="25" width="7" height="2" fill="#ffe2a8"/><rect x="60" y="-6" width="56" height="56" fill="#8a4f22"/><rect x="62" y="-4" width="52" height="52" fill="#c08a4a"/><rect x="64" y="-2" width="48" height="48" fill="#1e1208"/><g id="homeFrameArt" transform="translate(64 -2) scale(4)"></g></svg></a>
-      <p id="homeCaption" class="home-caption" role="status"></p>
-      <h2>Leave something for someone.</h2>
-      <nav class="home-make" aria-label="Leave something">
-        <a href="#paint" data-home-count="play_mural">Paint</a>
-        <a href="#tune" data-home-count="play_sound_lab">Make a tune</a>
-      </nav>
-      <button id="loungeWrite" type="button" class="room-second" data-home-count="home_guestbook">Write a note</button>
-      <div class="home-write" data-room-member hidden>
-      <form id="loungeForm" hidden>
-        <label for="loungeText">Your note. Every member can read it.</label>
-        <textarea id="loungeText" rows="4"></textarea>
-        <p id="loungeLeft" aria-live="polite"></p>
-        <div class="room-pair"><button id="loungePost" type="submit" class="room-main" disabled>Post it</button><button id="loungeCancel" type="button" class="room-second">Not now</button></div>
-      </form>
-      <p id="loungeStatus" role="status" hidden></p>
-      </div>
-      <a id="homeEvent" class="home-event" href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer" data-home-count="home_event" hidden></a>
-      <div data-room-member hidden>
-        <ul id="loungeNotes" class="lefts" aria-label="What people left, newest first"></ul>
-        <button id="loungeMore" type="button" class="room-second" hidden>See more</button>
-      </div>
-      <p data-room-signin hidden class="home-caption"><a class="room-link" href="#account">Sign in to see what people left</a></p>
-      <p data-room-profile hidden>To see what people left, <a href="/clubhouse/innovation-engine.html">finish your member profile</a>.</p>
-      <div id="homeAsk" class="home-ask" role="group" aria-label="Anonymous counts" hidden><p>May we count what gets used? It's anonymous. <a href="#account">Details</a></p><button type="button" data-usage="yes">Yes</button><button type="button" data-usage="no">No thanks</button></div>
-      <noscript><p>The Clubhouse needs JavaScript. Meanwhile: <a href="/bbs.html">the community board</a> and <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
-    </main>
-    <main class="home-page narrow" data-home-page="paint" hidden>
-      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
-      <h1 tabindex="-1">Paint</h1>
-      <div data-room-live>
-        <p id="paintIdea"></p>
+      <div id="deck" role="group" aria-label="The deck">
+        <section class="card" data-card="home"><h1 class="sr" tabindex="-1">The Clubhouse</h1><button type="button" class="cover" data-go="lounge" aria-label="Open the deck"><img src="/clubhouse/deck-cover.webp" alt="" width="720" height="1043" draggable="false"></button></section>
+        <section class="card face" data-card="lounge" id="loungeCard"><div class="in">
+        <h2 tabindex="-1">The Lounge</h2>
+        <a id="homeFrame" class="oval" href="#paint" aria-label="Paint something for the Lounge"><svg aria-hidden="true" viewBox="0 0 76 84" preserveAspectRatio="xMidYMid slice"><rect width="76" height="84" fill="#3c1f12"></rect><path d="M0 68h76v16H0z" fill="#241208"></path><path d="M38 0L8 68h60z" fill="#ffb23e" opacity=".11"></path><rect x="16.5" y="13" width="46" height="46" opacity=".33"></rect><rect x="15" y="11" width="46" height="46" fill="#e6c48a"></rect><rect x="17" y="13" width="42" height="42" fill="#8a5f2e"></rect><rect x="18.5" y="14.5" width="39" height="39" fill="#0d0a08"></rect><g id="homeFrameArt" shape-rendering="crispEdges" transform="translate(20 16) scale(3)"></g><path d="M2 84V67q0-5 5-5h6q4 0 4 5v4h42v-4q0-5 4-5h6q5 0 5 5v17z" fill="#2f8f86"></path><path d="M17 71h42v7H17z" fill="#1f625c"></path></svg></a>
+        <p id="loungeStatus" role="status" hidden></p>
+        <p id="homeCaption" role="status"></p>
+        <div id="loungeStrip" data-room-member hidden></div>
+        <div id="loungeWall" class="page" data-room-member hidden><ul id="loungeNotes" aria-label="What people left, newest first"></ul><button id="loungeMore" type="button" class="go thin" hidden>See more</button></div>
+        <form id="loungeForm" class="page">
+          <label for="loungeText">Your note. Every member can read it.</label>
+          <textarea id="loungeText"></textarea>
+          <p id="loungeLeft" aria-live="polite"></p>
+          <div class="row"><button id="loungeCancel" type="button" class="go thin">Not now</button><button id="loungePost" type="submit" class="go" disabled>Post it</button></div>
+        </form>
+        <div class="grow"></div>
+        <div id="loungeDo" class="row" data-room-member hidden><button id="loungeAll" type="button" class="go thin" hidden>See all</button><button id="loungeWrite" type="button" class="go" data-home-count="home_guestbook">Write a note</button></div>
+        <a data-room-signin hidden class="go one" href="#account">Sign in to come in</a>
+        <a data-room-profile hidden class="go one" href="/clubhouse/innovation-engine.html">Finish your profile</a>
+        </div></section>
+        <section class="card face" data-card="paint" id="paintCard"><div class="in">
+        <h2 tabindex="-1">Paint</h2>
+        <div class="live" data-room-live>
         <div id="paintGrid" class="grid paint-grid" role="group" aria-label="Your picture, 12 by 12"></div>
         <div id="paintPots" class="pots" role="group" aria-label="Colors"></div>
-        <div class="room-pair small"><button id="paintUndo" type="button" class="room-second" disabled>Undo</button><button id="paintClear" type="button" class="room-second" disabled>Start over</button></div>
-        <p id="paintStatus" role="status" hidden></p>
-        <button id="paintHang" type="button" class="room-main" data-room-member hidden disabled>Hang it in the Lounge</button>
-        <button id="paintSend" type="button" class="room-second" disabled>Send it to a friend</button>
-        <p data-room-signin hidden><a class="room-link" href="#account">Sign in to hang it in the Lounge</a></p>
-      </div>
-      <p data-room-failed hidden>This couldn't start in this browser. Please reload the page.</p>
-    </main>
-    <main class="home-page narrow" data-home-page="tune" hidden>
-      <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
-      <h1 tabindex="-1">Make a tune</h1>
-      <div data-room-live>
-        <p id="tuneIdea"></p>
+        <div class="row"><button id="paintUndo" type="button" class="icon" aria-label="Undo" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"></path></svg></button><button id="paintClear" type="button" class="icon" aria-label="Start over" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button><button id="paintSend" type="button" class="icon" aria-label="Send it to a friend" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"></path></svg></button><button id="paintHang" type="button" class="go" data-home-count="play_mural" disabled>Hang it</button></div>
+        <p id="paintStatus" class="said" role="status" hidden></p>
+        <p id="paintIdea" class="said"></p>
+        </div>
+        <p data-room-failed hidden>This couldn't start in this browser. Please reload the page.</p>
+        </div></section>
+        <section class="card face" data-card="tune" id="tuneCard"><div class="in">
+        <h2 tabindex="-1">Make a tune</h2>
+        <div class="live" data-room-live>
         <div id="tuneGrid" class="grid tune-grid" role="group" aria-label="Your tune: eight sounds down, eight steps across"></div>
-        <div class="room-pair small"><button id="tuneUndo" type="button" class="room-second" disabled>Undo</button><button id="tuneClear" type="button" class="room-second" disabled>Start over</button></div>
-        <p id="tuneStatus" role="status" hidden></p>
-        <button id="tunePlay" type="button" class="room-main" disabled>Play</button>
-        <button id="tuneHang" type="button" class="room-main" data-room-member hidden disabled>Hang it in the Lounge</button>
-        <button id="tuneSend" type="button" class="room-second" disabled>Send it to a friend</button>
-        <p data-room-signin hidden><a class="room-link" href="#account">Sign in to hang it in the Lounge</a></p>
+        <div class="row"><button id="tuneUndo" type="button" class="icon" aria-label="Undo" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"></path></svg></button><button id="tuneClear" type="button" class="icon" aria-label="Start over" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button><button id="tuneSend" type="button" class="icon" aria-label="Send it to a friend" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"></path></svg></button><button id="tunePlay" type="button" class="go thin" disabled>Play</button></div>
+        <div class="row"><button id="tuneHang" type="button" class="go" data-home-count="play_sound_lab" disabled>Hang it</button></div>
+        <p id="tuneStatus" class="said" role="status" hidden></p>
+        <p id="tuneIdea" class="said"></p>
+        </div>
+        <p data-room-failed hidden>This couldn't start in this browser. Please reload the page.</p>
+        </div></section>
+        <section class="card face" data-card="next" id="nextCard"><div class="in">
+        <h2 id="nextTitle" tabindex="-1">Meet in person</h2>
+        <div class="grow"></div>
+        <p id="nextDate" class="date"></p>
+        <div class="grow"></div>
+        <p id="nextAbout" class="note">Checking the calendar…</p>
+        <div class="grow"></div>
+        <a id="homeEvent" class="go one" href="https://www.meetup.com/charlestonhacks/" target="_blank" rel="noopener noreferrer" data-home-count="home_event" hidden></a>
+        </div></section>
+        <section class="card face" data-card="people" id="peopleCard"><div class="in">
+        <h2 tabindex="-1">Your people</h2>
+        <div id="peopleMap" class="oval"></div>
+        <ul id="peopleList" class="sr" aria-label="Your people"></ul>
+        <p id="peopleSaid" role="status"></p>
+        <p id="peopleStatus" role="status" hidden></p>
+        <div class="grow"></div>
+        <a data-room-member hidden class="go one" href="/clubhouse/innovation-engine.html" data-home-count="home_roof">Meet someone</a>
+        <a data-room-signin hidden class="go one" href="#account">Sign in to see them</a>
+        <a data-room-profile hidden class="go one" href="/clubhouse/innovation-engine.html">Finish your profile</a>
+        </div></section>
+        <section class="card face" data-card="help" id="helpCard"><div class="in">
+        <h2 tabindex="-1">Lend a hand</h2>
+        <div class="oval low"><svg aria-hidden="true" viewBox="0 0 76 84" preserveAspectRatio="xMidYMid slice"><rect width="76" height="84" fill="#10203a"/><path d="M0 60h76v24H0z" fill="#5b3a1a"/><path d="M0 60h76v2H0z" fill="#8a5a2b"/><g fill="#d9d4c6"><path d="M17 60V34h6v26z"/><path d="M13 34c0-9 5-12 7-12v8h0v-8c3 0 7 3 7 12z" fill="#b9c4cf"/></g><path d="M33 60l4-30h4l4 30z" fill="#ffb23e"/><path d="M37 30l2-8 2 8z" fill="#fdf0d5"/><rect x="52" y="30" width="5" height="30" fill="#8a5a2b"/><rect x="46" y="22" width="18" height="10" rx="1.5" fill="#4aa3df"/></svg></div>
+        <p id="helpTitle" class="note">Checking who needs a hand…</p>
+        <p id="helpAbout" class="about"></p>
+        <div class="grow"></div>
+        <div class="row"><button id="helpNext" type="button" class="go thin" hidden>Another</button><a id="helpGo" class="go" href="mailto:hello@charlestonhacks.com" rel="noopener noreferrer" data-home-count="home_build" hidden></a></div>
+        </div></section>
+        <section class="card face" data-card="news" id="newsCard"><div class="in">
+        <h2 tabindex="-1">The news</h2>
+        <div class="oval low"><svg aria-hidden="true" viewBox="0 0 76 84" preserveAspectRatio="xMidYMid slice"><rect width="76" height="84" fill="#14263f"/><g transform="rotate(-7 38 42)"><path d="M17 17h42v52H17z" fill="#00000066" transform="translate(2 2.5)"/><path d="M17 17h42v52H17z" fill="#fdf0d5"/><path d="M21 21h34v6H21z" fill="#1a0f02"/><path d="M21 31h16v15H21z" fill="#4aa3df"/><path d="M21 46l6-8 4 5 3-3 3 6z" fill="#14263f"/><g stroke="#a88f68" stroke-width="1.3"><path d="M40 32h15M40 36h15M40 40h15M40 44h11M21 51h34M21 55h34M21 59h34M21 63h22"/></g></g></svg></div>
+        <p id="newsTitle" class="note"></p>
+        <p id="newsDate"></p>
+        <p id="newsStatus" role="status" hidden></p>
+        <div id="newsText" class="page" tabindex="0" role="region" aria-label="The newsletter"></div>
+        <div class="grow"></div>
+        <div class="row"><button id="newsNext" type="button" class="go thin" hidden>Older</button><button id="newsRead" type="button" class="go" data-home-count="home_news" hidden>Read it</button></div>
+        </div></section>
+        <section class="card face" data-card="adventure" id="adventureCard"><div class="in">
+        <h2 tabindex="-1">An adventure</h2>
+        <div class="oval"><svg aria-hidden="true" viewBox="0 0 76 84" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="n" x2="0" y2="1"><stop stop-color="#0b1740"/><stop offset="1" stop-color="#3c4f8f"/></linearGradient></defs><rect width="76" height="84" fill="url(#n)"/><circle cx="54" cy="20" r="7" fill="#fdf0d5"/><circle cx="57" cy="18" r="6" fill="#16245a"/><path d="M0 84V58l14-6 12 5 18-9 32 12v24z" fill="#0a1029"/><path d="M26 62V38l12-11 12 11v24z" fill="#05070f"/><path d="M23 40l15-15 15 15-3 1-12-11-12 11z" fill="#b98f56"/><path d="M34 62V50a4 4 0 018 0v12z" fill="#ffb23e"/><path d="M30 42h4v4h-4zM42 42h4v4h-4z" fill="#ffb23e"/><path d="M34 62h8l9 22H25z" fill="#ffb23e55"/></svg></div>
+        <p>A story you type your way through.</p>
+        <div class="grow"></div>
+        <a class="go one" href="#play" data-home-count="play_adventure">Knock on the door</a>
+        </div></section>
       </div>
-      <p data-room-failed hidden>This couldn't start in this browser. Please reload the page.</p>
+      <nav class="deck-nav" aria-label="Cards"><button id="deckBack" type="button" aria-label="Previous card"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button><div id="deckDots"><button type="button" data-go="home" aria-label="Cover"></button><button type="button" data-go="lounge" aria-label="The Lounge"></button><button type="button" data-go="paint" aria-label="Paint"></button><button type="button" data-go="tune" aria-label="Make a tune"></button><button type="button" data-go="next" aria-label="Next event"></button><button type="button" data-go="people" aria-label="Your people"></button><button type="button" data-go="help" aria-label="Lend a hand"></button><button type="button" data-go="news" aria-label="The news"></button><button type="button" data-go="adventure" aria-label="An adventure"></button></div><button id="deckNext" type="button" aria-label="Next card"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button></nav>
+      <div id="homeAsk" class="home-ask" role="group" aria-label="Anonymous counts" hidden><p>May we count what gets used? It's anonymous. <a href="#account">Details</a></p><button type="button" data-usage="yes">Yes</button><button type="button" data-usage="no">No thanks</button></div>
+      <noscript><p>The Clubhouse needs JavaScript. Meanwhile: <a href="/bbs.html">the community board</a> and <a href="https://www.meetup.com/charlestonhacks/">events on Meetup</a>.</p></noscript>
     </main>
     <main class="home-page narrow" data-home-page="account" hidden>
       <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
