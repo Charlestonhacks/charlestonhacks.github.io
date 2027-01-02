@@ -79,6 +79,11 @@
           <p data-room-profile hidden>Your account needs an active member profile first. <a href="/clubhouse/innovation-engine.html">Finish it in Innovation Engine</a></p>
         </div>
         <div data-room-member hidden>
+          <section class="radio" aria-label="Clubhouse Radio">
+            <button id="radioPlay" type="button" class="room-main" hidden>Play Clubhouse Radio</button>
+            <p id="radioNow" class="room-by" aria-live="polite"></p>
+            <a id="radioMake" class="room-second" href="#tune" hidden>Make a tune</a>
+          </section>
           <ul id="loungeNotes" class="room-list" aria-label="Notes, newest first"></ul>
           <p id="loungeStatus" role="status" hidden></p>
           <button id="loungeWrite" type="button" class="room-main" hidden>Write a note</button>
@@ -267,6 +272,7 @@
         <div class="home-auth"><button id="usageYes" type="button" data-usage="yes" hidden>Allow anonymous counts</button><button id="usageNo" type="button" data-usage="no" hidden>No thanks</button></div>
         <button id="usageTest" type="button" class="room-link" aria-pressed="false">Testing mode</button></section>
     </main>
+    <div id="radioBar" class="radio-bar" role="group" aria-label="Clubhouse Radio" hidden><a href="#lounge" id="radioBarNow">Clubhouse Radio</a><button id="radioBarStop" type="button">Stop</button></div>
   </div>
   <div id="app">
     <main id="crt" aria-label="The Clubhouse text adventure">

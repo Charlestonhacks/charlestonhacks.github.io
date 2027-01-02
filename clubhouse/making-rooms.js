@@ -6,13 +6,15 @@
  * Nothing leaves this browser until someone presses Hang or Send. What you're making stays in this tab
  * (sessionStorage), so signing in to hang it doesn't lose it.
  */
-import { SIZE, COLORS, STEPS, SOUNDS, blank, isBlank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer } from './making.js?v=20261228h';
+import { SIZE, COLORS, STEPS, SOUNDS, blank, isBlank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, createStation } from './making.js?v=20261228h';
 import { postProblem } from './guestbook.js?v=20261228h';
 import { Stale } from './workshop.js?v=20261228h';
 
 const NS = 'http://www.w3.org/2000/svg';
 const WALL = 6; // other people's pieces shown in a room
 const KEEP = 30; // steps of Undo
+const ON_AIR = 24; // tunes in a lap of the radio
+const PAGES = 4; // and how many pages of notes to look through for them
 
 export function createMaking({ doc = document, win = window, identity, notes, onEvent = () => {}, player = createPlayer({ win }) }) {
   const $ = (id) => doc.getElementById(id);
@@ -188,14 +190,55 @@ export function createMaking({ doc = document, win = window, identity, notes, on
   // A tune can be left on in the background: it goes on when the page is out of sight, if the browser allows it.
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) player.wake(); });
 
-  let room = null;
+  /* ---- Clubhouse Radio: every member's tune, back to back, while you do something else here */
+  let room = null; let onAir = false; let tunes = []; let lap = 0; let station = null;
+  async function gather() {
+    if (!member()) return;
+    const at = (lap += 1); const found = new Map();
+    try {
+      let page = await notes.latest();
+      for (let i = 1; page; i += 1) {
+        for (const n of [...page.entries].reverse()) { const p = pieceIn(n.text); if (p?.kind === 'tune' && !found.has(p.code)) found.set(p.code, { squares: p.squares, by: n.mine ? 'you' : n.name }); }
+        if (!page.more || !page.entries.length || found.size >= ON_AIR || i >= PAGES || at !== lap) break;
+        page = await notes.older(page.entries[0]);
+      }
+      if (at !== lap || !page) return;
+      tunes = [...found.values()].slice(0, ON_AIR); if (!tunes.length && onAir) player.stop(); dial();
+    } catch (_) { /* what was found before still plays */ }
+  }
+  function dial(song = null) {
+    $('radioPlay').hidden = !tunes.length; $('radioMake').hidden = !!tunes.length;
+    $('radioPlay').textContent = onAir ? 'Stop' : 'Play Clubhouse Radio';
+    const by = song && `Now: a tune by ${song.by}`;
+    if (by || !onAir) $('radioNow').textContent = by || (tunes.length ? `${tunes.length === 1 ? 'One tune' : `${tunes.length} tunes`} by members, back to back` : 'No tunes yet. Yours could open the station.');
+    if (by) $('radioBarNow').textContent = by;
+    $('radioBar').hidden = !onAir || room === 'lounge';
+  }
+  $('radioPlay').addEventListener('click', () => {
+    if (onAir) { player.stop(); return; }
+    if (!tunes.length) return;
+    let heard = null;
+    station = createStation(() => { const now = tunes; if (onAir) gather(); return now; });
+    const ok = player.play((step) => station.at(step).squares, { title: 'Clubhouse Radio', onStep: (column, step) => {
+      if (column < 0) { onAir = false; dial(); return; }
+      const song = station.was(step); if (song && song !== heard) { heard = song; dial(song); }
+    } });
+    if (ok) { onAir = true; dial(); } else $('radioNow').textContent = 'This browser can\'t play sound here.';
+  });
+  $('radioBarStop').addEventListener('click', () => player.stop());
+
   // A link to another piece, opened while already in that room.
   win.addEventListener('hashchange', () => { if (pieceAt(win.location.hash)?.kind === room) (room === 'paint' ? paint : tune).enter(); });
   return {
     hung,
-    enter(next) { player.stop(); room = next; if (next === 'paint') paint.enter(); else if (next === 'tune') tune.enter(); },
+    enter(next) {
+      // The radio goes on from room to room; games and the tune maker have sound of their own.
+      if (!onAir || next === 'tune' || next === 'play') player.stop();
+      room = next; dial(); if (next === 'lounge') gather();
+      if (next === 'paint') paint.enter(); else if (next === 'tune') tune.enter();
+    },
     /** Who is here changed: show their wall, or none. */
-    identityChanged() { if (room === 'paint') paint.wall(); else if (room === 'tune') tune.wall(); },
-    forget() { paint.forget(); tune.forget(); },
+    identityChanged() { if (room === 'lounge') gather(); if (room === 'paint') paint.wall(); else if (room === 'tune') tune.wall(); },
+    forget() { lap += 1; if (onAir) player.stop(); tunes = []; dial(); paint.forget(); tune.forget(); },
   };
 }

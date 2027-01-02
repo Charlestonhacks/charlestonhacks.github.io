@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRooms, needAction, copyText } from '../clubhouse/rooms.js';
-import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, mood, isLate, STEPS, BAND, SOUNDS } from '../clubhouse/making.js';
+import { KINDS, COLORS, SIZE, blank, encode, decode, linkTo, noteFor, pieceIn, pieceAt, ideaFor, createPlayer, createStation, SONG, mood, isLate, STEPS, BAND, SOUNDS } from '../clubhouse/making.js';
 import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
@@ -183,6 +183,13 @@ test('a tune left on works further ahead when out of sight, and never rushes to 
   p.play(() => squares); const near = count(); win.document.hidden = true; const far = count(); assert.ok(far > near * 8, `${near} then ${far}`);
   win.document.hidden = false; ctx.currentTime = 600; assert.ok(count() <= near * 2, 'ten minutes asleep is not ten minutes of notes at once');
   ctx.state = 'interrupted'; ctx.wakes = true; await p.wake(); assert.equal(p.playing(), true); ctx.state = 'interrupted'; ctx.wakes = false; await p.wake(); assert.equal(p.playing(), false, 'if it cannot start again, Play says so');
+});
+
+test('the radio plays each tune for eight bars, and takes a fresh list every lap', () => {
+  let list = ['a', 'b']; let asked = 0; const s = createStation(() => { asked += 1; return list; }); const hour = (songs) => songs.map((n) => s.at(n * SONG + 5));
+  assert.deepEqual(hour([0, 1]), ['a', 'b']); assert.equal(asked, 1); list = ['new', 'a', 'b'];
+  assert.deepEqual(hour([2, 3, 4, 5]), ['new', 'a', 'b', 'new']); assert.equal(asked, 3); list = ['a'];
+  assert.deepEqual(hour([6, 7, 8, 9]), ['a', 'b', 'a', 'a'], 'a removed tune is gone by the next lap'); assert.equal(s.was(9 * SONG), 'a'); assert.equal(s.was(2 * SONG), undefined);
 });
 
 test('a tune is heard on a phone set to silent, and only while it plays', () => {
