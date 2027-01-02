@@ -270,6 +270,7 @@ export function createRooms({
 
   /* ---------------- Your people */
   const YOURS = 'Who you\'ve met, and who you build with.';
+  let circle = [];
   function drawPeople(list) {
     $('peopleMap').replaceChildren(yarnMap(doc, list, { initials, onPick: (i) => { $('peopleSaid').textContent = list[i].name; } }));
     $('peopleList').replaceChildren(...list.map((p) => el('li', { textContent: `${p.name}: ${p.connected && p.teammate ? 'connected, on a project together' : p.connected ? 'connected' : 'on a project together'}` })));
@@ -280,7 +281,7 @@ export function createRooms({
     read: () => people().then((r) => (r && r.me.userId === identity().userId ? r : null)),
     draw(r) {
       if (!member()) return; // sign-in came into doubt while this was being read
-      drawPeople(r.people);
+      circle = r.people; drawPeople(circle);
       if (!r.people.length) $('peopleSaid').textContent = 'Nobody here yet. Come to an event and meet someone.';
       if (r.projectsOk === false) say('peopleStatus', 'Project teammates couldn\'t be checked.', yours.load);
     },
@@ -297,7 +298,7 @@ export function createRooms({
     era += 1; notes.reset(); making.forget();
     entries = []; more = false; who = null; all = false; posting = false; older = false; landed = []; start = null; news = ''; wants = false; cards.clear();
     $('loungeText').value = ''; wall(false); $('loungeAll').hidden = true; $('loungeMore').hidden = true; tiles.clear();
-    $('loungeNotes').replaceChildren(); $('loungeStrip').replaceChildren(); making.frame([]); lounge.forget(); yours.forget(); drawPeople([]); counter();
+    $('loungeNotes').replaceChildren(); $('loungeStrip').replaceChildren(); making.frame([]); lounge.forget(); yours.forget(); circle = []; drawPeople([]); counter();
   }
   let wants = false; // pressed Write a note before we knew who they are
   function write() {
@@ -310,11 +311,13 @@ export function createRooms({
   function identityChanged() {
     const state = identity().state; const pressed = wants;
     gates();
+    if (!member()) { making.frame([]); drawPeople([]); } // put away while membership is in question, not thrown away
     if (state === 'checking') return;
     wants = false;
-    if (state === 'unknown') { making.frame([]); wall(false); drawPeople([]); return; } // couldn't be checked: put away, not thrown away
+    if (state === 'unknown') { wall(false); return; } // couldn't be checked
     const now = account();
     if (seen !== undefined && seen !== now) forget();
+    else if (member()) { if (entries.length) drawNotes(); if (circle.length) drawPeople(circle); }
     seen = now; fill(); if (pressed && room === 'lounge') write();
   }
 

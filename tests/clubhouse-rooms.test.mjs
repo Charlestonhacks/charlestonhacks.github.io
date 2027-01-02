@@ -210,6 +210,8 @@ test('Your people are on the map for a member, and leave it with them', async ()
   const a = setup({ people: () => (n++ ? slow.p : Promise.resolve({ me: { userId: 'u1' }, projectsOk: false, people: list })) });
   a.rooms.identityChanged(); a.rooms.enter('people'); await tick();
   assert.match(a.$('peopleList').textContent, /Grace Hopper: connected, on a project together.*Linus: on a project together/); assert.match(a.$('peopleMap').textContent, /GH/); assert.match(a.$('peopleStatus').textContent, /couldn't be checked/);
+  for (const state of ['checking', 'unknown']) { a.become({ state }); assert.doesNotMatch(a.$('peopleMap').textContent + a.$('peopleList').textContent, /GH|Grace/, `out of sight while ${state}`); }
+  a.become(ADA); assert.match(a.$('peopleMap').textContent, /GH/, 'and back at once when it is still her'); await tick();
   a.rooms.enter('help'); a.rooms.enter('people'); a.become({ state: 'member', userId: 'u2', name: 'Ben' });
   slow.yes({ me: { userId: 'u1' }, people: list }); await tick();
   assert.doesNotMatch(a.$('peopleMap').textContent + a.$('peopleList').textContent, /GH|Grace/);
