@@ -2,7 +2,7 @@
 --
 -- It returns only what kind each piece is and its code (the squares). No names, dates, ids or accounts, and
 -- no written notes: a message counts only if it is exactly the sentence the Clubhouse posts when a piece is
--- hung, with nothing added. Pieces a moderator deletes, and those of disabled members, are gone at once.
+-- hung, with nothing added, and its code is a real piece (not blank; clubhouse/making.js has the format). Pieces a moderator deletes, and those of disabled members, are gone at once.
 -- It adds no table, changes no data and leaves the existing rules for reading and posting as they are.
 --
 -- To undo it:  DROP FUNCTION public.clubhouse_art();
@@ -17,8 +17,8 @@ AS $function$
   FROM public.bbs_messages AS m
   CROSS JOIN LATERAL (
     SELECT COALESCE(
-      regexp_match(m.text, '^I painted this in the Clubhouse: https://charlestonhacks\.com/clubhouse/#(paint)=([A-Za-z0-9_-]{72})$'),
-      regexp_match(m.text, '^I made this tune in the Clubhouse: https://charlestonhacks\.com/clubhouse/#(tune)=([A-Za-z0-9_-]{11})$')
+      regexp_match(m.text, '^I painted this in the Clubhouse: https://charlestonhacks\.com/clubhouse/#(paint)=((?!A+$)[A-Za-z0-9_-]{72})$'),
+      regexp_match(m.text, '^I made this tune in the Clubhouse: https://charlestonhacks\.com/clubhouse/#(tune)=((?!A+$)[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048])$')
     ) AS piece
   ) AS p
   WHERE p.piece IS NOT NULL
