@@ -247,6 +247,13 @@ def main():
         check(page.locator('#homeSignin').is_visible() and page.evaluate("sessionStorage.getItem('ch:clubhouse:making:tune')") == 'gAAAAAAAAAA', 'hanging it asks them to sign in, and keeps it meanwhile')
         ctx.close()
 
+        # Signed in, but without a member profile: hanging says what is missing instead of asking to sign in again.
+        ctx, page, errors, _ = cp.page_for(b, {**MEMBER, 'tables': {**MEMBER['tables'], 'community': None}}, events=EVENTS, mobile=True)
+        page.goto('about:blank'); page.goto(URL + '#paint'); page.wait_for_timeout(900)
+        page.locator('#paintGrid .cell').nth(5).click(); page.locator('#paintHang').click(); page.wait_for_timeout(200)
+        check(page.url.endswith('#paint') and page.locator('#paintStatus a', has_text='finish your profile').is_visible() and not gp.writes(page), 'someone without a profile is led to finish it')
+        ctx.close()
+
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
         page.set_viewport_size({'width': 320, 'height': 568})

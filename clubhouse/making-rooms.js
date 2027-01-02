@@ -121,6 +121,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     });
     $(kind + 'Hang').addEventListener('click', async () => {
       if (busy || isBlank(squares) || !identity().state || identity().state === 'checking') return;
+      if (['no-profile', 'disabled'].includes(identity().state)) { told('You\'re signed in. To hang it,', el('a', { href: '/clubhouse/innovation-engine.html', textContent: 'finish your profile' })); return; }
       if (!member()) { onSignIn(); return; } // the piece waits here, in this tab
       const note = noteFor(kind, squares); // the piece as it is now, whatever happens to the grid meanwhile
       const at = era; busy = true; show(); told('Hanging it up…');
