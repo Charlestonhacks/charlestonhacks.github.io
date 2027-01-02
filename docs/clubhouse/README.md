@@ -19,10 +19,10 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 | Room | Inside it | Opens elsewhere (↗) |
 | --- | --- | --- |
-| **The Roof** · Meet people | Your accepted connections and project teammates as a yarn map (`yarn-map.js`) and an alphabetical list | Innovation Engine people, Nearify |
-| **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | Discord |
-| **The Workshop** · Build something | One published need at a time; for members, up to three open projects they aren't on, with *Ask to join*. A need whose only link is this site's front page becomes an email to CharlestonHacks | The need's own link, Innovation Engine |
-| **The Sandbox** · Play | **Paint** and **Make a tune**, Lantern Hour, Arcade and the text adventure | |
+| **The Roof** · Meet people | Your accepted connections and project teammates as a yarn map (`yarn-map.js`) with first names on it; past ten people, an alphabetical list as well | Innovation Engine people, Nearify |
+| **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | |
+| **The Workshop** · Build something | One card at a time: published needs, then for members up to three open projects they aren't on, with *Ask to join*. A need whose only link is this site's front page becomes an email to CharlestonHacks | The need's own link, Innovation Engine |
+| **The Sandbox** · Play | **Paint**, **Make a tune** and the text adventure (Lantern Hour and the game cabinet are inside it) | |
 | **The Front Porch** · See what's on | The next event, then every event; posters of past events, one at a time; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
 
 **Paint** (`#paint`: 12 by 12, eight colors) and **Make a tune** (`#tune`: eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) are for making something and passing it on (`making.js`, `making-rooms.js`). A piece is a short code in a link, so nothing new is stored: *Hang it in the Lounge* posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune, with *Add to it*. *Send it to a friend* shares the same link; anyone can open it and add to it. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
@@ -35,9 +35,11 @@ The second building (`#more`), one purpose to a room:
 | **The Newsstand** · Catch up | The latest newsletter, read right there, and earlier ones (`newsletter-archive.html`); three press stories (`news.html`) | The press stories, links in a newsletter |
 | **The Swag Shop** · Pick a favorite | One thing at a time and a vote for it (`swag.js`, the same tally as `/swag.html`) | |
 | **The Garden** · Help us grow | Donate or sponsor, by email | |
-| **The Mailroom** · Stay in touch | Write to us | Newsletter sign-up, Meetup, social |
+| **The Mailroom** · Stay in touch | Write to us | Newsletter sign-up, Meetup, Discord, social |
 
 Signing in and the usage-count choice share one page (`#account`), behind the button at the top.
+
+**One thing per room.** A room has one obvious button, fits a phone's screen before anyone scrolls, and shows one card at a time with *Show me another* rather than a list. Before adding something to a room, take something out.
 
 **No room links back to an older page of the site, and none opens a window to close.** Newsletters, past-event posters and votes come from the same pages and tables as before; the old pages still work on their own. The card game and the experiments page are reached from the adventure.
 

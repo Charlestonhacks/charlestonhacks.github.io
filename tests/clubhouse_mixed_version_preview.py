@@ -657,7 +657,7 @@ def main():
         # A real signed-in portal navigation keeps the visit's event reference
         # on the wrapper and visible back link, never on the embedded IE URL.
         page.evaluate("location.hash = '#workshop'")
-        portal = page.locator('#home').get_by_role('link', name='Join or start a project', exact=True)
+        portal = page.locator('#home').get_by_role('link', name='See all projects', exact=True)
         portal.click()
         page.locator('#portal-account-name', has_text='Ada Test').wait_for(timeout=15000)
         assert page.url == base + 'innovation-engine.html#event=' + auth_id + '&slug=' + auth_slug

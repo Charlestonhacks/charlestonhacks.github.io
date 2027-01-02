@@ -25,7 +25,7 @@ try {
   const visitFilter=eventFilter(["clubhouse_visit"]);
   const activityNames=["clubhouse_visit","clubhouse_room","guestbook_open","guestbook_post","yarn_wall_open","workshop_action","coop_activity"];
   // Home screen buttons are reported on their own and never added to participation: a press isn't taking part.
-  const homeNames=["home_guestbook","home_build","home_event","home_explore","home_roof","home_more","home_charleston","home_news","home_swag","home_support","home_follow","play_adventure","play_lantern_hour","play_sound_lab","play_mural","play_cabinet"];
+  const homeNames=["home_guestbook","home_build","home_event","home_explore","home_roof","home_more","home_charleston","home_news","home_swag","home_support","home_follow","play_adventure","play_sound_lab","play_mural"];
   const report=(body:Record<string,unknown>)=>runReport(token,property,{dateRanges,...body});
   const optional=async(body:Record<string,unknown>)=>{try{return await report(body);}catch(_){return null;}};
   const base=await report({dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"},{name:"totalUsers"},{name:"sessions"}],dimensionFilter:eventFilter(activityNames),limit:100});

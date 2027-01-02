@@ -79,7 +79,6 @@
           <p data-room-profile hidden>Your account needs an active member profile first. <a href="/clubhouse/innovation-engine.html">Finish it in Innovation Engine</a></p>
         </div>
         <div data-room-member hidden>
-          <ul id="loungeNotes" class="room-list" aria-label="Notes, newest first"></ul>
           <p id="loungeStatus" role="status" hidden></p>
           <button id="loungeWrite" type="button" class="room-main" hidden>Write a note</button>
           <form id="loungeForm" hidden>
@@ -88,10 +87,10 @@
             <p id="loungeLeft" aria-live="polite"></p>
             <div class="room-pair"><button id="loungePost" type="submit" class="room-main" disabled>Post it</button><button id="loungeCancel" type="button" class="room-second">Not now</button></div>
           </form>
+          <ul id="loungeNotes" class="room-list" aria-label="Notes, newest first"></ul>
           <button id="loungeMore" type="button" class="room-second" hidden>Read more notes</button>
         </div>
       </div>
-      <a href="https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384" target="_blank" rel="noopener noreferrer" class="room-link">Chat on Discord ↗<span class="sr"> (opens in a new tab)</span></a>
       <p data-room-failed hidden>This room couldn't start in this browser. <a href="/bbs.html">Open the community board</a></p>
     </main>
     <main class="home-page narrow" data-home-page="workshop" hidden>
@@ -101,12 +100,9 @@
       <div data-room-live>
         <div id="workshopNeed" class="room-card" aria-live="polite"><p>Checking what people need…</p></div>
         <button id="workshopNext" type="button" class="room-second" hidden>Show me another</button>
-        <div data-room-member hidden>
-          <div id="workshopOpen" hidden><h2>Projects you could join</h2><ul id="workshopProjects" class="room-list"></ul></div>
-          <p id="workshopStatus" role="status" hidden></p>
-        </div>
+        <p id="workshopStatus" role="status" hidden></p>
       </div>
-      <a href="/clubhouse/innovation-engine.html" class="room-link">Join or start a project</a>
+      <a href="/clubhouse/innovation-engine.html" class="room-link">See all projects</a>
       <p data-room-failed hidden>This room couldn't start in this browser. Projects still open from the link above.</p>
     </main>
     <main class="home-page narrow" data-home-page="porch" hidden>
@@ -141,8 +137,8 @@
           <p id="roofStatus" role="status" hidden></p>
         </div>
       </div>
-      <a href="https://deckerd451.github.io/innovation-engine/?explorer=people" target="_blank" rel="noopener noreferrer" class="room-link">Find people in Innovation Engine ↗<span class="sr"> (opens in a new tab)</span></a>
-      <a href="https://nearify.org/" target="_blank" rel="noopener noreferrer" class="room-link">People I met at events, in Nearify ↗<span class="sr"> (opens in a new tab)</span></a>
+      <a href="https://deckerd451.github.io/innovation-engine/?explorer=people" target="_blank" rel="noopener noreferrer" class="room-link">Find more people ↗<span class="sr"> (opens in a new tab)</span></a>
+      <a href="https://nearify.org/" target="_blank" rel="noopener noreferrer" class="room-link">People I met at events ↗<span class="sr"> (opens in a new tab)</span></a>
       <p data-room-failed hidden>This room couldn't start in this browser. The links above still work.</p>
     </main>
     <main class="home-page narrow" data-home-page="sandbox" hidden>
@@ -152,11 +148,8 @@
       <nav class="room-games" aria-label="Games">
         <a href="#paint" data-home-count="play_mural"><b>Paint</b>Leave a picture for everyone</a>
         <a href="#tune" data-home-count="play_sound_lab"><b>Make a tune</b>Eight beats, no wrong notes</a>
-        <a href="#play" data-home-play="lantern hour" data-home-count="play_lantern_hour"><b>Lantern Hour</b>Solve a dark room</a>
-        <a href="#play" data-home-play="play cabinet" data-home-room="sandbox" data-home-count="play_cabinet"><b>Arcade</b>Two small puzzles</a>
-        <a class="wide" href="#play" data-home-play="" data-home-count="play_adventure"><b id="homeAdventure">Text adventure</b><span id="homeAdventureHint">Explore the old warehouse</span></a>
+        <a class="wide" href="#play" data-home-play="" data-home-count="play_adventure"><b id="homeAdventure">Go on an adventure</b><span id="homeAdventureHint">A story you type your way through</span></a>
       </nav>
-      <p class="home-note">The characters are made up. Your game saves in this browser.</p>
     </main>
     <main class="home-page narrow" data-home-page="paint" hidden>
       <div class="home-head"><a class="home-back" href="#sandbox"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Play</a></div>
@@ -251,9 +244,10 @@
         <a href="https://www.linkedin.com/company/charlestonhacks" target="_blank" rel="noopener noreferrer"><b>LinkedIn ↗</b><span class="sr"> (opens in a new tab)</span></a>
         <a href="https://www.instagram.com/charlestonhacks/" target="_blank" rel="noopener noreferrer"><b>Instagram ↗</b><span class="sr"> (opens in a new tab)</span></a>
         <a href="https://www.facebook.com/charlestonhacks" target="_blank" rel="noopener noreferrer"><b>Facebook ↗</b><span class="sr"> (opens in a new tab)</span></a>
+        <a href="https://e.widgetbot.io/channels/1365587542975713320/1365587543696867384" target="_blank" rel="noopener noreferrer"><b>Discord ↗</b><span class="sr"> (opens in a new tab)</span></a>
+        <a href="mailto:hello@charlestonhacks.com?subject=Hello%20from%20the%20Clubhouse"><b>Write to us</b></a>
       </nav>
-      <a class="room-second" href="mailto:hello@charlestonhacks.com?subject=Hello%20from%20the%20Clubhouse">Write to us</a>
-    </main>
+          </main>
     <main class="home-page narrow" data-home-page="account" hidden>
       <div class="home-head"><a class="home-back" href="#home"><svg aria-hidden="true" width="12" height="20" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 12l10 10"></path></svg>Clubhouse</a></div>
       <h1 id="homeAccountTitle" tabindex="-1">Sign in</h1>

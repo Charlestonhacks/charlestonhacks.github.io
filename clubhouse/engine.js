@@ -1395,8 +1395,6 @@ Not here yet:
 
   return {
     run, boot, ambient, meta, editMural,
-    /** Put an open question (the question card, a guestbook page) down unanswered. Nothing is written or scored. */
-    dropQuestion: () => { if (mode === 'answer' || mode === 'sign') mode = 'normal'; },
     /** Save now (page hidden or closing). */
     flush: () => save(),
     /** Show a different saved adventure (another account, or another tab's newer save). */
