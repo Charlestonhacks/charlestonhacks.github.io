@@ -100,7 +100,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
   const dealt = () => view && view !== 'play' && view !== 'account';
   /** A swipe, an arrow or a dot changes the address without adding a step to Back. */
   function settle(next, focus = false) {
-    if (!dealt() || next === view) return;
+    if (!dealt() || next === view || deck.classList.contains('turned')) return; // a turned card is turned back first
     try { win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search + (next === 'home' ? '' : '#' + next)); } catch (_) {}
     if (focus) { show(next, true); return; }
     before = view; view = next; hooks?.room(view); mark();
@@ -115,7 +115,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
   $('deckNext').addEventListener('click', () => step(1));
   root.addEventListener('click', (e) => { const to = e.target.closest('[data-go]'); if (to) settle(to.dataset.go, true); });
   doc.addEventListener('keydown', (e) => {
-    if (!dealt() || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, dialog, .grid')) return;
+    if (!dealt() || deck.classList.contains('turned') || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, dialog, .grid')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
   });
 

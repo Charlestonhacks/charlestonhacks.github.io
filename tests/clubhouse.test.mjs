@@ -356,7 +356,9 @@ test('Clubhouse code reads no BBS data, writes only opt-in presence, signs in on
     // Sign-in lives in one file and uses the site's existing providers and approved return address.
     if (f !== 'account.js') for (const auth of ['auth.signInWithOAuth', 'auth.exchangeCodeForSession', 'auth.signOut(']) assert.ok(!src.includes(auth), `${f} calls ${auth}`);
     // The only database call that writes is the presence pair, from one file, through an allowlist.
-    if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
+    // The Guestbook's one call reads what anyone may see (20270102030000_clubhouse_art.sql) and takes nothing.
+    if (f === 'guestbook.js') assert.deepEqual(src.match(/\.rpc\([^)]*\)/g), [".rpc('clubhouse_art')"]);
+    else if (f !== 'presence-ui.js') assert.ok(!src.includes('.rpc('), `${f} calls rpc`);
   }
   const gb = readFileSync(new URL('guestbook.js', dir), 'utf8');
   assert.deepEqual([...gb.matchAll(/from\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['bbs_messages', 'bbs_messages', 'bbs_messages', 'bbs_messages', 'community'], 'the Guestbook reads only BBS messages and your own profile');

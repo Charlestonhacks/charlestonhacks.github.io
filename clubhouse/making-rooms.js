@@ -82,6 +82,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     function show() {
       cells.forEach((b, i) => { const v = squares[i]; b.dataset.v = String(v); b.setAttribute('aria-label', label(i, v)); });
       const empty = isBlank(squares);
+      $(kind + 'Idea').textContent = empty ? `This week: ${ideaFor(kind)}.` : 'Once it\'s up, anyone can see it, without your name.';
       if (empty && kind === 'tune' && player.playing()) player.stop(); // nothing left to hear
       for (const id of ['Hang', 'Send', 'Clear', 'Play']) if ($(kind + id)) $(kind + id).disabled = empty || (busy && id === 'Hang');
       $(kind + 'Undo').disabled = !past.length;
@@ -133,7 +134,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       if (at !== era) return;
       busy = false; show();
       const see = el('a', { href: '#lounge', textContent: 'See it in the Lounge' });
-      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); onHung(kind, r.entry); }
+      if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Anyone can see it.', see); onHung(kind, r.entry); }
       else if (r.why === 'duplicate') told('This one is already up.', see);
       else if (r.why === 'unknown') told('The connection dropped, so it may or may not be up.', see);
       else if (r.why === 'unreachable') told('The Lounge couldn\'t be reached, so it isn\'t up yet. Try again in a moment.');
@@ -143,7 +144,6 @@ export function createMaking({ doc = document, win = window, identity, notes, on
 
     return {
       enter() {
-        $(kind + 'Idea').textContent = `This week: ${ideaFor(kind)}.`;
         const sent = pieceAt(win.location.hash);
         if (sent && sent.kind === kind) {
           // Once it's in hand the address is only the room's, so a reload doesn't undo what was added.

@@ -5,7 +5,8 @@
  *
  * Same messages, same table, same rules as the BBS page (/bbs.html, assets/js/bbs.js):
  *   - read:  public.bbs_messages, general board only (channel_id IS NULL), newest page first,
- *            under the existing policy (signed-in accounts; visitors read nothing)
+ *            under the existing policy (signed-in accounts). Visitors get only the newest pictures and tunes, as
+ *            codes without names, from the database's clubhouse_art()
  *   - post:  insert { user_id: you, username: your active community name, text } under the
  *            existing policy (active member, your own name, 1-500 characters), exactly as bbs.js does
  * No new storage and no second copy of any message. Nothing here deletes or edits: moderation
@@ -120,6 +121,14 @@ export function createGuestbookData({ getClient, now = () => Date.now() }) {
     return { userId: user.id, name: r.data.name };
   }
 
+  /** What anyone may see: the newest pictures and tunes, as bare codes without names (the database's clubhouse_art). Newest first. */
+  async function art() {
+    const c = await getClient();
+    const r = await c.rpc('clubhouse_art');
+    if (r.error) throw r.error;
+    return (Array.isArray(r.data) ? r.data : []).filter((p) => p && /^(paint|tune)$/.test(p.kind) && /^[\w-]+$/.test(p.code)).map((p) => ({ id: `${p.kind} ${p.code}`, text: `https://charlestonhacks.com/clubhouse/#${p.kind}=${p.code}`, name: 'A member', mine: false }));
+  }
+
   async function page(build) {
     const g = gen;
     const who = await me(g);
@@ -195,5 +204,5 @@ export function createGuestbookData({ getClient, now = () => Date.now() }) {
     } finally { writing = false; }
   }
 
-  return { me, latest, older, span, post, busy: () => writing, reset: () => { gen += 1; } };
+  return { me, art, latest, older, span, post, busy: () => writing, reset: () => { gen += 1; } };
 }

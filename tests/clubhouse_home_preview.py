@@ -75,6 +75,7 @@ def main():
             # Painting squares, colors and dots are smaller than a fingertip by design; the arrows and a drag do the same.
             tall = lambda page: page.evaluate("[...document.querySelectorAll('#home a, #home button')].filter(e => e.getClientRects().length && !e.closest('p, .grid, .pots, #loungeStrip')).filter(e => e.offsetHeight < 44).map(e => e.id || e.textContent)")
             fits = lambda page: page.evaluate("[...document.querySelectorAll('.in')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => e.parentNode.id)")
+            full = lambda page, name: page.evaluate(f"(() => {{ const r = document.querySelector('#{name}Card .in').getBoundingClientRect(); return r.top >= 0 && r.top < 12 && r.bottom <= innerHeight && r.bottom > innerHeight - 12 && r.left >= 0 && r.right <= innerWidth && r.width > Math.min(innerWidth - 20, 640) }})()")
             CARDS = ['home', 'lounge', 'paint', 'tune', 'next', 'people', 'help', 'news', 'adventure']
             ctx, page, errors = visit()
             page.locator('#homeAccountText', has_text='Sign in').wait_for(timeout=8000); page.locator('#homeEvent').wait_for()
@@ -101,10 +102,13 @@ def main():
             page.locator('#deckDots [data-go="next"]').click(); page.wait_for_timeout(1200)
             check(centred(page, 'next') and page.inner_text('#nextTitle').endswith('Show & Tell') and page.locator('#homeEvent').get_attribute('href') == 'https://www.meetup.com/charlestonhacks/events/111/' and page.locator('#homeEvent').get_attribute('target') == '_blank', f'{at}: a dot goes straight to the next CharlestonHacks event, with its own RSVP link')
             check('Synthetic need' in page.inner_text('#helpTitle') and page.locator('#helpGo').get_attribute('href') == NEED['action_url'], f'{at}: Lend a hand shows a real published need')
-            turn(page, 'news'); page.locator('#newsRead').wait_for(); title = page.inner_text('#newsTitle'); page.locator('#newsRead').click(); shot(page, 'news-read')
+            turn(page, 'news'); page.locator('#newsRead').wait_for(); title = page.inner_text('#newsTitle'); page.locator('#newsRead').click(); page.wait_for_timeout(300); shot(page, 'news-read')
+            check(full(page, 'news'), f'{at}: a newsletter fills the screen')
+            page.keyboard.press('ArrowRight'); page.mouse.wheel(600, 0); page.wait_for_timeout(500)
+            check(facing(page) == 'news' and full(page, 'news') and page.evaluate("document.querySelector('.deck-nav').inert && document.querySelector('.home-head').inert"), f'{at}: and the deck waits behind it')
             check(title and len(page.inner_text('#newsText')) > 400 and page.locator('dialog[open]').count() == 0 and not fits(page), f'{at}: a newsletter is read on its card')
             page.locator('#newsNext').click(); older = page.inner_text('#newsTitle'); page.locator('#newsRead').click()
-            check(older != title and not page.locator('#newsText').is_visible(), f'{at}: older ones too, and it closes again')
+            check(older != title and not page.locator('#newsText').is_visible() and centred(page, 'news') and not page.evaluate("document.querySelector('.deck-nav').inert"), f'{at}: older ones too, and it goes back into the deck')
             check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads nothing members left, and nobody\'s people')
             turn(page, 'lounge'); page.locator('#loungeCard a', has_text='Sign in').click(); page.wait_for_timeout(200); shot(page, 'account')
             check(page.url.endswith('#account') and page.locator('#homeSignin').is_visible() and not page.locator('#deck').is_visible(), f'{at}: the Lounge leads a guest to sign in')
@@ -120,11 +124,12 @@ def main():
             # A member: what people left, and a note of their own.
             ctx, page, errors = visit(MEMBER, URL + '#lounge')
             page.locator('#loungeStrip .scrap').first.wait_for(); shot(page, 'member'); check(not fits(page), f'{at}: a member\'s cards fit too ({fits(page)})')
-            page.locator('#loungeAll').click(); notes = page.locator('#loungeNotes li').all_inner_texts(); shot(page, 'all')
+            page.locator('#loungeAll').click(); page.wait_for_timeout(300); notes = page.locator('#loungeNotes li').all_inner_texts(); shot(page, 'all'); check(full(page, 'lounge'), f'{at}: See all fills the screen')
             check('Hello from Ada' in notes[0] and 'You,' in notes[0] and 'name not checked' in notes[2] and page.locator('#loungeNotes i, #loungeNotes b').count() == 0, f'{at}: See all shows notes newest first, as plain text')
             check(not page.locator('#loungeMore').is_visible(), f'{at}: buttons with nothing to do are put away')
             page.locator('#loungeWrite').click(); page.fill('#loungeText', 'x' * 505)
             check(page.locator('#loungePost').is_disabled() and '5 characters too long' in page.inner_text('#loungeLeft') and not fits(page), f'{at}: the length limit is clear before posting')
+            page.keyboard.press('Escape'); page.wait_for_timeout(50); put = not page.locator('#loungeText').is_visible(); page.locator('#loungeWrite').click(); page.wait_for_timeout(300); check(put and page.input_value('#loungeText') == 'x' * 505 and full(page, 'lounge'), f'{at}: Escape puts the note down without losing it')
             page.fill('#loungeText', 'Written in the Lounge'); shot(page, 'writing'); page.keyboard.press('ArrowRight'); page.wait_for_timeout(200)
             check(facing(page) == 'lounge', f'{at}: arrow keys in the box move the cursor, not the deck')
             page.locator('#loungePost').click(); page.wait_for_timeout(300)
@@ -245,6 +250,16 @@ def main():
         check(page.locator('#tuneGrid .cell').first.get_attribute('data-v') == '1' and 'Someone made this' in page.inner_text('#tuneStatus') and page.locator('#tuneSend').is_enabled(), 'a tune sent by a friend opens for a visitor')
         page.locator('#tuneHang').click(); page.wait_for_timeout(200)
         check(page.locator('#homeSignin').is_visible() and page.evaluate("sessionStorage.getItem('ch:clubhouse:making:tune')") == 'gAAAAAAAAAA', 'hanging it asks them to sign in, and keeps it meanwhile')
+        ctx.close()
+
+        # A visitor sees the newest art, without names; where the database can't offer it yet, the heart.
+        face = 'A' * 20 + 'kkkk' + 'A' * 48
+        ctx, page, errors, _ = cp.page_for(b, {**VISITOR, 'art': [{'kind': 'paint', 'code': face}, {'kind': 'tune', 'code': 'gAAAAAAAAAA'}, {'kind': 'paint', 'code': 'nonsense'}]}, events=EVENTS, mobile=True)
+        page.goto('about:blank'); page.goto(URL + '#lounge'); page.locator('#artStrip .canvas').wait_for(); page.wait_for_timeout(300)
+        if shots: page.screenshot(path=f'{shots}/visitor-art.png')
+        check(page.inner_text('#homeCaption') == 'A member painted this.' and not fits(page) and page.locator('#artStrip .canvas').bounding_box()['width'] < 60 and page.locator('#artStrip .canvas').count() == 1 and page.locator('#homeFrame').get_attribute('href') == '#paint=' + face and 'bbs_messages' not in page.evaluate('window.__tables'), 'a visitor sees the newest art in the Lounge, and no notes')
+        page.locator('#homeFrame').click(); page.wait_for_timeout(900)
+        check(page.url.endswith('#paint') and page.locator('#paintHang').is_enabled() and 'without your name' in page.inner_text('#paintIdea'), 'can add to it, and is told who would see it')
         ctx.close()
 
         # Signed in, but without a member profile: hanging says what is missing instead of asking to sign in again.

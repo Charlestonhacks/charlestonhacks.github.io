@@ -24,9 +24,9 @@ const ADA = { state: 'member', userId: 'u1', name: 'Ada' };
 
 function setup({ identity = ADA, notes = {}, events, needs, people, pages } = {}) {
   const byId = {}; const counts = []; const page = { id: identity, asked: 0, home: 0, framed: null, said: '' };
-  const doc = { createElement: (t) => new Node(t), createElementNS: (_n, t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [] };
+  const doc = { createElement: (t) => new Node(t), createElementNS: (_n, t) => new Node(t), getElementById: (id) => (byId[id] ||= new Node()), querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
   const calls = { latest: 0, post: [] };
-  const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
+  const data = { latest: async () => ({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First'), note(2, 'Second')], more: false }), older: async () => null, art: async () => [], reset() {}, post: async (t) => ({ ok: true, entry: note(9, t, { mine: true }) }), ...notes };
   const rooms = createRooms({
     doc, identity: () => page.id, events: () => events || { status: 'loading' }, ...(needs ? { needs: () => needs } : {}), people: people || (async () => null), fetchPage: pages || (async () => { throw new Error('no network'); }), getClient: async () => { throw new Error('no network'); }, onSignIn: () => { page.asked += 1; },
     onEvent: (...a) => counts.push(a), notes: { ...data, latest: (...a) => { calls.latest += 1; return data.latest(...a); }, post: (...a) => { calls.post.push(a); return data.post(...a); } },
@@ -166,6 +166,22 @@ test('the Lounge shows a hung picture as itself, other notes as words, and hands
   assert.deepEqual(a.page.framed, [noteFor('paint', squares), 'Plain words']);
   const card = a.$('loungeNotes').kids[0]; a.rooms.enter('tune'); a.rooms.enter('lounge'); await tick();
   assert.equal(a.$('loungeNotes').kids[0], card, 'a card is not rebuilt, so a playing tune keeps its Stop');
+});
+
+test('a visitor sees the newest art without names, a failed read leaves the heart, and it is gone once they sign in', async () => {
+  const squares = blank('paint'); squares[5] = 3; const tune = blank('tune'); tune[0] = 1; const art = [{ id: 't', text: linkTo('tune', tune), name: 'A member' }, { id: 'p', text: linkTo('paint', squares), name: 'A member' }, { id: 'x', text: 'not a piece', name: 'A member' }];
+  const v = setup({ identity: { state: 'visitor' }, notes: { art: async () => art } }); v.rooms.identityChanged(); v.rooms.enter('home'); await tick();
+  assert.deepEqual(v.page.framed, art.slice(0, 2).map((n) => n.text)); assert.equal(v.$('artStrip').textContent, '<tune>'); assert.equal(v.calls.latest, 0, 'and no notes are asked for');
+  v.become(ADA); await tick(); assert.doesNotMatch(v.page.framed.join(' '), /#paint/);
+  let down = true; const d = setup({ identity: { state: 'visitor' }, notes: { art: async () => { if (down) throw new Error('not installed'); return art; } } }); d.rooms.identityChanged(); d.rooms.enter('home'); await tick(); assert.deepEqual(d.page.framed, []);
+  down = false; d.rooms.enter('lounge'); await tick(); assert.equal(d.page.framed.length, 2, 'asked again on the next card');
+  art.unshift({ id: 'new', text: linkTo('tune', tune.map(() => 1)), name: 'A member' }); d.rooms.enter('paint'); d.rooms.enter('lounge'); await tick(); assert.equal(d.page.framed.length, 3, 'and on every later visit');
+  let asked = 0; const m = setup({ notes: { art: async () => { asked += 1; return art; } } }); m.rooms.identityChanged(); m.rooms.enter('home'); await tick(); assert.equal(asked, 0, 'a member has the Lounge itself');
+});
+
+test('leaving a turned card turns it back, and keeps the draft', async () => {
+  const a = setup(); a.rooms.identityChanged(); a.rooms.enter('lounge'); await tick(); a.$('loungeWrite').press(); a.$('loungeText').value = 'Half a thought';
+  a.rooms.enter('paint'); assert.equal(a.$('loungeCard').dataset.side, ''); assert.equal(a.$('loungeText').value, 'Half a thought');
 });
 
 test('changing account empties the Lounge and its frame, drops the draft, and ignores the old answer', async () => {

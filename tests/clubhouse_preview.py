@@ -71,6 +71,8 @@ export function createClient() {
     channel() { throw new Error('realtime not expected in the Clubhouse'); },
     // Fake presence server: names only for the caller's room, counts for every room.
     rpc(fn, args) {
+      // What a visitor may see of the Lounge; not part of presence, so not in its log.
+      if (fn === 'clubhouse_art') return Promise.resolve(F.art ? { data: F.art, error: null } : { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
       (window.__rpc = window.__rpc || []).push({ fn, args, at: Date.now() });
       const P = F.presence;
       if (!P) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
