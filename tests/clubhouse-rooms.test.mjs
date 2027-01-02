@@ -54,6 +54,12 @@ test('posting adds the note once and clears the box; an unclear answer keeps the
   await b.write('Maybe'); assert.equal(b.$('loungeText').value, 'Maybe'); assert.match(b.$('loungeStatus').textContent, /may or may not/);
 });
 
+test('a note can be written before the list arrives, or after it failed; an unconfirmed writer is told', async () => {
+  const say = async (me) => { const a = setup({ notes: { latest: async () => { throw new Error('down'); }, me } }); a.rooms.identityChanged(); a.rooms.enter('home'); await tick(); await a.write('Hello'); await tick(); return a; };
+  const a = await say(async () => ({ userId: 'u1', name: 'Ada' })); assert.deepEqual(a.calls.post, [['Hello', { userId: 'u1', name: 'Ada' }]]); assert.match(a.$('loungeNotes').textContent, /Hello/);
+  for (const [me, says] of [[async () => null, /Sign in/], [async () => { throw new Error('down'); }, /nothing was posted/]]) { const b = await say(me); assert.equal(b.calls.post.length, 0); assert.match(b.$('loungeStatus').textContent, says); assert.equal(b.$('loungeText').value, 'Hello'); }
+});
+
 test('a note posted while the list was being read again is not lost from it', async () => {
   const slow = later(); let n = 0;
   const a = setup({ notes: { latest: () => (n++ ? slow.p : Promise.resolve({ who: { userId: 'u1', name: 'Ada' }, entries: [note(1, 'First')], more: false })) } });

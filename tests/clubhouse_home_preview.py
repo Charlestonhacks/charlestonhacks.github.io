@@ -54,10 +54,11 @@ def main():
 
             def visit(fake=VISITOR, url=URL, **kw):
                 ctx, page, _, _ = cp.page_for(b, fake, events=EVENTS, mobile=mobile, **kw)
-                # Faults on the page under test. Outside requests are blocked on purpose.
+                # Faults on the page under test. Two are expected: outside requests are blocked on purpose, and
+                # older Chromium reports the News page's own inline styles when the adventure reads it for its stories.
                 faults = []
                 page.on('pageerror', lambda e: faults.append(str(e)))
-                page.on('console', lambda m: faults.append(f"{m.text[:160]} at {m.location.get('url')}:{m.location.get('lineNumber')}") if m.type == 'error' and 'ERR_FAILED' not in m.text else None)
+                page.on('console', lambda m: faults.append(f"{m.text[:160]} at {m.location.get('url')}:{m.location.get('lineNumber')}") if m.type == 'error' and 'ERR_FAILED' not in m.text and not ('inline style' in m.text and '/clubhouse/real.js' in m.location.get('url', '')) else None)
                 page.goto('about:blank'); page.goto(url); page.wait_for_timeout(700)
                 return ctx, page, faults
             press = lambda page, name: page.locator('#home a:visible, #home button:visible').filter(has_text=name).first.click()

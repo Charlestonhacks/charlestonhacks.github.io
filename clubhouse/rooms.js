@@ -146,10 +146,14 @@ export function createRooms({
   }
   async function post() {
     const ck = checkEntry($('loungeText').value);
-    if (!ck.ok || !who || posting) { counter(); return; }
+    if (!ck.ok || posting) { counter(); return; }
     const at = era; posting = true; counter(); say('loungeStatus', 'Posting…');
     let r;
-    try { r = await notes.post(ck.text, { userId: who.userId, name: who.name }); } catch (e) { r = { ok: false, why: 'unknown' }; }
+    let me = who; // the list may still be on its way, or have failed: who is writing is asked for on its own
+    try { me = me || await notes.me(); } catch (e) { r = { ok: false, why: e instanceof Stale ? 'account' : 'unreachable' }; }
+    if (at !== era) return;
+    if (!r && (!me || me.userId !== identity().userId)) r = { ok: false, why: 'signin' };
+    try { r = r || await notes.post(ck.text, { userId: me.userId, name: me.name }); } catch (e) { r = { ok: false, why: 'unknown' }; }
     if (at !== era) return;
     posting = false;
     if (r.ok) {
