@@ -55,7 +55,8 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .room-list { list-style: none; padding: 0; }
 #home .room-list:empty { display: none; }
 #home .room-list h3 { margin: 0; font-weight: 400; font-size: 25px; color: var(--hi); }
-#workshopOpen h2 { padding-bottom: 12px; }
+.project { display: flex; flex-direction: column; gap: 6px; }
+.project .room-pair { margin-top: 6px; }
 #home .room-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #home h2 { color: var(--hi); font-size: 28px; line-height: 1.05; }
 .room-words { white-space: pre-wrap; font-size: 24px; color: var(--hi); }
@@ -70,7 +71,7 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home .room-second:hover { border-color: var(--hi); color: #fff; }
 .room-games .wide { grid-column: 1 / -1; }
 #home .room-games.quiet a { min-height: 72px; background: none; border: 1px solid #c08a4a; color: var(--hi); text-align: center; }
-#home .room-games.quiet a:hover { border-color: var(--hi); color: #fff; }
+#home .room-games.quiet a:hover { border-color: var(--hi); background: none; color: #fff; }
 .room-games.quiet b { font-size: 24px; }
 .swag img, .past img { display: block; max-width: 100%; max-height: 30dvh; margin: 0 auto; border-radius: 8px; object-fit: contain; }
 .room-read { display: flex; flex-direction: column; gap: 12px; }
@@ -118,6 +119,7 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .pin.team circle { stroke: #c9a0ff; }
 .pin.you circle { fill: var(--ink); stroke: var(--ink); }
 .pin text { fill: var(--hi); font-size: 18px; }
+.pin .name { font-size: 16px; fill: #e0a050; stroke: #140c05; stroke-width: 5px; paint-order: stroke; }
 .pin.you text { fill: var(--bg); }
 .pin:not(.you) { cursor: pointer; }
 #home .picked-name { min-height: 1.2em; text-align: center; font-size: 24px; color: var(--hi); }

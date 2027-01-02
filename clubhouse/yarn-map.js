@@ -5,13 +5,14 @@
  * the list's alphabetical order and every strand of a kind looks the same.
  */
 export const ON_MAP = 24;
+export const NAMED = 10; // up to this many, everyone's first name is on the map itself
 const NS = 'http://www.w3.org/2000/svg';
 
 /** Where each person goes: one ring of up to ten, then an outer one. */
 export function places(count) {
   const n = Math.min(count, ON_MAP); const inner = n <= 10 ? n : Math.min(9, Math.floor(n * 0.4)); const outer = n - inner;
   const ring = (size, rx, ry, turn) => Array.from({ length: size }, (_, i) => { const a = (i / size) * Math.PI * 2 + turn; return { x: 180 + Math.cos(a) * rx, y: 150 + Math.sin(a) * ry }; });
-  return [...ring(inner, outer ? 82 : 118, outer ? 66 : 96, -Math.PI / 2), ...ring(outer, 150, 124, -Math.PI / 2 + 0.16)];
+  return [...ring(inner, outer ? 82 : 118, outer ? 66 : 92, -Math.PI / 2), ...ring(outer, 150, 124, -Math.PI / 2 + 0.16)];
 }
 
 export function yarnMap(doc, people, { initials, onPick = () => {} }) {
@@ -20,7 +21,8 @@ export function yarnMap(doc, people, { initials, onPick = () => {} }) {
   const svg = s('svg', { viewBox: '0 0 360 300', class: 'yarn-map', role: 'img', 'aria-label': `You, joined by yarn to ${people.length} ${people.length === 1 ? 'person' : 'people'}, listed below` });
   const face = (x, y, size, label, kind) => s('g', { class: 'pin ' + kind }, s('circle', { cx: x, cy: y, r: size }), s('text', { x, y: y + 6, 'text-anchor': 'middle' }, label));
   shown.forEach((p, i) => { const { x, y } = at[i]; svg.append(s('path', { class: p.connected ? 'yarn' : 'yarn team', d: `M180 150Q${((180 + x) / 2).toFixed(1)} ${((150 + y) / 2 + 16).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}` })); });
-  shown.forEach((p, i) => { const g = face(at[i].x.toFixed(1), Number(at[i].y.toFixed(1)), r, initials(p.name), p.connected ? 'friend' : 'team'); g.addEventListener('click', () => onPick(i)); svg.append(g); });
+  const first = (name) => { const n = name.split(' ')[0]; return n.length > 11 ? n.slice(0, 10) + '…' : n; };
+  shown.forEach((p, i) => { const g = face(at[i].x.toFixed(1), Number(at[i].y.toFixed(1)), r, initials(p.name), p.connected ? 'friend' : 'team'); if (people.length <= NAMED) g.append(s('text', { x: at[i].x.toFixed(1), y: (at[i].y + r + 17).toFixed(1), 'text-anchor': 'middle', class: 'name' }, first(p.name))); g.addEventListener('click', () => onPick(i)); svg.append(g); });
   svg.append(face(180, 150, 26, 'You', 'you'));
   return svg;
 }

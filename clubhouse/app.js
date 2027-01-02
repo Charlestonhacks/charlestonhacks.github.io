@@ -273,6 +273,7 @@ function renderUsage() {
   const say = (t) => { $('#usageText').textContent = t; };
   const excluded = analytics.excluded();
   $('#usageTest').textContent = analytics.testing() ? 'End testing mode' : 'Testing mode';
+  $('#usageTest').hidden = !real.identity().isAdmin && !analytics.testing(); // a tool for whoever runs the Clubhouse
   $('#usageTest').setAttribute('aria-pressed', String(analytics.testing()));
   // The account page (#account) has the choice; the building only asks the first time.
   $('#homeAsk').hidden = !analytics.shouldAsk();
@@ -880,24 +881,12 @@ $('#panelBtn').addEventListener('click', () => togglePanel());
 setInterval(() => { if (!document.hidden && home.playing()) { game.ambient(); renderSide(); } }, 30000);
 game.boot();
 renderSide();
-// Start something in the adventure from the home screen. Anything already going on there is left first,
-// except a shared round, which only its player should leave.
-function playFromHome(command, room) {
-  home.go('play');
-  if (!command || game.mode === 'lantern-shared') return;
-  if (command === 'lantern hour' && ['name', 'tags', 'lantern'].includes(game.mode)) { if (game.mode !== 'lantern') run(command); return; }
-  game.dropQuestion(); // whatever is typed at an open question becomes its answer, 'quit' included
-  for (let i = 0; i < 3 && game.mode !== 'normal'; i++) run(game.mode === 'name' ? 'enter' : game.mode === 'tags' ? 'skip' : 'quit');
-  if (game.mode !== 'normal') return;
-  if (room && game.state.room !== room) run('go to ' + room);
-  run(command);
-}
 home.connect({
   count,
   room: (view) => rooms.enter(view),
   editor: () => newsletterDesk.open(),
   signOut: () => signOut(),
-  play: playFromHome,
+  play: () => home.go('play'),
   entered: () => { renderSide(); out.scrollTop = out.scrollHeight; if (finePointer) cmd.focus(); else $('#homeBtn').focus({ preventScroll: true }); },
 });
 (async () => {

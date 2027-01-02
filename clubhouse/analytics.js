@@ -47,7 +47,7 @@ export const EVENTS = Object.freeze({
   coop_activity: { activity: ['lantern_hour_solo'], step: ['start', 'finish'] },
   // The home screen (home.js): which button was pressed. One event each, so reports need no custom dimension.
   home_guestbook: {}, home_build: {}, home_event: {}, home_explore: {}, home_roof: {}, home_more: {}, home_charleston: {}, home_news: {}, home_swag: {}, home_support: {}, home_follow: {},
-  play_adventure: {}, play_lantern_hour: {}, play_sound_lab: {}, play_mural: {}, play_cabinet: {},
+  play_adventure: {}, play_sound_lab: {}, play_mural: {},
 });
 
 /**

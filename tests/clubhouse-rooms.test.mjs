@@ -9,7 +9,7 @@ import { places, ON_MAP } from '../clubhouse/yarn-map.js';
 import { SWAG } from '../clubhouse/swag.js';
 
 class Node {
-  constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; }
+  constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.hidden = false; this.value = ''; this.own = ''; this.classList = { toggle() {} }; }
   append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; this.own = ''; }
   set textContent(v) { this.own = v; this.kids = []; } get textContent() { return this.own + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(' '); }
   addEventListener(t, f) { this.on[t] = f; } setAttribute(k, v) { this[k] = v; } focus() {} remove() {}
@@ -222,14 +222,15 @@ test('the Roof lists people without ranking, and says when teammates could not b
   assert.match(a.$('roofStatus').textContent, /couldn't be checked/);
 });
 
-test('the Workshop flips through needs, and offers only projects you are not on', async () => {
+test('the Workshop shows one card at a time: needs, then only projects you are not on', async () => {
   const need = (title) => ({ title, summary: 'Why', organization: 'Org', capabilities: ['web'], actionLabel: 'Help', actionUrl: 'https://example.org' });
   const p = (title, extra = {}) => ({ id: title, title, skills: ['React'], creator: 'Ada', ...extra });
   const a = setup({ needs: { status: 'ok', items: [need('One'), need('Two')] }, board: { reset() {}, loadBoard: async () => ({ projects: [p('Mine', { yours: true }), p('Joined', { member: true }), p('Open'), p('Asked', { requested: true })] }) } });
   a.rooms.identityChanged(); a.rooms.render(); a.rooms.enter('workshop'); await tick();
   assert.match(a.$('workshopNeed').textContent, /One/); a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /Two/);
-  a.$('workshopNext').press(); assert.match(a.$('workshopNeed').textContent, /One/, 'and round again');
-  const shown = a.$('workshopProjects').textContent; assert.match(shown, /Open.*Looking for: React.*Asked.*asked to join/); assert.doesNotMatch(shown, /Mine|Joined/);
+  const next = () => { a.$('workshopNext').press(); return a.$('workshopNeed').textContent; };
+  assert.match(next(), /A project you could join.*Open.*Looking for: React.*Ask to join/); assert.match(next(), /Asked.*asked to join/); assert.match(next(), /One/, 'and round again, without Mine or Joined');
+  a.become({ state: 'unknown' }); for (let i = 0; i < 4; i += 1) assert.doesNotMatch(next(), /project/, 'not while sign-in is unconfirmed');
 });
 
 test('a need that only links to our front page becomes an email about that need', () => {
@@ -238,18 +239,25 @@ test('a need that only links to our front page becomes an email about that need'
   for (const u of ['https://charlestonhacks.com/news.html', 'https://charlestonhacks.com/#join', 'https://example.org/']) assert.deepEqual(n(u), { label: 'Learn more', href: u, outside: true });
 });
 
+test('projects that arrive after sign-in came into doubt are not shown', async () => {
+  const slow = later(); const a = setup({ board: { reset() {}, loadBoard: () => slow.p } });
+  a.rooms.identityChanged(); a.rooms.enter('workshop'); a.become({ state: 'unknown' });
+  slow.yes({ me: { id: 'c1', userId: 'u1' }, projects: [{ id: 'p1', title: 'Porch Radio', skills: [] }] }); await tick(); a.rooms.render();
+  assert.doesNotMatch(a.$('workshopNeed').textContent, /Porch Radio/);
+});
+
 test('asking to join takes two presses, is sent once as you, and an unclear answer is not called sent', async () => {
   const sent = []; let answer = { ok: true };
   const project = { id: 'p1', title: 'Porch Radio', description: 'Radio', skills: [], creator: 'Grace' };
   const a = setup({ board: { reset() {}, loadBoard: async () => ({ me: { id: 'c1', userId: 'u1' }, projects: [project] }), askToJoin: async (...x) => { sent.push(x); return answer; } } });
   a.rooms.identityChanged(); a.rooms.enter('workshop'); await tick();
-  const press = (i = 0) => a.$('workshopProjects').find('button')[i].press();
+  const press = (i = 0) => a.$('workshopNeed').find('button')[i].press();
   press(); assert.equal(sent.length, 0); press(1); assert.equal(sent.length, 0, 'Not now sends nothing');
   answer = { ok: false, why: 'unknown' }; press(); press(); await tick();
-  assert.match(a.$('workshopProjects').textContent, /may or may not/); assert.deepEqual(a.counts, []);
+  assert.match(a.$('workshopNeed').textContent, /may or may not/); assert.deepEqual(a.counts, []);
   answer = { ok: true }; press(); press(); await tick();
   assert.deepEqual(sent.at(-1), [{ id: 'p1' }, { communityId: 'c1', userId: 'u1' }]); assert.equal(sent.length, 2);
-  assert.match(a.$('workshopProjects').textContent, /You've asked to join/); assert.deepEqual(a.counts, [['workshop_action', { action: 'join_request' }]]);
+  assert.match(a.$('workshopNeed').textContent, /You've asked to join/); assert.deepEqual(a.counts, [['workshop_action', { action: 'join_request' }]]);
 });
 
 test('a project that closed, or could not be checked, is never sent a request', async () => {
@@ -257,8 +265,8 @@ test('a project that closed, or could not be checked, is never sent a request', 
     let sent = 0;
     const a = setup({ board: { reset() {}, loadBoard: (force) => (force ? live() : Promise.resolve({ me: { id: 'c1', userId: 'u1' }, projects: [{ id: 'p1', title: 'Porch Radio', skills: [] }] })), askToJoin: async () => { sent += 1; return { ok: true }; } } });
     a.rooms.identityChanged(); a.rooms.enter('workshop'); await tick();
-    for (let i = 0; i < 2; i += 1) a.$('workshopProjects').find('button')[0].press();
-    await tick(); assert.equal(sent, 0); assert.match(a.$('workshopProjects').textContent, says);
+    for (let i = 0; i < 2; i += 1) a.$('workshopNeed').find('button')[0].press();
+    await tick(); assert.equal(sent, 0); assert.match(a.$('workshopNeed').textContent, says);
   }
 });
 

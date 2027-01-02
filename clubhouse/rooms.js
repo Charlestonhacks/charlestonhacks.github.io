@@ -2,7 +2,7 @@
  * clubhouse/rooms.js
  * What happens inside the rooms of the home screen's building (home.js moves between them):
  *   lounge    read and write Guestbook notes      (guestbook.js: same board, rules and policies)
- *   workshop  one published community need at a time, and open projects for members (workshop.js)
+ *   workshop  one card at a time: published needs, then open projects for members (workshop.js)
  *   porch     the next event, then all of them    (real.js)
  *   paint, tune  make something and hang it in the Lounge (making-rooms.js)
  *   news      our newsletters and press stories   (newsletter-archive.html, real.js)
@@ -18,7 +18,7 @@ import { createGuestbookData, checkEntry, compare, merge, postProblem, MAX_LENGT
 import { createWorkshopData, Stale } from './workshop.js?v=20261228h';
 import { SWAG, readVotes, addVote } from './swag.js?v=20261228h';
 import { createMaking } from './making-rooms.js?v=20261228h';
-import { yarnMap } from './yarn-map.js?v=20261228h';
+import { yarnMap, NAMED } from './yarn-map.js?v=20261228h';
 import { loadReal, initials } from './yarnwall.js?v=20261228h';
 
 const FIRST_NOTES = 3;
@@ -188,25 +188,26 @@ export function createRooms({
   }
 
   /* ---------------- the Workshop: needs and projects */
-  let need = 0; let needKey = '';
-  function drawNeed() {
+  // One card at a time: what someone needs, then, for members, projects they could join.
+  let card = 0; let cardKey = ''; let projects = [];
+  function drawCard() {
     const feed = needs(); const box = $('workshopNeed');
-    const items = feed.status === 'ok' ? feed.items : [];
-    const key = JSON.stringify([feed, need]);
-    if (key === needKey) return;
-    needKey = key;
-    $('workshopNext').hidden = items.length < 2;
-    if (!items.length) {
+    const wanted = feed.status === 'ok' ? feed.items : []; const count = wanted.length + projects.length;
+    if (count) card %= count;
+    const key = JSON.stringify([feed, card, projects.map((p) => p.id)]);
+    if (key === cardKey) return;
+    cardKey = key;
+    $('workshopNext').hidden = count < 2;
+    if (!count) {
       box.replaceChildren(el('p', { textContent: feed.status === 'loading' ? 'Checking what people need…' : feed.status === 'ok' ? 'Nobody has asked for help right now.' : 'Community needs couldn\'t be reached just now.' }));
       return;
     }
-    need %= items.length; const n = items[need]; const go = needAction(n);
+    if (card >= wanted.length) { box.replaceChildren(projects[card - wanted.length].node); return; }
+    const n = wanted[card]; const go = needAction(n);
     box.replaceChildren(
-      el('h2', { textContent: n.title }),
+      el('p', { className: 'room-by', textContent: 'Someone needs' }), el('h2', { textContent: n.title }),
       el('p', { textContent: (n.organization ? n.organization + ': ' : '') + n.summary }),
-      n.capabilities?.length ? el('p', { className: 'room-by', textContent: 'Would suit: ' + n.capabilities.join(', ') }) : '',
       go.outside ? outside(go.label, go.href, 'room-go', n.title) : el('a', { href: go.href, className: 'room-go' }, go.label, el('span', { className: 'sr', textContent: ` with ${n.title} (opens your email)` })));
-    if (items.length > 1) $('workshopNext').setAttribute('aria-label', `Show me another need (${need + 1} of ${items.length} shown)`);
   }
   const joinProblem = (r) => ({
     signin: 'Sign in first. Nothing was sent.',
@@ -217,13 +218,13 @@ export function createRooms({
   })[r.why] || 'The connection dropped, so your request may or may not have been sent.';
   /** One project: what it is, and a request to join that is only sent on a second, explicit press. */
   function projectNode(p, me) {
-    const li = el('li', {}, el('h3', { textContent: p.title }));
+    const li = el('div', { className: 'project' }, el('p', { className: 'room-by', textContent: 'A project you could join' }), el('h2', { textContent: p.title }));
     if (p.description) li.append(el('p', { className: 'room-about', textContent: p.description }));
     li.append(el('p', { className: 'room-by', textContent: p.skills.length ? 'Looking for: ' + p.skills.slice(0, 4).join(', ') : p.creator ? 'Started by ' + p.creator : 'Open to new people' }));
     const acts = el('div', { className: 'room-pair' }); const told = el('p', { hidden: true }); told.setAttribute('role', 'status'); li.append(acts, told); // said beside the button that was pressed
     const button = (label, cls, run) => { const b = el('button', { type: 'button', className: cls, textContent: label }); b.addEventListener('click', run); return b; };
     const asked = () => acts.replaceChildren(el('p', { className: 'room-by', textContent: 'You\'ve asked to join' }));
-    const offer = () => { const b = button('Ask to join', 'room-second', confirm); b.setAttribute('aria-label', 'Ask to join ' + p.title); acts.replaceChildren(b); return b; };
+    const offer = () => { const b = button('Ask to join', 'room-main', confirm); b.setAttribute('aria-label', 'Ask to join ' + p.title); acts.replaceChildren(b); return b; };
     function confirm() {
       const yes = button('Yes, ask', 'room-main', send);
       acts.replaceChildren(yes, button('Not now', 'room-second', () => { say(told, ''); offer().focus(); })); yes.focus();
@@ -251,19 +252,19 @@ export function createRooms({
     return li;
   }
   const workshop = privateList({
-    status: 'workshopStatus', loading: 'Checking open projects…', failed: 'Projects couldn\'t be read just now.',
+    status: 'workshopStatus', loading: '', failed: 'Projects couldn\'t be read just now.',
     read: () => board.loadBoard(),
     draw(b) {
-      const open = b.projects.filter((p) => !p.yours && !p.member).slice(0, FIRST_PROJECTS);
-      $('workshopProjects').replaceChildren(...open.map((p) => projectNode(p, b.me)));
-      $('workshopOpen').hidden = !open.length;
+      if (!member()) return; // sign-in came into doubt while this was being read
+      projects = b.projects.filter((p) => !p.yours && !p.member).slice(0, FIRST_PROJECTS).map((p) => ({ id: p.id, node: projectNode(p, b.me) }));
+      cardKey = ''; drawCard();
     },
   });
 
   /* ---------------- the Front Porch: events */
   let everyEvent = false; let eventKey = '';
   const facts = (e) => [e.when, e.location, e.badge].filter(Boolean).join(', ');
-  const eventLinks = (e, cls) => [e.link ? outside(e.linkLabel, e.link, cls, e.title) : null, e.nearifyUrl && e.nearifyLabel ? outside(e.nearifyLabel, e.nearifyUrl, '', e.title) : null].filter(Boolean);
+  const eventLinks = (e, cls) => [e.link ? outside(e.linkLabel, e.link, cls, e.title) : null, e.nearifyUrl && e.nearifyLabel && (!e.link || e.phase === 'during' || e.recent) ? outside(e.nearifyLabel, e.nearifyUrl, '', e.title) : null].filter(Boolean);
   function drawEvents() {
     const feed = events(); const key = JSON.stringify([feed, everyEvent]);
     if (key === eventKey) return;
@@ -279,7 +280,7 @@ export function createRooms({
     $('porchList').hidden = !everyEvent || !rest.length;
     $('porchList').replaceChildren(...(everyEvent ? rest : []).map((e) => el('li', {}, el('h2', { textContent: e.title }), el('p', { textContent: facts(e) }), ...eventLinks(e, ''))));
     const last = ready || feed.recent ? feed.recent : null;
-    $('porchLast').hidden = !last;
+    $('porchLast').hidden = !last; $('porchBack').hidden = !!last; // just after an event, that one is what to look back on
     if (last) {
       const carryOn = el('button', { type: 'button', className: 'room-second', textContent: 'Follow up in Innovation Engine' });
       carryOn.addEventListener('click', () => onFollowUp(last));
@@ -368,7 +369,8 @@ export function createRooms({
         if (p.photo) { const img = el('img', { src: p.photo, alt: '' }); img.addEventListener('error', () => img.remove()); face.append(img); }
         return el('li', {}, face, el('span', {}, el('b', { textContent: p.name }), p.connected && p.teammate ? 'Connected, on a project together' : p.connected ? 'Connected' : 'On a project together'));
       }));
-      const met = $('roofPicked'); met.textContent = r.people.length > 1 ? 'Tap a face.' : '';
+      const met = $('roofPicked'); met.textContent = '';
+      $('roofPeople').classList.toggle('sr', r.people.length > 0 && r.people.length <= NAMED);
       $('roofMap').replaceChildren(...(r.people.length ? [yarnMap(doc, r.people, { initials, onPick: (i) => { met.textContent = r.people[i].name; [...$('roofPeople').children].forEach((li, n) => li.classList.toggle('picked', n === i)); } })] : []));
       say('roofStatus', [r.people.length ? '' : 'Nobody here yet. Say hello in the Lounge, or come to an event.', r.projectsOk === false ? 'Project teammates couldn\'t be checked.' : ''].filter(Boolean).join(' '), r.projectsOk === false ? roof.load : null);
     },
@@ -388,14 +390,14 @@ export function createRooms({
     entries = []; more = false; who = null; all = false; posting = false; older = false; landed = []; start = null;
     $('loungeText').value = ''; $('loungeForm').hidden = true; $('loungeWrite').hidden = true; $('loungeMore').hidden = true;
     making.forget(); $('roofPicked').textContent = '';
-    for (const id of ['loungeNotes', 'roofPeople', 'roofMap', 'workshopProjects']) $(id).replaceChildren();
-    $('workshopOpen').hidden = true;
+    projects = []; cardKey = ''; drawCard();
+    for (const id of ['loungeNotes', 'roofPeople', 'roofMap']) $(id).replaceChildren();
     lounge.forget(); roof.forget(); workshop.forget(); counter();
   }
   let seen; // undefined until the first answer about who is here
   function identityChanged() {
-    if (identity().state === 'checking') { gates(); return; }
-    if (identity().state === 'unknown') { gates(); return; } // couldn't be checked: put away, not thrown away
+    if (identity().state === 'checking') { projects = []; drawCard(); gates(); return; }
+    if (identity().state === 'unknown') { projects = []; drawCard(); gates(); return; } // couldn't be checked: put away, not thrown away
     const now = account();
     if (seen !== undefined && seen !== now) forget();
     seen = now; gates(); load(); making.identityChanged();
@@ -416,7 +418,7 @@ export function createRooms({
   $('swagVote').addEventListener('click', vote);
   $('swagNext').addEventListener('click', () => { swagAt = (swagAt + 1) % SWAG.length; say('swagStatus', ''); drawSwag(); });
   $('harborNext').addEventListener('click', nextPlace);
-  $('workshopNext').addEventListener('click', () => { need += 1; drawNeed(); });
+  $('workshopNext').addEventListener('click', () => { card += 1; drawCard(); });
   $('porchAll').addEventListener('click', () => { everyEvent = true; drawEvents(); $('porchList').querySelector('a')?.focus(); });
 
   return {
@@ -426,7 +428,7 @@ export function createRooms({
       room = next; counted = false; gates(); load(); making.enter(next);
     },
     /** The public feeds moved on. */
-    render() { drawNeed(); drawEvents(); drawNews(); },
+    render() { drawCard(); drawEvents(); drawNews(); },
     identityChanged,
     /** The saved-adventure slot moved to another account: the same people change. */
     reset() { forget(); seen = undefined; gates(); },

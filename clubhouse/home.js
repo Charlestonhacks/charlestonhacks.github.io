@@ -37,7 +37,7 @@ export function homeView({ identity = {}, returning = false } = {}) {
   return {
     account: identity.state === 'checking' || !identity.state ? '' : member && identity.name ? identity.name : signedIn ? 'Account' : 'Sign in',
     signedIn,
-    adventure: returning ? 'Pick up where you left off' : 'Explore the old warehouse',
+    adventure: returning ? 'Pick up where you left off' : 'A story you type your way through',
   };
 }
 
@@ -123,7 +123,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
 
   function act(el) {
     if (el.dataset.homeCount) hooks.count(el.dataset.homeCount); // only counted for visitors who said yes (analytics.js)
-    if (el.dataset.homePlay !== undefined) hooks.play(el.dataset.homePlay, el.dataset.homeRoom || '');
+    if (el.dataset.homePlay !== undefined) hooks.play();
     else hooks[el.dataset.homeAction]?.();
   }
   root.addEventListener('click', (e) => {
@@ -162,7 +162,7 @@ export function createHome({ doc = document, win = window, now = () => Date.now(
     go, render, fail, rememberForSignIn,
     playing: () => view === 'play',
     connected: () => !!hooks,
-    /** app.js, once the adventure is running: { count, editor, signOut, play(command, room), room(view), entered }. */
+    /** app.js, once the adventure is running: { count, editor, signOut, play, room(view), entered }. */
     connect(h) {
       hooks = h; failed = false; $('homeProblem').hidden = true;
       for (const n of root.querySelectorAll('[data-room-failed]')) n.hidden = true;
