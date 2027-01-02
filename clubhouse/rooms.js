@@ -255,6 +255,7 @@ export function createRooms({
     status: 'workshopStatus', loading: '', failed: 'Projects couldn\'t be read just now.',
     read: () => board.loadBoard(),
     draw(b) {
+      if (!member()) return; // sign-in came into doubt while this was being read
       projects = b.projects.filter((p) => !p.yours && !p.member).slice(0, FIRST_PROJECTS).map((p) => ({ id: p.id, node: projectNode(p, b.me) }));
       cardKey = ''; drawCard();
     },
@@ -395,7 +396,7 @@ export function createRooms({
   }
   let seen; // undefined until the first answer about who is here
   function identityChanged() {
-    if (identity().state === 'checking') { gates(); return; }
+    if (identity().state === 'checking') { projects = []; drawCard(); gates(); return; }
     if (identity().state === 'unknown') { projects = []; drawCard(); gates(); return; } // couldn't be checked: put away, not thrown away
     const now = account();
     if (seen !== undefined && seen !== now) forget();

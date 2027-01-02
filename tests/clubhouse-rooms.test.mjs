@@ -239,6 +239,13 @@ test('a need that only links to our front page becomes an email about that need'
   for (const u of ['https://charlestonhacks.com/news.html', 'https://charlestonhacks.com/#join', 'https://example.org/']) assert.deepEqual(n(u), { label: 'Learn more', href: u, outside: true });
 });
 
+test('projects that arrive after sign-in came into doubt are not shown', async () => {
+  const slow = later(); const a = setup({ board: { reset() {}, loadBoard: () => slow.p } });
+  a.rooms.identityChanged(); a.rooms.enter('workshop'); a.become({ state: 'unknown' });
+  slow.yes({ me: { id: 'c1', userId: 'u1' }, projects: [{ id: 'p1', title: 'Porch Radio', skills: [] }] }); await tick(); a.rooms.render();
+  assert.doesNotMatch(a.$('workshopNeed').textContent, /Porch Radio/);
+});
+
 test('asking to join takes two presses, is sent once as you, and an unclear answer is not called sent', async () => {
   const sent = []; let answer = { ok: true };
   const project = { id: 'p1', title: 'Porch Radio', description: 'Radio', skills: [], creator: 'Grace' };
