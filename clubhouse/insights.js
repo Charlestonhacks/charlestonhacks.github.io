@@ -53,7 +53,7 @@ function render(data){
   const names={guestbook_open:"Guestbook opens",guestbook_post:"Guestbook posts",yarn_wall_open:"Yarn Wall opens",workshop_action:"Workshop actions",coop_activity:"Cooperative activity events"};
   if(data.participationTypes)for(const item of data.participationTypes){if(names[item.name])line(part,names[item.name],item.events);}
   else line(part,"Recorded participation events",data.participation);
-  const homeNames={home_guestbook:"Write a note",play_mural:"Paint",play_sound_lab:"Make a tune",home_event:"Next event"};
+  const homeNames={home_guestbook:"Write a note",play_mural:"Hang a picture",play_sound_lab:"Hang a tune",home_event:"Next event",home_roof:"Your people",home_build:"Lend a hand",home_news:"The news",play_adventure:"An adventure"};
   const home=$("home-actions");
   if(home){home.replaceChildren();
     if(!Array.isArray(data.homeActions))note(home,data.reportVersion>=3?"Home screen report unavailable.":"Needs the updated Edge Function.");

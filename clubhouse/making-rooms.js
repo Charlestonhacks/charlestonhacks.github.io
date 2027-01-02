@@ -15,7 +15,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const HEART = decode('paint', 'AAAAAAAAAAAAAkgEkAEkkkkgEkkkkgEkkkkgAkkkkAAEkkgAAAkkAAAAEgAAAAAAAAAAAAAA');
 const KEEP = 30; // steps of Undo
 
-export function createMaking({ doc = document, win = window, identity, notes, onEvent = () => {}, onHung = () => {}, player = createPlayer({ win }) }) {
+export function createMaking({ doc = document, win = window, identity, notes, onEvent = () => {}, onHung = () => {}, onSignIn = () => {}, player = createPlayer({ win }) }) {
   const $ = (id) => doc.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
   const member = () => identity().state === 'member';
@@ -28,7 +28,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       if (!v) return;
       const r = doc.createElementNS(NS, 'rect');
       r.setAttribute('x', i % wide); r.setAttribute('y', Math.floor(i / wide)); r.setAttribute('width', 1); r.setAttribute('height', 1);
-      r.setAttribute('fill', kind === 'paint' ? COLORS[v].hex : SOUNDS[Math.floor(i / wide)].drum ? '#ff8a65' : '#ffd166'); svg.append(r);
+      r.setAttribute('fill', kind === 'paint' ? COLORS[v].hex : SOUNDS[Math.floor(i / wide)].drum ? '#4aa3df' : '#ffb23e'); svg.append(r);
     });
     return svg;
   }
@@ -54,6 +54,11 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     box.append(el('a', { className: 'add', href, textContent: 'Add to it' }));
     return box;
   }
+  /** The same piece, small enough for the row under the frame: a picture to add to, or a tune to hear. null for an ordinary note. */
+  function tile(text, by) {
+    const box = hanging(text, by);
+    return box && box.querySelector('.canvas');
+  }
   /** Hangs the newest picture in the Lounge's frame; a small heart waits there until there is one. */
   function frame(newest, news = '') {
     let p = null; const n = newest.find((x) => { p = pieceIn(x.text); return p && p.kind === 'paint'; }); if (!n) p = null;
@@ -61,6 +66,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
     wall.replaceChildren(...[...drawing('paint', p ? p.squares : HEART, '').childNodes]);
     if (p) { link.setAttribute('href', `#paint=${p.code}`); link.setAttribute('aria-label', `The newest picture, by ${n.mine ? 'you' : n.name}. Add to it`); } else { link.setAttribute('href', '#paint'); link.setAttribute('aria-label', 'An empty frame in the Lounge. Paint something for it'); }
     $('homeCaption').textContent = news || (p ? `${n.mine ? 'You' : n.name} painted this.` : '');
+    return n || null;
   }
 
   /** One making room. `id` is the prefix of its elements in index.html. */
@@ -114,7 +120,8 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       } catch (e) { if (e?.name !== 'AbortError') told('This browser wouldn\'t share it. Try again, or hang it in the Lounge.'); }
     });
     $(kind + 'Hang').addEventListener('click', async () => {
-      if (busy || isBlank(squares) || !member()) return;
+      if (busy || isBlank(squares) || !identity().state || identity().state === 'checking') return;
+      if (!member()) { onSignIn(); return; } // the piece waits here, in this tab
       const note = noteFor(kind, squares); // the piece as it is now, whatever happens to the grid meanwhile
       const at = era; busy = true; show(); told('Hanging it up…');
       let r;
@@ -124,7 +131,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
       } catch (e) { r = { ok: false, why: e instanceof Stale ? 'account' : 'unknown' }; }
       if (at !== era) return;
       busy = false; show();
-      const see = el('a', { href: '#home', textContent: 'See it in the Lounge' });
+      const see = el('a', { href: '#lounge', textContent: 'See it in the Lounge' });
       if (r.ok) { onEvent('guestbook_post'); told('It\'s up! Every member can see it.', see); onHung(kind, r.entry); }
       else if (r.why === 'duplicate') told('This one is already up.', see);
       else if (r.why === 'unknown') told('The connection dropped, so it may or may not be up.', see);
@@ -183,6 +190,7 @@ export function createMaking({ doc = document, win = window, identity, notes, on
   win.addEventListener('hashchange', () => { if (pieceAt(win.location.hash)?.kind === room) (room === 'paint' ? paint : tune).enter(); });
   return {
     hanging,
+    tile,
     frame,
     enter(next) { player.stop(); room = next; if (next === 'paint') paint.enter(); else if (next === 'tune') tune.enter(); },
     forget() { paint.forget(); tune.forget(); },

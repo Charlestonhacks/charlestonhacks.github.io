@@ -270,7 +270,7 @@ def main():
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
                 assert page.locator('#nextEvent').count() == 0, 'The side panel must not duplicate the Front Porch calendar'
                 briefing.locator('button').click()
-                page.locator('#homeEvent', has_text='Synthetic Community Coffee').wait_for(timeout=10000)
+                page.locator('#nextTitle', has_text='Synthetic Community Coffee').wait_for(timeout=10000)
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-next-event.png'), full_page=True)
                 page.evaluate("location.hash = '#play'")
                 page.locator('#cmd').wait_for(state='visible')
@@ -491,8 +491,8 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(base)
-        page.locator('#homeEvent', has_text='Our events on Meetup').wait_for(timeout=10000)
-        page.locator('#homeEvent', has_text='Recovery Coffee').wait_for(timeout=15000)
+        page.locator('#nextAbout', has_text="couldn't be reached").wait_for(timeout=10000)
+        page.locator('#nextTitle', has_text='Recovery Coffee').wait_for(timeout=15000)
         assert len(requests) == 2, 'one bounded retry recovers the feed'
         assert page.locator('#nextEvent').count() == 0, 'Recovery must not recreate a second calendar'
         assert not errors, errors

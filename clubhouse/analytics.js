@@ -46,7 +46,7 @@ export const EVENTS = Object.freeze({
   // Phase 4: cooperative games. Activity ids are added here as games ship.
   coop_activity: { activity: ['lantern_hour_solo'], step: ['start', 'finish'] },
   // The home screen (home.js): which button was pressed. One event each, so reports need no custom dimension.
-  home_guestbook: {}, home_event: {}, play_sound_lab: {}, play_mural: {},
+  home_guestbook: {}, play_mural: {}, play_sound_lab: {}, home_event: {}, home_roof: {}, home_build: {}, home_news: {}, play_adventure: {},
 });
 
 /**

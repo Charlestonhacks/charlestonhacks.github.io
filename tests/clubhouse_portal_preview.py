@@ -82,7 +82,7 @@ def main():
         check(page.locator('#home').is_visible() and page.url.endswith('/clubhouse/'), 'DESK typed at the name prompt leads to the home screen')
         page.evaluate("location.hash = 'play'"); page.wait_for_timeout(100)
         type_cmds(page, ['Sam', 'skip', 'calendar']); page.wait_for_timeout(200)
-        check(page.locator('#homeEvent').is_visible() and 'Show & Tell' in page.inner_text('#homeEvent'), 'CALENDAR leads to the next event')
+        check(page.locator('#homeEvent').is_visible() and 'Show & Tell' in page.inner_text('#nextTitle'), 'CALENDAR leads to the next event')
         # An event handed to Innovation Engine waits for sign-in there.
         page.evaluate("localStorage.setItem('ch:portal-event-context', JSON.stringify({ savedAt: Date.now(), event: { title: 'Show & Tell', startDate: '', link: '', source: 'CharlestonHacks', nearifyJoinUrl: '' } }))")
         page.goto(BASE + '/clubhouse/innovation-engine.html')

@@ -424,3 +424,5 @@ images/xcard.png,image,156619,375,525,brand-or-interface,,,,,"Game card, charact
 images/xweb.webp,image,107876,1080,1920,brand-or-interface,,,,,"Interface graphic, icon or background; not event media",
 images/yellowscullcard.png,image,111803,375,525,used,,,assets/js/config.js,,,
 images/young medusa.mp4,video,3373354,,,used,,,assets/js/config.js; cardmatchgame.html,,,
+clubhouse/deck-cover.webp,image,76598,720,1043,used,,,clubhouse/index.html,,,The cover of the Clubhouse's deck; from images/finalcard.png
+clubhouse/deck-medallion.webp,image,4732,132,132,used,,,clubhouse/home.css,,,Card corners; from images/finalcard.png

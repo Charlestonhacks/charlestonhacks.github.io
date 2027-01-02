@@ -1,6 +1,6 @@
 # The Clubhouse · early access
 
-One screen where members leave things for each other (see [The home screen](#the-home-screen)), and an early-access text adventure at `/clubhouse/#play`. It is linked from the homepage navigation in place of Chat. The adventure is a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
+A deck of cards (see [The home screen](#the-home-screen)), and an early-access text adventure at `/clubhouse/#play`. It is linked from the homepage navigation in place of Chat. The adventure is a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
 
 It is built from Claude's prototype. Fictional characters, treasures, puzzles, the jukebox, the mural and the reformed grue all stay. The prototype's simulated community features (fake chat, fake BBS posts, fake recommendations and fake relationship scores) have been removed. Real community data comes only from existing production sources, and it is read-only.
 
@@ -15,22 +15,27 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 ## The home screen
 
-`/clubhouse/` is one screen: the Lounge (`clubhouse/home.js`, `rooms.js`, `making-rooms.js`, `home.css`). It keeps three things, and nothing else belongs on it:
+`/clubhouse/` is a deck of cards (`clubhouse/home.js`, `rooms.js`, `making-rooms.js`, `home.css`), in the look of the former member entrance: the cover is the CharlestonHacks card (`images/finalcard.png`), and every other card is dealt from the same pack. Swipe, press the arrows or a dot, or use the arrow keys.
 
-1. **The Lounge,** where people leave things for each other. The newest picture hangs in the frame; everything people left is further down, newest first.
-2. **Paint** and **Make a tune,** because drawing a face is easier than writing "hello". *Write a note* is there too.
-3. **The next event,** because meeting in person is what CharlestonHacks is for. One card: RSVP before it, Nearify check-in while it's on, Meetup when the calendar can't be reached.
+| Card | What it does |
+| --- | --- |
+| **The Lounge** `#lounge` | The newest picture hangs in the frame; what else people left is under it. *See all* turns the card to the whole list, *Write a note* to a box. Members only; for a visitor nothing is read |
+| **Paint** `#paint`, **Make a tune** `#tune` | Make something and *Hang it* (the deck goes to the Lounge, where it is up), or send it to a friend |
+| **The next event** `#next` | RSVP before it, Nearify check-in while it's on, Meetup when there is nothing to show |
+| **Your people** `#people` | Accepted connections and project teammates as yarn (`yarn-map.js`), and Innovation Engine to meet more. Members only |
+| **Lend a hand** `#help` | One published need at a time. A need whose only link is this site's front page becomes an email to CharlestonHacks |
+| **The news** `#news` | The latest newsletter and older ones (`newsletter-archive.html`), read on the card |
+| **An adventure** `#adventure` | The text adventure, at `#play` |
 
-**Before adding something, take something out.** In January 2027 this replaced ten rooms in two buildings. What they offered still lives on the main site (`newsletter-archive.html`, `news.html`, `swag.html`), in Innovation Engine (people and projects) and in the adventure.
+**One thing to a card, and nothing in a card scrolls until it is turned over.** Cards are not windows onto other pages: everything but RSVP, Innovation Engine and a need's own link happens on the card. Everything on a card is measured in hundredths of its width (`--u`), so it is the same card on any screen. Before adding a card, take one out.
 
-**Paint** (`#paint`: 12 by 12, eight colors) and **Make a tune** (`#tune`: eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) make a piece that is a short code in a link (`making.js`), so nothing new is stored. *Hang it in the Lounge* posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune. Press a picture to add to it; press a tune to hear it. *Send it to a friend* shares the same link; anyone can open it and add to it. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
+**Paint** (12 by 12, eight colors) and **Make a tune** (eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) make a piece that is a short code in a link (`making.js`), so nothing new is stored. Hanging posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
 
-- **Members only:** what people left is read with the Guestbook's existing policies. A visitor sees the room, makes things, sends them to friends and sees the next event; nothing members left is read for them.
-- **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the list and the frame, drops a draft and ignores late answers.
-- **Addresses:** `/clubhouse/`, `#paint`, `#tune`, `#account` (signing in, and the usage-count choice) and `#play` for the adventure. Addresses of the former rooms open the Lounge.
-- **The adventure** is at `#play` and no longer advertised here. Event returns (`#event=…`) and the pilot (`?coop=1`) go straight to it, and signing in from it comes back to it. DESK, HOST and CALENDAR, and the status bar's Home button, lead to the Lounge.
-- **If the scripts can't start,** the page says so and links to the community board.
-- **Usage counts:** the page asks about counting once, for visitors who haven't answered. Four presses are counted (Paint, Make a tune, Write a note, the next event); rooms only when someone is in the adventure.
+- **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the Lounge and Your people, drops a draft and ignores late answers.
+- **Addresses:** a card each, as above; `#account` for signing in and the usage-count choice; `#play` for the adventure. Former rooms open the card that took their place. Dealing through the deck changes the address without adding a step to Back.
+- **Event returns** (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure. DESK, HOST, CALENDAR and the status bar's Home button lead from there to the deck.
+- **If the scripts can't start,** the page says so and links to the community board; the deck still deals.
+- **Usage counts:** the page asks about counting once, for visitors who haven't answered. One press per card is counted; rooms only when someone is in the adventure.
 - **Tests:** `tests/clubhouse-home.test.mjs`, `tests/clubhouse-rooms.test.mjs` and `tests/clubhouse_home_preview.py` (all in PR checks). Browser tests of the adventure open `#play`.
 
 ## Saved progress
@@ -162,7 +167,7 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 
 **Checks to run on the live site (not reachable from the build environment)**
 
-1. The home screen's card is the single in-Clubhouse event listing.
+1. The event card is the single in-Clubhouse event listing.
 2. Signed in on charlestonhacks.com, the panel shows your name; after signing out, it shows "Visiting".
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.
