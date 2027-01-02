@@ -66,11 +66,10 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 #home button.room-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; }
 
 /* The Lounge. Its other sides: everything people left, and a note to write. */
-#loungeStrip { display: flex; justify-content: center; gap: calc(2.2 * var(--u)); width: calc(66 * var(--u)); }
-#home #loungeStrip > * { flex: none; width: calc(14.5 * var(--u)); }
-#homeCaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip { display: flex; justify-content: center; gap: calc(2.2 * var(--u)); width: calc(66 * var(--u)); }
+#homeCaption { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #loungeStatus:not([hidden]) + #homeCaption { display: none; }
-#loungeStrip:empty, #homeCaption:empty, #newsDate:empty, #helpAbout:empty, #loungeLeft:empty { display: none; }
+.strip:empty, #homeCaption:empty, #newsDate:empty, #helpAbout:empty, #loungeLeft:empty { display: none; }
 #home .canvas { position: relative; display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--brass); background: #0d0a08; overflow: hidden; }
 .piece { display: block; width: 100%; aspect-ratio: 1; }
 .canvas .play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #000a; color: #fff; font-size: 15px; line-height: 1; }
@@ -80,6 +79,15 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 [data-side="write"] #loungeForm { display: flex; flex-direction: column; gap: calc(2.2 * var(--u)); }
 [data-side] .grow { flex: 1; }
 [data-side="list"] .grow, [data-side="write"] .grow, [data-side="read"] .grow, [data-side="list"] .oval, [data-side="write"] .oval, [data-side="read"] .oval, [data-side="list"] #homeCaption, [data-side="write"] #homeCaption, [data-side="list"] #loungeStrip, [data-side="write"] #loungeStrip, [data-side="write"] #loungeDo { display: none; }
+#home .strip .canvas, #home .strip .scrap { flex: none; width: calc(14.5 * var(--u)); }
+/* A turned card fills the screen. The card stays where it was in the row; its face comes forward. */
+#deck.turned { overflow: hidden; }
+.card[data-side]:not([data-side=""]) { transform: none !important; will-change: auto; }
+.card[data-side]:not([data-side=""]) .in { position: fixed; z-index: 30; top: calc(var(--from, 0px) + max(6px, env(safe-area-inset-top))); bottom: auto; left: max(6px, 50vw - 330px); right: max(6px, 50vw - 330px);
+  height: calc(var(--seen, 100vh) - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))); border-radius: 12px; background: #000; box-shadow: 0 0 0 100vmax #03040ae6; animation: turn .2s ease-out; }
+.card[data-side]:not([data-side=""]) .page { width: 100%; }
+@keyframes turn { from { opacity: 0; transform: scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .card[data-side] .in { animation: none !important; } }
 #home #loungeNotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(2.2 * var(--u)); padding: 0; list-style: none; }
 .left { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; padding: calc(2.4 * var(--u)); background: #1c150b; font-size: max(15px, calc(4.6 * var(--u))); }
 .left.long { grid-column: 1 / -1; }

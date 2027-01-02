@@ -103,7 +103,14 @@ export function createRooms({
   const member = () => identity().state === 'member';
   const account = () => (member() ? identity().userId || '' : null);
   /** A card can turn to a second side (a list, a form, something to read). */
-  const side = (id, name = '') => { $(id).dataset.side = name; };
+  // Turned, it fills the screen, and the rest of the deck waits behind it. Each side has its own button back.
+  let turned = null;
+  const side = (id, name = '') => {
+    const c = $(id); c.dataset.side = name;
+    if (name) turned = c; else if (turned === c) turned = null; else return;
+    $('deck').classList.toggle('turned', !!turned);
+    for (const n of doc.querySelectorAll('.card, .home-head, .deck-nav, #homeAsk')) n.inert = !!turned && n !== turned;
+  };
   let room = null;
   let era = 0; // bumped when the person changes: older answers are dropped
 
@@ -179,7 +186,7 @@ export function createRooms({
   });
   /** A picture or a tune just went up: it is there at once, whatever the next read says. */
   function hungUp(kind, entry) {
-    if (room === kind) { onHung(); news = kind === 'paint' ? 'It\'s up! Every member can see it.' : 'Your tune is up! Press it to play.'; }
+    if (room === kind) { onHung(); news = kind === 'paint' ? 'It\'s up! Anyone can see it.' : 'Your tune is up! Press it to play.'; }
     landed.push(entry); entries = merge(entries, [entry]); drawNotes();
   }
   async function moreNotes() {
@@ -300,23 +307,36 @@ export function createRooms({
     $('loungeText').value = ''; wall(false); $('loungeAll').hidden = true; $('loungeMore').hidden = true; tiles.clear();
     $('loungeNotes').replaceChildren(); $('loungeStrip').replaceChildren(); making.frame([]); lounge.forget(); yours.forget(); circle = []; drawPeople([]); counter();
   }
+  /* ---------------- what a visitor sees: the newest pictures and tunes, without names */
+  let art = []; let fetched = false;
+  const guest = () => ['visitor', 'unknown'].includes(identity().state);
+  function drawArt() {
+    if (!guest()) return;
+    const framed = making.frame(art);
+    $('artStrip').replaceChildren(...art.filter((n) => n !== framed).slice(0, 4).map((n) => making.tile(n.text, 'a member')).filter(Boolean));
+  }
+  async function loadArt() {
+    if (fetched || identity().state !== 'visitor') return;
+    fetched = true;
+    try { art = (await notes.art()).filter((n) => making.tile(n.text, 'a member')); drawArt(); } catch (_) { fetched = false; } // the heart stays up; the next visit to the card asks again
+  }
   let wants = false; // pressed Write a note before we knew who they are
   function write() {
     const { state } = identity(); wants = state === 'checking' || !state;
     if (member()) writing(true); else if (!wants) onSignIn();
   }
   /** Reads what the card in view needs. The cover is next to the Lounge, so the Lounge is ready by the time it's reached. */
-  function fill() { if (room === 'home' || room === 'lounge') lounge.load(); if (room === 'people') yours.load(); if (room === 'news') loadNews(); }
+  function fill() { if (room === 'home' || room === 'lounge') lounge.load(); if (room === 'home' || room === 'lounge') loadArt(); if (room === 'people') yours.load(); if (room === 'news') loadNews(); }
   let seen; // undefined until the first answer about who is here
   function identityChanged() {
     const state = identity().state; const pressed = wants;
     gates();
-    if (!member()) { making.frame([]); drawPeople([]); } // put away while membership is in question, not thrown away
+    if (!member()) { making.frame([]); drawArt(); drawPeople([]); } // put away while membership is in question, not thrown away
     if (state === 'checking') return;
     wants = false;
     if (state === 'unknown') { wall(false); return; } // couldn't be checked
     const now = account();
-    if (seen !== undefined && seen !== now) forget();
+    if (seen !== undefined && seen !== now) { forget(); drawArt(); }
     else if (member()) { if (entries.length) drawNotes(); if (circle.length) drawPeople(circle); }
     seen = now; fill(); if (pressed && room === 'lounge') write();
   }
@@ -330,12 +350,20 @@ export function createRooms({
   $('helpNext').addEventListener('click', () => { need += 1; drawNeed(); });
   $('newsRead').addEventListener('click', () => read(!reading));
   $('newsNext').addEventListener('click', () => { edition = (edition + 1) % editions.length; drawEdition(); });
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !turned || doc.querySelector('dialog[open]')) return;
+    const at = turned.dataset.side; if (turned === $('newsCard')) read(false); else if (at === 'write') writing(false); else wall(false);
+  });
+  // A phone's keyboard covers the page without resizing it: an open card keeps to the part that can be seen.
+  const view = doc.defaultView?.visualViewport; const fit = () => { const d = $('deck').style; d.setProperty('--seen', `${view.height}px`); d.setProperty('--from', `${view.offsetTop}px`); };
+  if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); }
   making.frame([]); drawPeople([]);
 
   return {
     /** home.js, whenever a card comes into view. */
     enter(next) {
       if (room === next) return;
+      wall(false); read(false); // a card that is left is turned back; a draft stays in its box
       room = next; counted = false; news = ''; wants = false; gates(); making.enter(next);
       fill();
     },

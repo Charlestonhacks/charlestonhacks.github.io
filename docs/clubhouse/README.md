@@ -19,7 +19,7 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 | Card | What it does |
 | --- | --- |
-| **The Lounge** `#lounge` | The newest picture hangs in the frame; what else people left is under it. *See all* turns the card to the whole list, *Write a note* to a box. Members only; for a visitor nothing is read |
+| **The Lounge** `#lounge` | The newest picture hangs in the frame; what else people left is under it. *See all* turns the card to the whole list, *Write a note* to a box. A visitor sees the newest pictures and tunes, without names, and no notes |
 | **Paint** `#paint`, **Make a tune** `#tune` | Make something and *Hang it* (the deck goes to the Lounge, where it is up), or send it to a friend |
 | **The next event** `#next` | RSVP before it, Nearify check-in while it's on, Meetup when there is nothing to show |
 | **Your people** `#people` | Accepted connections and project teammates as yarn (`yarn-map.js`), and Innovation Engine to meet more. Members only |
@@ -27,9 +27,11 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 | **The news** `#news` | The latest newsletter and older ones (`newsletter-archive.html`), read on the card |
 | **An adventure** `#adventure` | The text adventure, at `#play` |
 
-**One thing to a card, and nothing in a card scrolls until it is turned over.** Cards are not windows onto other pages: everything but RSVP, Innovation Engine and a need's own link happens on the card. Everything on a card is measured in hundredths of its width (`--u`), so it is the same card on any screen. Before adding a card, take one out.
+**One thing to a card, and nothing in a card scrolls until it is turned over.** A turned card (a newsletter, *See all*, a note) fills the screen and goes back into the deck with its own button or Escape; the deck doesn't move meanwhile. Cards are not windows onto other pages: everything but RSVP, Innovation Engine and a need's own link happens on the card. Everything on a card is measured in hundredths of its width (`--u`), so it is the same card on any screen. Before adding a card, take one out.
 
 **Paint** (12 by 12, eight colors) and **Make a tune** (eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) make a piece that is a short code in a link (`making.js`), so nothing new is stored. Hanging posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
+
+**What a visitor sees** comes from one read-only database function, `clubhouse_art()` (`supabase/migrations/20270102030000_clubhouse_art.sql`): the codes of the twelve newest pieces, and nothing else. A message counts only if it is exactly the sentence the Clubhouse posts when a piece is hung, so a written note can't come through. Until it is installed, or if it can't be reached, a visitor sees the heart.
 
 - **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the Lounge and Your people, drops a draft and ignores late answers.
 - **Addresses:** a card each, as above; `#account` for signing in and the usage-count choice; `#play` for the adventure. Former rooms open the card that took their place. Dealing through the deck changes the address without adding a step to Back.
@@ -238,7 +240,7 @@ The lobby's leather guestbook is now the CharlestonHacks BBS's general board. GU
 None of these is broadened by the Guestbook, and none blocks it. Fixes belong to the open BBS drafts (innovation-engine #545-#548, charlestonhacks #577-#578), which are **not** deployed by this change.
 
 1. **History is readable by any signed-in account,** including ones with no member profile, disabled ones and incomplete ones (`bbs_messages_member_read` is `TO authenticated USING (true)`). That includes project-channel messages (none exist today). The Guestbook shows history only to active members and only the general board, but that is a client-side choice: the server still allows it. #545 / #548 address it.
-2. **Visitors** have a table-level SELECT grant on `bbs_messages`, but no read policy, so they get nothing. The Guestbook doesn't query for visitors.
+2. **Visitors** have a table-level SELECT grant on `bbs_messages`, but no read policy, so they get nothing. For visitors the Clubhouse asks only `clubhouse_art()` (see [The home screen](#the-home-screen)).
 3. **No server-side rate limit on posts.** The Guestbook adds a client cooldown and duplicate check; the BBS page has none.
 4. **Other BBS tables,** which the Guestbook doesn't touch: `bbs_channels` (anonymous visitors have full table grants; any signed-in user may create channels; the project-channel read policy compares `project_members.user_id`, a community id, with `auth.uid()`), and `bbs_online` / `bbs_presence` (their write policies are effectively open to any account with a `profiles` row).
 
