@@ -185,6 +185,19 @@ def main():
             press(page, 'Play'); page.wait_for_timeout(200); press(page, 'Paint'); page.wait_for_timeout(500)
             check(not page.locator('#paintOthers').is_visible(), f'{at}: a picture a moderator took down leaves the wall on the next visit')
 
+            # Clubhouse Radio: nothing to play yet; then two tunes, from room to room, until Stop.
+            press(page, 'Play'); page.goto(URL + '#lounge'); page.wait_for_timeout(500)
+            check(page.locator('#radioMake').is_visible() and not page.locator('#radioPlay').is_visible(), f'{at}: with no tunes, the radio asks for one')
+            page.evaluate("[['gAAAAAAAAAA','Grace'],['AQAAAAAAAAA','Linus']].forEach(([c, n], i) => window.__fake.ws.bbs_messages.push({ id: 900 + i, user_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', username: n, text: 'I made this tune in the Clubhouse: https://charlestonhacks.com/clubhouse/#tune=' + c, created_at: new Date(Date.now() - 60000 + i * 1000).toISOString() }))")
+            page.goto(URL + '#porch'); page.wait_for_timeout(200); page.goto(URL + '#lounge'); page.wait_for_timeout(500)
+            check('2 tunes by members' in page.inner_text('#radioNow'), f'{at}: it knows how many there are'); press(page, 'Play Clubhouse Radio'); page.wait_for_timeout(700); shot(page, 'radio')
+            check('Now: a tune by Linus' in page.inner_text('#radioNow') and page.inner_text('#radioPlay') == 'Stop' and not page.locator('#radioBar').is_visible(), f'{at}: it plays and says whose it is')
+            press(page, 'Clubhouse'); page.wait_for_timeout(400); shot(page, 'radio-bar')
+            check(page.locator('#radioBar').is_visible() and 'Linus' in page.inner_text('#radioBar'), f'{at}: it goes on outside the Lounge, with a way to stop it')
+            page.locator('#radioBarStop').click(); page.wait_for_timeout(100); check(not page.locator('#radioBar').is_visible(), f'{at}: Stop stops it')
+            page.goto(URL + '#lounge'); page.wait_for_timeout(400); press(page, 'Play Clubhouse Radio'); page.wait_for_timeout(300); page.goto(URL + '#tune'); page.wait_for_timeout(300)
+            check(not page.locator('#radioBar').is_visible() and page.locator('#tunePlay').text_content() == 'Play', f'{at}: making a tune turns it off')
+
             # A tune: squares on, play, follow along, stop; leaving the room stops it.
             page.goto(URL + '#tune'); page.wait_for_timeout(300)
             for i in (0, 10, 20, 30, 56, 60): page.locator('#tuneGrid .cell').nth(i).click()

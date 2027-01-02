@@ -155,7 +155,28 @@ export function playStep(ctx, out, squares, step, at, beat, late = false) {
   });
 }
 
-/** Plays tunes, one at a time. onStep(step) follows along; onStep(-1) when it stops. */
+/**
+ * Clubhouse Radio's running order: each tune for eight bars, then the next, round and round. fresh() is
+ * asked for the list at the start of every lap, so a tune hung meanwhile joins in and a removed one goes.
+ */
+export const SONG = STEPS * 8;
+export function createStation(fresh) {
+  let list = []; let from = 0; const aired = new Map();
+  return {
+    /** The tune at a step. Steps only go forward. */
+    at(step) {
+      const n = Math.floor(step / SONG);
+      if (!list.length || n - from >= list.length) { list = fresh(); from = n; }
+      const song = list[n - from];
+      aired.set(n, song); aired.delete(n - 3);
+      return song;
+    },
+    /** What was chosen for a step already asked for: sound is scheduled a little before it is heard. */
+    was: (step) => aired.get(Math.floor(step / SONG)),
+  };
+}
+
+/** Plays tunes, one at a time. onStep(column, step) follows along; onStep(-1) when it stops. */
 export function createPlayer({ win = window, hour = () => new Date().getHours() } = {}) {
   let ctx = null; let out = null; let timer = null; let step = 0; let at = 0; let left = 0; let read = null; let told = () => {};
   const waiting = [];
@@ -175,10 +196,10 @@ export function createPlayer({ win = window, hour = () => new Date().getHours() 
     return true;
   }
   // On the lock screen and the keyboard's media keys, where a browser offers them: what is playing, and a way to stop it.
-  const label = (on) => {
+  const label = (on, title) => {
     try {
       const m = win.navigator?.mediaSession; if (!m) return;
-      if (on && win.MediaMetadata) m.metadata = new win.MediaMetadata({ title: 'A Clubhouse tune', artist: 'CharlestonHacks' });
+      if (on && win.MediaMetadata) m.metadata = new win.MediaMetadata({ title, artist: 'CharlestonHacks' });
       m.playbackState = on ? 'playing' : 'none';
       for (const a of ['pause', 'stop']) m.setActionHandler(a, on ? stop : null);
     } catch (_) { /* it plays without them */ }
@@ -200,13 +221,13 @@ export function createPlayer({ win = window, hour = () => new Date().getHours() 
     },
     /** One sound, straight away: what a square does. */
     touch(row) { if (!ready()) return; voice(ctx, out, SOUNDS[row], ctx.currentTime); giveBack = win.setTimeout(() => { if (!timer) session('auto'); }, 2100); },
-    /** squares() is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
-    play(squares, { rounds = 0, onStep = () => {} } = {}) {
+    /** squares(step) is read at every step, so a tune can change while it plays. rounds: 0 goes on until stopped. */
+    play(squares, { rounds = 0, title = 'A Clubhouse tune', onStep = () => {} } = {}) {
       stop();
       if (!ready()) return false;
       const late = isLate(hour()); const beat = late ? 0.32 : 0.27;
       bus = ctx.createGain(); bus.connect(out); read = squares; told = onStep; step = 0; left = rounds ? rounds * STEPS : Infinity; at = ctx.currentTime + 0.08;
-      label(true);
+      label(true, title);
       timer = win.setInterval(() => {
         // Out of sight, browsers run this only now and then, so it works further ahead.
         const ahead = ctx.currentTime + (win.document?.hidden ? 4 : 0.12);
@@ -214,9 +235,9 @@ export function createPlayer({ win = window, hour = () => new Date().getHours() 
         while (timer && at < ahead) {
           if (left <= 0) { waiting.push(win.setTimeout(stop, Math.max(0, (at - ctx.currentTime) * 1000) + 1800)); left = NaN; }
           if (!(left > 0)) return;
-          const col = step % STEPS;
-          playStep(ctx, bus, read(), step, at, beat, late);
-          waiting.push(win.setTimeout(() => told(col), Math.max(0, (at - ctx.currentTime) * 1000)));
+          const col = step % STEPS; const now = step;
+          playStep(ctx, bus, read(step), step, at, beat, late);
+          waiting.push(win.setTimeout(() => told(col, now), Math.max(0, (at - ctx.currentTime) * 1000)));
           if (waiting.length > 64) waiting.splice(0, 32);
           step += 1; left -= 1; at += beat;
         }

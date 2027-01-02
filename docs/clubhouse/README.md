@@ -27,6 +27,8 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 **Paint** (`#paint`: 12 by 12, eight colors) and **Make a tune** (`#tune`: eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) are for making something and passing it on (`making.js`, `making-rooms.js`). A piece is a short code in a link, so nothing new is stored: *Hang it in the Lounge* posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune, with *Add to it*. *Send it to a friend* shares the same link; anyone can open it and add to it. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
 
+**Clubhouse Radio** (top of the Lounge) plays members' hung tunes back to back, newest first, eight bars each, with the band going on between them. It reads the same notes, up to four pages and 24 tunes, and takes a fresh list every lap. It goes on from room to room with a strip to stop it, and stops for games, the tune maker and a change of account.
+
 The second building (`#more`), one purpose to a room:
 
 | Room | Inside it | Opens elsewhere (↗) |

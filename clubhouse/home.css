@@ -110,6 +110,12 @@ body.at-home #app, body.at-home > .skip, body:not(.at-home) #home { display: non
 .wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 #home .hanging { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: #c99755; text-align: left; cursor: pointer; }
 .hanging span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Clubhouse Radio: one button in the Lounge, and a strip to stop it from anywhere else. */
+.radio { display: flex; flex-direction: column; gap: 8px; }
+#home .radio p { text-align: center; }
+.radio-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: 8px 20px max(8px, env(safe-area-inset-bottom)); background: #2a170a; border-top: 2px solid #c08a4a; }
+#home .radio-bar a { flex: 1; min-width: 0; min-height: 44px; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+#home .radio-bar button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 22px; }
 /* Your people, in yarn. */
 .yarn-map { display: block; width: 100%; height: auto; }
 .yarn { fill: none; stroke: #8ef0b5; stroke-width: 2; }
