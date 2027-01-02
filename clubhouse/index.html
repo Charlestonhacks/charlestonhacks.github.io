@@ -39,8 +39,8 @@
         <a id="homeFrame" class="oval" href="#paint" aria-label="Paint something for the Lounge"><svg aria-hidden="true" viewBox="0 0 76 84" preserveAspectRatio="xMidYMid slice"><rect width="76" height="84" fill="#3c1f12"></rect><path d="M0 68h76v16H0z" fill="#241208"></path><path d="M38 0L8 68h60z" fill="#ffb23e" opacity=".11"></path><rect x="16.5" y="13" width="46" height="46" opacity=".33"></rect><rect x="15" y="11" width="46" height="46" fill="#e6c48a"></rect><rect x="17" y="13" width="42" height="42" fill="#8a5f2e"></rect><rect x="18.5" y="14.5" width="39" height="39" fill="#0d0a08"></rect><g id="homeFrameArt" shape-rendering="crispEdges" transform="translate(20 16) scale(3)"></g><path d="M2 84V67q0-5 5-5h6q4 0 4 5v4h42v-4q0-5 4-5h6q5 0 5 5v17z" fill="#2f8f86"></path><path d="M17 71h42v7H17z" fill="#1f625c"></path></svg></a>
         <p id="loungeStatus" role="status" hidden></p>
         <p id="homeCaption" role="status"></p>
-        <div id="loungeStrip"></div>
-        <div id="loungeWall" class="page"><ul id="loungeNotes" aria-label="What people left, newest first"></ul><button id="loungeMore" type="button" class="go thin" hidden>See more</button></div>
+        <div id="loungeStrip" data-room-member hidden></div>
+        <div id="loungeWall" class="page" data-room-member hidden><ul id="loungeNotes" aria-label="What people left, newest first"></ul><button id="loungeMore" type="button" class="go thin" hidden>See more</button></div>
         <form id="loungeForm" class="page">
           <label for="loungeText">Your note. Every member can read it.</label>
           <textarea id="loungeText"></textarea>

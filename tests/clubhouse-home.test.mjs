@@ -36,6 +36,7 @@ test('the page starts on home, and every home link works without the adventure',
   assert.deepEqual([...block.matchAll(/data-card="(\w+)"/g)].map((m) => m[1]), CARDS, 'the cards, in the order home.js deals them');
   assert.deepEqual([...block.slice(block.indexOf('id="deckDots"')).matchAll(/data-go="(\w+)"/g)].map((m) => m[1]), CARDS, 'and a dot for each');
   assert.doesNotMatch(block.replace(/<noscript>.*?<\/noscript>/gs, ''), /href="\/(?!bbs\.html|clubhouse\/)/, 'nothing leads back to the old site');
+  for (const id of ['loungeStrip', 'loungeWall', 'loungeDo']) assert.match(block, new RegExp(`id="${id}"[^>]* data-room-member hidden>`), `${id} is out of sight unless membership is confirmed`);
   assert.doesNotMatch(block, / style=| on[a-z]+=/, 'the page\'s security policy blocks inline styles and handlers');
 });
 
