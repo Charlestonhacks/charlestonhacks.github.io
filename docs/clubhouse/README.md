@@ -1,6 +1,6 @@
 # The Clubhouse · early access
 
-An early-access text adventure at `/clubhouse/`, linked from the homepage navigation in place of Chat. It's a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
+One screen where members leave things for each other (see [The home screen](#the-home-screen)), and an early-access text adventure at `/clubhouse/#play`. It is linked from the homepage navigation in place of Chat. The adventure is a phosphor-terminal clubhouse with a lobby, lounge, workshop, sandbox, roof and a cellar archive. You explore by typing or tapping, and it opens onto the real CharlestonHacks community.
 
 It is built from Claude's prototype. Fictional characters, treasures, puzzles, the jukebox, the mural and the reformed grue all stay. The prototype's simulated community features (fake chat, fake BBS posts, fake recommendations and fake relationship scores) have been removed. Real community data comes only from existing production sources, and it is read-only.
 
@@ -15,40 +15,22 @@ Your adventure saves in this browser's `localStorage` (see [Saved progress](#sav
 
 ## The home screen
 
-`/clubhouse/` opens on a building (`clubhouse/home.js`, `home.css`), not the adventure: one question, *What brings you in?*, and five rooms that are the menu. Swipe, or press a dot, for a second building with five more. Everyday things happen inside the rooms (`clubhouse/rooms.js`), with the data, sign-in and policies the Clubhouse already had. Nothing new is stored.
+`/clubhouse/` is one screen: the Lounge (`clubhouse/home.js`, `rooms.js`, `making-rooms.js`, `home.css`). It keeps three things, and nothing else belongs on it:
 
-| Room | Inside it | Opens elsewhere (↗) |
-| --- | --- | --- |
-| **The Roof** · Meet people | Your accepted connections and project teammates as a yarn map (`yarn-map.js`) with first names on it; past ten people, an alphabetical list as well | Innovation Engine people, Nearify |
-| **The Lounge** · Say hello | Read and write Guestbook notes (members; visitors are asked to sign in and nothing is read) | |
-| **The Workshop** · Build something | One card at a time: published needs, then for members up to three open projects they aren't on, with *Ask to join*. A need whose only link is this site's front page becomes an email to CharlestonHacks | The need's own link, Innovation Engine |
-| **The Sandbox** · Play | **Paint**, **Make a tune** and the text adventure (Lantern Hour and the game cabinet are inside it) | |
-| **The Front Porch** · See what's on | The next event, then every event; posters of past events, one at a time; the last one, to follow up in Innovation Engine | RSVP on Meetup, Nearify check-in |
+1. **The Lounge,** where people leave things for each other. The newest picture hangs in the frame; everything people left is further down, newest first.
+2. **Paint** and **Make a tune,** because drawing a face is easier than writing "hello". *Write a note* is there too.
+3. **The next event,** because meeting in person is what CharlestonHacks is for. One card: RSVP before it, Nearify check-in while it's on, Meetup when the calendar can't be reached.
 
-**Paint** (`#paint`: 12 by 12, eight colors) and **Make a tune** (`#tune`: eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) are for making something and passing it on (`making.js`, `making-rooms.js`). A piece is a short code in a link, so nothing new is stored: *Hang it in the Lounge* posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune, with *Add to it*. *Send it to a friend* shares the same link; anyone can open it and add to it. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
+**Before adding something, take something out.** In January 2027 this replaced ten rooms in two buildings. What they offered still lives on the main site (`newsletter-archive.html`, `news.html`, `swag.html`), in Innovation Engine (people and projects) and in the adventure.
 
-The second building (`#more`), one purpose to a room:
+**Paint** (`#paint`: 12 by 12, eight colors) and **Make a tune** (`#tune`: eight steps, six notes that always agree, two drums, over a band that plays by itself in the same scale, grows with the squares and eases off late at night) make a piece that is a short code in a link (`making.js`), so nothing new is stored. *Hang it in the Lounge* posts that link as an ordinary Guestbook note, under the Guestbook's rules and moderation, and the Lounge draws such a note as the picture or the tune. Press a picture to add to it; press a tune to hear it. *Send it to a friend* shares the same link; anyone can open it and add to it. Codes are checked exactly and only links to this page are drawn. There is a new idea every Monday, the same for everyone.
 
-| Room | Inside it | Opens elsewhere (↗) |
-| --- | --- | --- |
-| **The Harbor** · Explore Charleston | One local place at a time | That place's site |
-| **The Newsstand** · Catch up | The latest newsletter, read right there, and earlier ones (`newsletter-archive.html`); three press stories (`news.html`) | The press stories, links in a newsletter |
-| **The Swag Shop** · Pick a favorite | One thing at a time and a vote for it (`swag.js`, the same tally as `/swag.html`) | |
-| **The Garden** · Help us grow | Donate or sponsor, by email | |
-| **The Mailroom** · Stay in touch | Write to us | Newsletter sign-up, Meetup, Discord, social |
-
-Signing in and the usage-count choice share one page (`#account`), behind the button at the top.
-
-**One thing per room.** A room has one obvious button, fits a phone's screen before anyone scrolls, and shows one card at a time with *Show me another* rather than a list. Before adding something to a room, take something out.
-
-**No room links back to an older page of the site, and none opens a window to close.** Newsletters, past-event posters and votes come from the same pages and tables as before; the old pages still work on their own. The card game and the experiments page are reached from the adventure.
-
-- **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the private rooms, drops a draft and ignores late answers.
-- **Addresses:** `#lounge` `#workshop` `#porch` `#roof` `#sandbox` `#more` `#charleston` `#news` `#swag` `#support` `#follow` `#account`, and `#play` for the adventure. The first home screen's `#build` and `#explore` still work.
-- **Event returns** (`#event=…`) and the pilot (`?coop=1`) go straight to the adventure. Signing in from a room, or from the adventure, comes back to it.
-- **The adventure leads back here.** DESK, HOST and CALENDAR, and the status bar's Home button, open the building or the room that was asked for. This replaced the Member Desk dialog, the welcome rail and the panel's list of links; `#desk` opens the building. The old BBS page, the Hacker Theater control room and the old hackathon project are no longer listed in the rooms; the pages are unchanged.
-- **If the adventure can't start,** the building and each room say so and give a link that still works.
-- **Usage counts** record a room only when someone is in the adventure. The building asks about counting once, for visitors who haven't answered.
+- **Members only:** what people left is read with the Guestbook's existing policies. A visitor sees the room, makes things, sends them to friends and sees the next event; nothing members left is read for them.
+- **A failed read is never shown as empty:** it says so, keeps what was there and offers *Try again*. Signing out or changing account empties the list and the frame, drops a draft and ignores late answers.
+- **Addresses:** `/clubhouse/`, `#paint`, `#tune`, `#account` (signing in, and the usage-count choice) and `#play` for the adventure. Addresses of the former rooms open the Lounge.
+- **The adventure** is at `#play` and no longer advertised here. Event returns (`#event=…`) and the pilot (`?coop=1`) go straight to it, and signing in from it comes back to it. DESK, HOST and CALENDAR, and the status bar's Home button, lead to the Lounge.
+- **If the scripts can't start,** the page says so and links to the community board.
+- **Usage counts:** the page asks about counting once, for visitors who haven't answered. Four presses are counted (Paint, Make a tune, Write a note, the next event); rooms only when someone is in the adventure.
 - **Tests:** `tests/clubhouse-home.test.mjs`, `tests/clubhouse-rooms.test.mjs` and `tests/clubhouse_home_preview.py` (all in PR checks). Browser tests of the adventure open `#play`.
 
 ## Saved progress
@@ -94,7 +76,7 @@ Design, security review and moderation policy: [social-phase1.md](social-phase1.
 
 | | What | Source |
 | --- | --- | --- |
-| **Real** | Upcoming events on the Front Porch only | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
+| **Real** | The next event, on the home screen only | `assets/js/events-core.js`: the homepage calendar feed, selection rules and labels |
 | **Real** | Your sign-in state and your active profile's display name, shown only to you | Existing Supabase session through `assets/js/supabaseClient.js`; `community.name, is_disabled` for your own `user_id`, the same check the BBS uses for posting |
 | **Real** | Community needs on the workshop pegboard | Innovation Engine's public `published_community_needs` view, the same feed as its sign-in preview |
 | **Real** | The BBS, reached through the Lounge terminal; doors to Innovation Engine (projects, opportunities), Nearify, the member portal and Meetup | Plain links that open in a new tab. Each app keeps its own sign-in, permissions and moderation |
@@ -180,7 +162,7 @@ Not yet covered: Safari/WebKit on a real iPhone, a screen-reader pass, and live 
 
 **Checks to run on the live site (not reachable from the build environment)**
 
-1. The Front Porch is the single in-Clubhouse event listing.
+1. The home screen's card is the single in-Clubhouse event listing.
 2. Signed in on charlestonhacks.com, the panel shows your name; after signing out, it shows "Visiting".
 3. The pegboard shows published needs, or "The tube is quiet". The latter means the view isn't deployed yet.
 4. Safari on an iPhone (WebKit wasn't available here) and a VoiceOver pass.

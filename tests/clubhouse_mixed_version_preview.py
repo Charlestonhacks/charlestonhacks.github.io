@@ -270,12 +270,8 @@ def main():
                 page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-event-minimized.png'), full_page=True)
                 assert page.locator('#nextEvent').count() == 0, 'The side panel must not duplicate the Front Porch calendar'
                 briefing.locator('button').click()
-                page.locator('[data-floor="home"]').wait_for(state='visible')
-                page.locator('.building a', has_text="See what's on").click()
-                porch = page.locator('[data-home-page="porch"]')
-                porch.get_by_role('heading', name='Synthetic Community Coffee').wait_for(timeout=10000)
-                assert porch.get_by_text('Prepare in Nearify', exact=False).get_attribute('href') == 'https://nearify.org/events/event.html?id=' + upcoming_id + '&web=1'
-                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-front-porch.png'), full_page=True)
+                page.locator('#homeEvent', has_text='Synthetic Community Coffee').wait_for(timeout=10000)
+                page.screenshot(path=str(captures / f'after-{"mobile" if mobile else "desktop"}-next-event.png'), full_page=True)
                 page.evaluate("location.hash = '#play'")
                 page.locator('#cmd').wait_for(state='visible')
             for command in ['Sam', 'SKIP']:
@@ -494,14 +490,13 @@ def main():
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(base + '#porch')
-        porch = page.locator('[data-home-page="porch"]')
-        page.locator('#porchNext', has_text="The calendar couldn't be reached just now.").wait_for(timeout=10000)
-        porch.get_by_role('heading', name='Recovery Coffee').wait_for(timeout=15000)
+        page.goto(base)
+        page.locator('#homeEvent', has_text='Our events on Meetup').wait_for(timeout=10000)
+        page.locator('#homeEvent', has_text='Recovery Coffee').wait_for(timeout=15000)
         assert len(requests) == 2, 'one bounded retry recovers the feed'
         assert page.locator('#nextEvent').count() == 0, 'Recovery must not recreate a second calendar'
         assert not errors, errors
-        print('PASS calendar recovery: transient primary/fallback failure recovers automatically on the Front Porch')
+        print('PASS calendar recovery: transient primary/fallback failure recovers automatically on the event card')
         ctx.close()
 
         # An unavailable archive resolves cleanly (no endless loading or false event attribution).
@@ -656,9 +651,7 @@ def main():
         print('PASS synthetic OAuth round trip: exact archived event and member Guestbook restored, nothing posted')
         # A real signed-in portal navigation keeps the visit's event reference
         # on the wrapper and visible back link, never on the embedded IE URL.
-        page.evaluate("location.hash = '#workshop'")
-        portal = page.locator('#home').get_by_role('link', name='See all projects', exact=True)
-        portal.click()
+        page.evaluate("document.querySelector('#home a[href*=\"innovation-engine\"]').click()")
         page.locator('#portal-account-name', has_text='Ada Test').wait_for(timeout=15000)
         assert page.url == base + 'innovation-engine.html#event=' + auth_id + '&slug=' + auth_slug
         page.frame_locator('#portal-buildspace-frame').get_by_role('heading', name='Fixture Innovation Engine').wait_for()

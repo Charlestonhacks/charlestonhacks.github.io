@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Clubhouse building and its rooms in Chromium: phone and desktop, guest and member, with synthetic data.
+"""The Clubhouse's one screen, and the two things to make, in Chromium: phone and desktop, guest and member, with synthetic data.
 
 Serves the repository itself; every outside request is intercepted (clubhouse_preview.py's fakes).
 Run: python3 tests/clubhouse_home_preview.py [--shots DIR]
@@ -17,7 +17,6 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clubhouse_preview as cp  # noqa: E402
 import clubhouse_guestbook_preview as gp  # noqa: E402  (its notes, and the recording fake database)
-import clubhouse_workshop_preview as wp  # noqa: E402
 import clubhouse_yarnwall_preview as yp  # noqa: E402  (its people)
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -55,111 +54,55 @@ def main():
 
             def visit(fake=VISITOR, url=URL, **kw):
                 ctx, page, _, _ = cp.page_for(b, fake, events=EVENTS, mobile=mobile, **kw)
-                # Faults on the page under test. Two are expected: outside requests are blocked on purpose, and older
-                # Chromium reports the News and newsletter pages' own inline styles when they are read for their stories.
+                # Faults on the page under test. Two are expected: outside requests are blocked on purpose, and
+                # older Chromium reports the News page's own inline styles when the adventure reads it for its stories.
                 faults = []
                 page.on('pageerror', lambda e: faults.append(str(e)))
-                page.on('console', lambda m: faults.append(f"{m.text[:160]} at {m.location.get('url')}:{m.location.get('lineNumber')}")
-                        if m.type == 'error' and 'ERR_FAILED' not in m.text and not ('inline style' in m.text and any(f in m.location.get('url', '') for f in ('/clubhouse/real.js', '/clubhouse/bulletinboard-view.js'))) else None)
+                page.on('console', lambda m: faults.append(f"{m.text[:160]} at {m.location.get('url')}:{m.location.get('lineNumber')}") if m.type == 'error' and 'ERR_FAILED' not in m.text and not ('inline style' in m.text and '/clubhouse/real.js' in m.location.get('url', '')) else None)
                 page.goto('about:blank'); page.goto(url); page.wait_for_timeout(700)
                 return ctx, page, faults
             press = lambda page, name: page.locator('#home a:visible, #home button:visible').filter(has_text=name).first.click()
             shot = lambda page, name: page.screenshot(path=f'{shots}/{at}-{name}.png') if shots else None
             out = lambda page: page.locator('#out').inner_text()
 
-            heading = lambda page: page.locator('#home h1:visible').inner_text()
+            tall = lambda page: page.evaluate("[...document.querySelectorAll('#home a, #home button')].filter(e => e.getClientRects().length && !e.closest('p, .grid')).every(e => e.getBoundingClientRect().height >= 44)")
+            above = lambda page, sel: page.locator(sel).bounding_box()['y'] + page.locator(sel).bounding_box()['height'] <= page.evaluate('innerHeight')
             ctx, page, errors = visit()
-            page.locator('#homeAccountText', has_text='Sign in').wait_for(timeout=8000)
-            shot(page, 'home')
-            choices = page.locator('#home a:visible, #home button:visible').all_inner_texts()
-            check('What brings you in?' in heading(page) and len(choices) == 13 and not page.locator('#app').is_visible(), f'{at}: an ordinary visit opens the first building, one swipe from the second ({len(choices)})')
-            check(page.evaluate("(() => { const h = document.getElementById('home'); return h.scrollWidth <= innerWidth && h.scrollHeight <= h.clientHeight })()"), f'{at}: the building fits the screen without scrolling')
-            check(page.evaluate("(() => { const s = document.getElementById('homeAccountText'); return s.scrollWidth <= s.clientWidth })()"), f'{at}: Sign in is not cut short')
-            for name, room, says in (('Say hello', 'lounge', 'Sign in to read it'), ('Build something', 'workshop', 'Synthetic need'), ("See what's on", 'porch', 'Show & Tell'), ('Meet people', 'roof', 'Sign in to see'), ('Play', 'sandbox', 'Make a tune'), ('Say hello', 'lounge', 'Sign in')):
-                press(page, name); page.wait_for_timeout(150); shot(page, 'guest-' + room)
-                box = page.locator(f'[data-home-page="{room}"]')
-                check(box.is_visible() and says in box.inner_text() and page.evaluate('document.activeElement.tagName') == 'H1' and page.url.endswith('#' + room), f'{at}: {name} goes into the {room}, without a window over it')
-                check(page.evaluate("[...document.querySelectorAll('#home a, #home button')].filter(e => e.getClientRects().length && !e.closest('p')).every(e => e.getBoundingClientRect().height >= 44)"), f'{at}: everything to press in the {room} is at least 44px tall')
-                page.go_back(); page.wait_for_timeout(80)
-            check('What brings you in?' in heading(page) and page.locator('dialog[open]').count() == 0, f'{at}: Back returns to the building')
-            check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads no notes or connections')
-            check(page.evaluate("document.querySelector('[data-floor=more]').inert && !document.querySelector('[data-floor=home]').inert"), f'{at}: only the building in view can be reached with the keyboard')
-
-            # Swipe to the second building, and back.
-            floors = page.locator('#floors').bounding_box(); steps = page.evaluate('history.length')
-            def swipe(start, end):
-                touch = lambda kind, x=None: finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if x is None else [{'x': x, 'y': floors['y'] + 200}]})
-                touch('touchStart', start)
-                for k in range(1, 11): touch('touchMove', start + (end - start) * k / 10); page.wait_for_timeout(16)
-                touch('touchEnd')
-            if mobile:
-                finger = ctx.new_cdp_session(page)
-                swipe(300, 90); page.wait_for_timeout(900); swipe(90, 300); page.wait_for_timeout(900)
-                check('What brings you in?' in heading(page) and page.evaluate('history.length') == steps, f'{at}: and a swipe the other way comes back')
-                swipe(300, 90)
-            else:
-                page.locator('[data-floor-dot="more"]').click()
-            page.wait_for_timeout(900); shot(page, 'second')
-            second = page.locator('[data-floor="more"]')
-            check('Take a look around' in heading(page) and page.url.endswith('#more') and abs(second.bounding_box()['x'] + second.bounding_box()['width'] - floors['x'] - floors['width'] + (20 if mobile else 24)) < 3, f'{at}: a swipe (or a dot) lands squarely on the second building')
-            if mobile: check(page.evaluate('history.length') == steps, f'{at}: swiping adds nothing to Back')
-            for name, room, says in (('Explore Charleston', 'charleston', 'Digital Corridor'), ('Catch up', 'news', 'In the press'), ('Pick a favorite', 'swag', 'T-shirt'), ('Help us grow', 'support', '501(c)(3)'), ('Stay in touch', 'follow', 'Write to us')):
-                press(page, name); page.wait_for_timeout(500); shot(page, 'guest-' + room)
-                box = page.locator(f'[data-home-page="{room}"]')
-                check(box.is_visible() and says in box.inner_text(), f'{at}: {name} opens its own room')
-                check(page.evaluate("[...document.querySelectorAll('#home a, #home button')].filter(e => e.getClientRects().length && !e.closest('p')).every(e => e.getBoundingClientRect().height >= 44)"), f'{at}: everything to press in the {room} room is at least 44px tall')
-                press(page, 'Clubhouse'); page.wait_for_timeout(300)
-                check('Take a look around' in heading(page), f'{at}: leaving the {room} room returns to the same building')
-            press(page, 'Explore Charleston'); press(page, 'Show me another')
-            check('Women in Tech' in page.inner_text('#harborPlaces') and page.locator('[data-place]:visible').count() == 1, f'{at}: one local place at a time')
-            page.goto(URL + '#news'); page.locator('#newsEdition h2').wait_for(); titles = []
-            for _ in range(page.evaluate("fetch('/newsletter-archive.html').then(r => r.text()).then(t => t.split('<article class=\"issue\"').length - 1)")):
-                titles.append(page.inner_text('#newsEdition h2')); page.locator('#newsNext').click()
-            check(len(set(titles)) == len(titles) >= 3 and page.inner_text('#newsEdition h2') == titles[0], f'{at}: every published newsletter can be reached, then the latest again ({len(titles)})')
-            before = len(page.inner_text('#newsEdition'))
-            press(page, 'Read it'); page.wait_for_timeout(200); shot(page, 'news-read')
-            check(len(page.inner_text('#newsEdition')) > before * 3 and page.locator('#newsEdition h3').count() > 1 and page.locator('dialog[open]').count() == 0 and not page.locator('#bulletinBoardView').is_visible(), f'{at}: a newsletter is read right there, with no window to close')
-            page.goto(URL + '#porch'); page.wait_for_timeout(300); press(page, 'Show me a past event'); page.wait_for_timeout(600)
-            check(page.evaluate("document.querySelector('#porchPast img')?.naturalWidth > 0"), f'{at}: past events show their posters in the Front Porch')
-
-            page.goto(URL + '#porch'); page.wait_for_timeout(300)
-            go = page.locator('#porchNext .room-go')
-            check(go.get_attribute('href') == 'https://www.meetup.com/charlestonhacks/events/111/' and go.get_attribute('target') == '_blank', f'{at}: the next event has its own RSVP link')
-            press(page, 'See every event')
-            check('Synthetic Coffee' in page.inner_text('#porchList') and 'Show & Tell' not in page.inner_text('#porchList'), f'{at}: See every event lists the rest, right there')
-
-            page.goto(URL + '#sandbox'); page.wait_for_timeout(300)
-            press(page, 'Go on an adventure'); page.wait_for_timeout(150); shot(page, 'adventure')
-            check(page.locator('#cmd').is_visible() and not page.locator('#home').is_visible() and 'What should the characters call you?' in out(page), f'{at}: the text adventure opens at the beginning')
+            page.locator('#homeAccountText', has_text='Sign in').wait_for(timeout=8000); page.locator('#homeEvent').wait_for()
+            shot(page, 'guest')
+            choices = [c for c in page.locator('#home main:visible a:visible, #home main:visible button:visible').evaluate_all("els => els.filter(e => !e.closest('#homeAsk')).map(e => e.id || e.textContent.trim())")]
+            check(choices == ['homeAccount', 'homeFrame', 'Paint', 'Make a tune', 'loungeWrite', 'homeEvent', 'Sign in to see what people left'], f'{at}: one screen, three things ({choices})')
+            check(above(page, '#homeEvent'), f'{at}: the picture, what to make and the next event are all in view before scrolling')
+            check(tall(page), f'{at}: everything to press is at least 44px tall')
+            check('Show & Tell' in page.inner_text('#homeEvent') and page.locator('#homeEvent').get_attribute('href') == 'https://www.meetup.com/charlestonhacks/events/111/' and page.locator('#homeEvent').get_attribute('target') == '_blank', f'{at}: the next CharlestonHacks event, with its own RSVP link')
+            check('bbs_messages' not in page.evaluate('window.__tables') and 'connections' not in page.evaluate('window.__tables'), f'{at}: a guest reads nothing members left')
+            for name in ('Paint', 'Make a tune'):
+                press(page, name); page.wait_for_timeout(200); shot(page, 'guest-' + name.split()[-1])
+                check(page.locator('#home h1:visible').inner_text() == name and page.evaluate('document.activeElement.tagName') == 'H1' and tall(page), f'{at}: {name} opens')
+                press(page, 'Clubhouse'); page.wait_for_timeout(100)
+            check(page.locator('#homeFrame').is_visible() and page.locator('dialog[open]').count() == 0, f'{at}: and leads back')
+            press(page, 'Write a note'); page.wait_for_timeout(100)
+            check(page.url.endswith('#account') and page.locator('#homeSignin').is_visible(), f'{at}: a guest who wants to write is led to sign in'); shot(page, 'account')
+            page.go_back(); page.wait_for_timeout(80); page.goto(URL + '#play'); page.wait_for_timeout(300)
+            check(page.locator('#cmd').is_visible() and not page.locator('#home').is_visible(), f'{at}: the text adventure is still at its own address')
             page.locator('#homeBtn').click(); page.wait_for_timeout(100)
-            check(page.locator('#home').is_visible() and page.url.endswith('#home'), f'{at}: Home leads back from the adventure')
-            press(page, 'The Sandbox'); page.wait_for_timeout(80)
-            page.locator('#home a:visible', has_text='Go on an adventure').click(); page.wait_for_timeout(150)
-            check(page.locator('#cmd').is_visible(), f'{at}: and back in again')
-            page.goto(URL + '#explore'); page.wait_for_timeout(400)
-            check(page.locator('[data-home-page="sandbox"]').is_visible(), f'{at}: the old #explore address still opens the Sandbox')
+            check(page.locator('#homeFrame').is_visible() and page.url.endswith('#home'), f'{at}: and Home leads back from it')
             check(not errors, f'{at}: no errors ({errors[:4]})')
             ctx.close()
 
-            # A member, inside the rooms.
-            ctx, page, errors = visit(MEMBER, URL + '#lounge')
-            page.locator('#loungeNotes li').first.wait_for(); shot(page, 'lounge')
+            # A member: what people left, and a note of their own.
+            ctx, page, errors = visit(MEMBER)
+            page.locator('#loungeNotes li').first.wait_for(); shot(page, 'member')
             notes = page.locator('#loungeNotes li').all_inner_texts()
-            check('Hello from Ada' in notes[0] and 'You,' in notes[0] and 'name not checked' in notes[2] and page.locator('#loungeNotes i, #loungeNotes b').count() == 0, f'{at}: notes are read in the Lounge, newest first, as plain text')
+            check('Hello from Ada' in notes[0] and 'You,' in notes[0] and 'name not checked' in notes[2] and page.locator('#loungeNotes i, #loungeNotes b').count() == 0, f'{at}: notes are newest first, as plain text')
             press(page, 'Write a note'); page.fill('#loungeText', 'x' * 505)
             check(page.locator('#loungePost').is_disabled() and '5 characters too long' in page.inner_text('#loungeLeft'), f'{at}: the length limit is clear before posting')
             check(not page.locator('#loungeWrite').is_visible() and not page.locator('#loungeMore').is_visible(), f'{at}: buttons with nothing to do are put away')
-            page.fill('#loungeText', 'Written in the Lounge'); shot(page, 'lounge-write'); press(page, 'Post it'); page.wait_for_timeout(300)
+            page.fill('#loungeText', 'Written in the Lounge'); shot(page, 'writing'); press(page, 'Post it'); page.wait_for_timeout(300)
             check(gp.writes(page) == [{'table': 'bbs_messages', 'row': {'user_id': gp.USER, 'username': 'Ada Test', 'text': 'Written in the Lounge'}}] and 'Written in the Lounge' in page.locator('#loungeNotes li').first.inner_text() and page.locator('dialog[open]').count() == 0, f'{at}: a note is posted once, in place')
-            page.goto(URL + '#roof'); page.locator('#roofPeople li').first.wait_for(state='attached'); shot(page, 'roof')
-            people = page.locator('#roofPeople').text_content()
-            check('Grace' in people and page.locator('#roofPeople li').count() == 2 and 'Linus' in people and 'Hidden Person' not in people, f'{at}: the Roof lists your people, not hidden ones')
             page.goto(URL + '#account'); page.wait_for_timeout(200); press(page, 'Help write the newsletter'); page.wait_for_timeout(200)
             check(page.locator('.newsletter-desk').is_visible(), f'{at}: members can open the newsletter desk')
-            page.keyboard.press('Escape'); page.goto(URL + '#roof'); page.wait_for_timeout(200)
-            check(page.locator('#roofMap .pin').count() == 3 and page.locator('#roofMap .yarn').count() == 2 and page.locator('dialog[open]').count() == 0, f'{at}: your people are on the map, in the room')
-            check('Linus' in page.locator('#roofMap').text_content() and page.locator('#roofPeople').bounding_box()['height'] <= 1, f'{at}: with names on the map, the list is only for screen readers')
-            page.locator('#roofMap .pin').first.click(); check('Grace' in page.inner_text('#roofPicked'), f'{at}: pressing a face says who it is')
+            page.keyboard.press('Escape')
 
             # Paint: one finger, one step of Undo; hang it; it is in the Lounge as a picture, and can be added to.
             page.goto(URL + '#paint'); page.wait_for_timeout(300)
@@ -172,19 +115,18 @@ def main():
             check(drawn[61] == 7, f'{at}: the keyboard paints too'); page.evaluate("document.querySelectorAll('#paintGrid .cell')[100].click()"); once = values('paint')[100]; page.locator('#paintUndo').click()
             check(once == 7 and values('paint') == drawn, f'{at}: so does a plain click, as a screen reader sends'); shot(page, 'paint')
             page.reload(); page.wait_for_timeout(700); check(values('paint') == drawn, f'{at}: a reload keeps the picture')
-            page.evaluate("document.getElementById('paintHang').click(); document.getElementById('paintClear').click()"); page.wait_for_timeout(500)  # cleared while it was being hung
-            up = page.inner_text('#paintStatus'); sent = gp.writes(page)[-1]['row']['text'].split('#paint=')[1]; page.locator('#paintUndo').click()
-            check("It's up" in up and values('paint') == drawn and sent == page.evaluate("sessionStorage.getItem('ch:clubhouse:making:paint')"), f'{at}: what is hung is what was there when Hang was pressed')
-            check(gp.writes(page)[-1]['row']['text'].startswith('I painted this in the Clubhouse: https://charlestonhacks.com/clubhouse/#paint='), f'{at}: a picture is hung as an ordinary note')
-            check(page.locator('#paintWall .hanging').count() == 1, f'{at}: and joins the wall'); page.goto(URL + '#lounge'); page.wait_for_timeout(500); shot(page, 'lounge-hung')
+            page.evaluate("document.getElementById('paintHang').click(); document.getElementById('paintClear').click()"); page.wait_for_timeout(700)  # cleared while it was being hung
+            row = gp.writes(page)[-1]['row']['text']; sent = row.split('#paint=')[1]
+            check(page.locator('#homeFrame').is_visible() and "It's up" in page.inner_text('#homeCaption') and page.locator('#homeFrameArt rect').count() == 13, f'{at}: hanging a picture goes to the Lounge, where it is in the frame'); shot(page, 'hung')
+            check(row.startswith('I painted this in the Clubhouse: https://charlestonhacks.com/clubhouse/#paint='), f'{at}: as an ordinary note')
             first = page.locator('#loungeNotes li').first
-            check(first.locator('svg.piece rect').count() == 13 and 'https:' not in first.inner_text(), f'{at}: the Lounge shows the picture, not its link')
-            first.locator('a', has_text='Add to it').click(); page.wait_for_timeout(300)
-            check(values('paint') == drawn and page.url.endswith('#paint'), f'{at}: Add to it starts from that picture')
-
+            check(first.locator('svg.piece rect').count() == 13 and 'https:' not in first.inner_text() and tall(page), f'{at}: and among what people left, as a picture, not a link')
+            page.locator('#homeFrame').click(); page.wait_for_timeout(300)
+            check(values('paint') == drawn and sent == page.evaluate("sessionStorage.getItem('ch:clubhouse:making:paint')") and page.url.endswith('#paint'), f'{at}: pressing the frame starts from that picture, as it was when Hang was pressed')
+            press(page, 'Clubhouse'); page.wait_for_timeout(300); check('You painted this' in page.inner_text('#homeCaption'), f'{at}: the frame says who painted it')
             page.evaluate("window.__fake.ws.bbs_messages = window.__fake.ws.bbs_messages.filter(m => !m.text.includes('#paint='))")
-            press(page, 'Play'); page.wait_for_timeout(200); press(page, 'Paint'); page.wait_for_timeout(500)
-            check(not page.locator('#paintOthers').is_visible(), f'{at}: a picture a moderator took down leaves the wall on the next visit')
+            press(page, 'Paint'); page.wait_for_timeout(200); press(page, 'Clubhouse'); page.wait_for_timeout(500)
+            check(page.locator('#loungeNotes svg.piece').count() == 0 and page.locator('#homeFrame').get_attribute('href') == '#paint', f'{at}: a picture a moderator took down leaves the frame and the list on the next visit')
 
             # A tune: squares on, play, follow along, stop; leaving the room stops it.
             page.goto(URL + '#tune'); page.wait_for_timeout(300)
@@ -193,21 +135,15 @@ def main():
             check(page.inner_text('#tunePlay') == 'Stop' and page.locator('#tuneGrid .now').count() == 8, f'{at}: it plays and shows where it is')
             page.locator('#tuneClear').click(); page.wait_for_timeout(200); emptied = page.inner_text('#tunePlay'); page.locator('#tuneUndo').click()
             check(emptied == 'Play' and page.locator('#tunePlay').is_enabled() and page.locator('#tuneGrid .now').count() == 0, f'{at}: emptying a playing tune stops it'); page.locator('#tunePlay').click()
-            press(page, 'Play'); page.wait_for_timeout(300); check(page.locator('#tunePlay').text_content() == 'Play' and page.locator('#tuneGrid .now').count() == 0, f'{at}: leaving the room stops it')
-
-            page.goto('about:blank'); page.goto(URL + '#workshop'); page.wait_for_timeout(700); shot(page, 'workshop')
-            check(not page.locator('#workshopNext').is_visible(), f'{at}: no Show me another when there is only one need')
-            check('Synthetic need' in page.inner_text('#workshopNeed') and page.locator('#workshopNeed .room-go').get_attribute('href') == NEED['action_url'], f'{at}: the Workshop shows a real published need')
-
-            page.goto('about:blank'); ctx.add_init_script('window.__fake.ws = ' + json.dumps(wp.WS)); page.goto(URL + '#workshop'); page.wait_for_timeout(700); press(page, 'Show me another'); page.locator('#workshopNeed .project').wait_for()
-            press(page, 'Ask to join'); shot(page, 'workshop-join')
-            check(not gp.writes(page), f'{at}: asking to join sends nothing until it is confirmed')
-            press(page, 'Yes, ask'); page.wait_for_timeout(300)
-            check([w['table'] for w in gp.writes(page)] == ['project_members'] and gp.writes(page)[0]['row']['role'] == 'pending' and "You've asked to join" in page.inner_text('#workshopNeed'), f'{at}: a request to join is sent once, from the Workshop')
+            page.locator('#tuneHang').click(); page.wait_for_timeout(700)
+            if 'few seconds' in page.inner_text('#tuneStatus'): page.wait_for_timeout(11000); page.locator('#tuneHang').click(); page.wait_for_timeout(700)  # the board's own pause between posts
+            check('tune is up' in page.inner_text('#homeCaption') and page.locator('#tunePlay').text_content() == 'Play' and page.locator('#tuneGrid .now').count() == 0, f'{at}: hanging a tune stops it and goes to the Lounge')
+            tune = page.locator('#loungeNotes li').first.locator('.canvas'); tune.click(); page.wait_for_timeout(300); shot(page, 'hung-tune'); on = tune.get_attribute('aria-label'); tune.click(); page.wait_for_timeout(100)
+            check(on == 'Stop the tune by you' and tune.get_attribute('aria-label') == 'Play the tune by you', f'{at}: a tune plays where it hangs, and stops')
             ctx.close(); ctx, page, errors = visit(MEMBER)
 
             # Someone else signs in while a draft and notes are open.
-            page.goto('about:blank'); page.goto(URL + '#lounge'); page.locator('#loungeNotes li').first.wait_for()
+            page.locator('#loungeNotes li').first.wait_for()
             press(page, 'Write a note'); page.fill('#loungeText', 'Only Ada\'s')
             page.evaluate("window.__fake.ws.delay = { bbs_messages: 60000 }; window.__fake.tables.community = { id: '77777777-7777-4777-8777-777777777777', name: 'Ben Test', is_disabled: false }; window.__authFire({ user: { id: '00000000-0000-4000-8000-000000000009' } })")
             page.wait_for_timeout(600)
@@ -216,33 +152,32 @@ def main():
             ctx.close()
 
             # The notes can't be read: it says so, and Try again works.
-            ctx, page, errors = visit(MEMBER)
-            page.evaluate('window.__fake.fail = true'); press(page, 'Say hello'); page.wait_for_timeout(300); shot(page, 'lounge-down')
-            check("couldn't be read" in page.inner_text('#loungeStatus') and 'No notes' not in page.inner_text('#home'), f'{at}: a failed read is never shown as an empty guestbook')
+            ctx, page, errors = visit(MEMBER, URL + '#paint')
+            page.evaluate('window.__fake.fail = true'); press(page, 'Clubhouse'); page.wait_for_timeout(300); shot(page, 'down')
+            check("couldn't be read" in page.inner_text('#loungeStatus') and 'Nothing here yet' not in page.inner_text('#home'), f'{at}: a failed read is never shown as an empty Lounge')
             page.evaluate('window.__fake.fail = false'); press(page, 'Try again'); page.wait_for_timeout(300)
             check(page.locator('#loungeNotes li').count() == 3, f'{at}: Try again brings the notes')
             ctx.close()
 
             ctx, page, errors = visit(MEMBER)
-            page.locator('#homeAccountText', has_text='Ada Test').wait_for(); shot(page, 'member')
+            page.locator('#homeAccountText', has_text='Ada Test').wait_for()
             press(page, 'Ada Test'); press(page, 'Sign out'); page.wait_for_timeout(300)
-            check(page.locator('#homeSignin').is_visible() and 'Signed out' in page.inner_text('#homeAuthNote'), f'{at}: signing out works from the building')
+            check(page.locator('#homeSignin').is_visible() and 'Signed out' in page.inner_text('#homeAuthNote'), f'{at}: signing out works')
             ctx.close()
 
-            for start, lands in (('#account', '#home'), ('#lounge', '#loungeNotes'), ('#play', '#app')):
+            for start, lands in (('#account', '#home'), ('', '#loungeNotes'), ('#paint', '#paintGrid'), ('#play', '#app')):
                 ctx, page, errors = visit({**MEMBER, 'session': None}, URL + start)
                 ctx.route('https://provider.test/**', lambda r: r.fulfill(status=302, headers={'location': URL + '?code=ok-code'}))
                 if start == '#play' and mobile: page.locator('#panelBtn').click()
-                if start == '#lounge':
-                    press(page, 'Sign in')
+                if start in ('', '#paint'): press(page, 'Sign in')
                 page.locator('[data-auth="google"]:visible').click()
                 page.wait_for_timeout(1200)
-                check(page.locator(lands).is_visible() and page.locator('#homeAccountText').text_content() == 'Ada Test' and 'code=' not in page.url, f'{at}: signing in from {start} comes back to {lands}')
+                check(page.locator(lands).is_visible() and page.locator('#homeAccountText').text_content() == 'Ada Test' and 'code=' not in page.url, f'{at}: signing in from {start or "home"} comes back to {lands}')
                 ctx.close()
 
-            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '[data-floor="home"]')):
+            for address, what in (('#event=5b36eeb2-2d37-4d0e-b357-bdb7d0752144', '#eventReturnCard'), ('?coop=1', '#cmd'), ('#desk', '#homeFrame'), ('#porch', '#homeFrame')):
                 ctx, page, errors = visit(url=URL + address)
-                check(page.locator(what).is_visible() and page.locator('#home').is_visible() == (address == '#desk'), f'{at}: {address} still opens what it did')
+                check(page.locator(what).is_visible() and page.locator('#home').is_visible() == (address in ('#desk', '#porch')), f'{at}: {address} still opens what it did')
                 ctx.close()
 
         # Counts: nothing without a yes; after one, the button's own event and nothing about the person. The collector
@@ -259,25 +194,19 @@ def main():
             ctx.route('**/*', serve)
             ctx.add_init_script('window.__fake = ' + json.dumps(VISITOR) + ';' + ("localStorage.setItem('ch:clubhouse:analytics:v1','granted');" if consent else ''))
             page.goto('https://charlestonhacks.com/clubhouse/'); page.locator('#homeAccountText', has_text='Sign in').wait_for(); page.wait_for_timeout(300)
-            page.locator('#home a:visible', has_text='Build something').click(); page.go_back(); page.wait_for_timeout(80)
-            page.locator('#home a:visible', has_text='The Sandbox').click(); page.locator('#home a:visible', has_text='Go on an adventure').click(); page.wait_for_timeout(200)
+            page.locator('.home-make a', has_text='Paint').click(); page.go_back(); page.wait_for_timeout(80)
+            page.locator('#loungeWrite').click(); page.wait_for_timeout(200)
             names = [h['en'] for h in sent]
             if not consent:
                 check(not sent, f'no counts without a yes ({names})')
                 page.goto('https://charlestonhacks.com/clubhouse/#home'); page.locator('#homeAsk button', has_text='No thanks').click()
-                check(not page.locator('#homeAsk').is_visible() and page.evaluate("localStorage.getItem('ch:clubhouse:analytics:v1')") == 'denied', 'the building asks once, quietly, and takes no for an answer')
+                check(not page.locator('#homeAsk').is_visible() and page.evaluate("localStorage.getItem('ch:clubhouse:analytics:v1')") == 'denied', 'the Clubhouse asks once, quietly, and takes no for an answer')
                 page.evaluate("location.hash = '#account'"); page.wait_for_timeout(100)
                 check('counts are off' in page.inner_text('#usageText') and page.locator('#home [data-usage="yes"]:visible').inner_text() == 'Turn on' and not sent, 'and Settings can change it later')
             else:
-                check([n for n in names if n.startswith(('home_', 'play_'))] == ['home_build', 'home_explore', 'play_adventure'], f'after a yes, each press is counted once ({names})')
+                check([n for n in names if n.startswith(('home_', 'play_'))] == ['play_mural', 'home_guestbook'], f'after a yes, each press is counted once ({names})')
                 check(all(h['dl'] == 'https://charlestonhacks.com/clubhouse/' and not [k for h_ in [h] for k in h_ if k.startswith('ep.')] for h in sent if h['en'].startswith(('home_', 'play_'))), 'and nothing travels with it')
             ctx.close()
-
-        # A very wide screen: the second building stays reachable.
-        ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS); page.set_viewport_size({'width': 3840, 'height': 1400})
-        page.goto('about:blank'); page.goto(URL); page.wait_for_timeout(600); page.locator('[data-floor-dot="more"]').click(); page.wait_for_timeout(1200)
-        check(page.url.endswith('#more') and not page.evaluate("document.querySelector('[data-floor=more]').inert"), 'the second building stays open on a very wide screen')
-        ctx.close()
 
         # Someone sent a link: a visitor opens it, adds to it, and can send it on, but not hang it.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
@@ -288,7 +217,7 @@ def main():
         # The smallest phones: nothing sideways, on home or in the adventure's status bar with its Home button.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS, mobile=True)
         page.set_viewport_size({'width': 320, 'height': 568})
-        for hash_ in ('', '#lounge', '#workshop', '#porch', '#roof', '#sandbox', '#paint', '#tune', '#more', '#news', '#swag', '#support', '#follow', '#charleston', '#account', '#play'):
+        for hash_ in ('', '#paint', '#tune', '#account', '#play'):
             page.goto('about:blank'); page.goto(URL + hash_); page.wait_for_timeout(500)
             wide = page.evaluate("['home', 'status'].map(i => document.getElementById(i)).filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.id)")
             hidden = page.evaluate("[...document.querySelectorAll('#status button, #status a')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).length")
@@ -297,14 +226,13 @@ def main():
                 page.screenshot(path=f'{shots}/small-{hash_[1:] or "home"}.png')
         ctx.close()
 
-        # The adventure fails to load: home says so, and its links still lead somewhere.
+        # The script fails to load: the screen says so, and its link still leads somewhere.
         ctx, page, errors, _ = cp.page_for(b, VISITOR, events=EVENTS)
         ctx.route('**/clubhouse/engine.js*', lambda r: r.abort())
-        page.goto('about:blank'); page.goto(URL); page.wait_for_timeout(700)
-        check(page.locator('#homeProblem').is_visible(), 'a failed start is explained on home')
-        page.locator('#home a:visible', has_text='Say hello').click()
-        check("couldn't start" in page.inner_text('#home'), 'and so does the room')
-        page.locator('#home a:visible', has_text='Open the community board').click(); page.wait_for_url('**/bbs.html*')
+        page.goto('about:blank'); page.goto(URL + '#paint'); page.wait_for_timeout(700)
+        check("couldn't start" in page.inner_text('#home'), 'a failed start is explained on Paint')
+        page.locator('#home a:visible', has_text='Clubhouse').click(); check(page.locator('#homeProblem').is_visible(), 'and on home')
+        page.locator('#homeProblem a').click(); page.wait_for_url('**/bbs.html*')
         check(True, 'whose link still works')
         b.close()
     print(f'{len(cp.FAILS)} failed')

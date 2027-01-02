@@ -17,7 +17,6 @@ import { createAnalytics, identityExcluded } from './analytics.js?v=20261228h';
 import { createAccount, PROVIDERS, rememberGuestbookReturn, takeGuestbookReturn } from './account.js?v=20261228h';
 import { saveContinuation, readContinuation, clearContinuation, continuationCommand } from './continuation.js?v=20261228h';
 import { createProgress, storedUserId, slotKey } from './progress.js?v=20261228h';
-import { EVENT_CONTEXT_KEY, eventContext } from './desk.js?v=20261228h';
 import { nearifyHandoff, eventHandoffFragment, eventConversation as chooseEventConversation } from './real-core.js?v=20261228h';
 import { loadArchivedNearifyEvent, rememberEventHandoff, takeEventHandoff } from './nearify-archive.js?v=20261228h';
 import { createTheremin } from './theremin.js?v=20261228h';
@@ -314,7 +313,7 @@ function renderSide() {
   $('#signinBox').hidden = !['visitor', 'unknown'].includes(id.state);
   $('#signinTop').hidden = $('#signinBox').hidden;
   $('#signoutRow').hidden = !signedIn;
-  home.render({ identity: id, who: idText, returning: returningVisit === true || !!s.name });
+  home.render({ identity: id, who: idText });
   rooms.render();
 
 
@@ -696,27 +695,17 @@ const guestbook = createGuestbook({
   onSignIn: () => showSignIn(true),
   onEvent: count,
 });
-// The rooms of the home screen's building: the same data, without the adventure around it (rooms.js).
+// The Clubhouse's one screen: what people left, and the next event (rooms.js).
 const rooms = createRooms({
   identity: () => real.identity(),
   events: () => real.events(),
-  needs: () => real.needs(),
-  news: () => real.news(),
   getClient: async () => (await import('/assets/js/supabaseClient.js?v=20261228h')).supabase,
+  onSignIn: () => home.go('account'),
+  onHung: () => home.go('home'),
   onEvent: count,
-  // The event travels to Innovation Engine in this browser, as it did from the former card portal (desk.js).
-  onFollowUp: (e) => {
-    const context = eventContext(e);
-    try { if (context) window.localStorage.setItem(EVENT_CONTEXT_KEY, JSON.stringify(context)); } catch (_) {}
-    window.location.assign(workspaceHref('/clubhouse/innovation-engine.html'));
-  },
 });
-// From the adventure, DESK, HOST and the event calendar lead back to the building, or to the room that was asked for.
-const desk = {
-  open(view, intent) {
-    home.go(view === 'events' ? 'porch' : { curiosity: 'sandbox', connection: 'lounge', creation: 'workshop', contribution: 'workshop' }[intent] || 'home');
-  },
-};
+// From the text adventure, DESK, HOST and the event calendar lead back to it.
+const desk = { open: () => home.go('home') };
 function narrate() {
   const snap = presenceUI.snapshot();
   // Hidden (by choice or after 5 minutes away), refused, signed out or switched account:
@@ -886,7 +875,6 @@ home.connect({
   room: (view) => rooms.enter(view),
   editor: () => newsletterDesk.open(),
   signOut: () => signOut(),
-  play: () => home.go('play'),
   entered: () => { renderSide(); out.scrollTop = out.scrollHeight; if (finePointer) cmd.focus(); else $('#homeBtn').focus({ preventScroll: true }); },
 });
 (async () => {
